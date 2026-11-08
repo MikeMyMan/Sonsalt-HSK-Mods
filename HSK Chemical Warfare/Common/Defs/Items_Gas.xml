@@ -13,11 +13,11 @@
       <graphicClass>Graphic_Single</graphicClass>
     </graphicData>
     <statBases>
-      <MarketValue>24</MarketValue>
+      <MarketValue>55</MarketValue>
     </statBases>
     <costList>
-      <Chemfuel>6</Chemfuel>
-      <Neutroamine>1</Neutroamine>
+      <Chemfuel>4</Chemfuel>
+      <Chlorine>3</Chlorine>
     </costList>
     <recipeMaker>
     <workSpeedStat>DrugSynthesisSpeed</workSpeedStat>
@@ -128,12 +128,13 @@
       <graphicClass>Graphic_Single</graphicClass>
     </graphicData>
     <statBases>
-      <MarketValue>30</MarketValue>
+      <MarketValue>80</MarketValue>
     </statBases>
     <costList>
-      <Chemfuel>4</Chemfuel>
-      <SmokeleafLeaves>6</SmokeleafLeaves>
-      <Neutroamine>1</Neutroamine>
+      <Chemfuel>3</Chemfuel>
+      <Sulfur>3</Sulfur>
+      <Chlorine>1</Chlorine>
+      <Neutroamine>2</Neutroamine>
     </costList>
     <recipeMaker>
     <workSpeedStat>DrugSynthesisSpeed</workSpeedStat>
@@ -142,11 +143,11 @@
     <recipeUsers>
       <li>DrugLab</li>
     </recipeUsers>
-      <workAmount>900</workAmount>
+      <workAmount>1000</workAmount>
       <researchPrerequisite>PGR_Agrochemicals</researchPrerequisite>
       <skillRequirements>
         <Crafting>3</Crafting>
-        <Intellectual>3</Intellectual>
+        <Intellectual>4</Intellectual>
       </skillRequirements>
     </recipeMaker>
     <modExtensions>
@@ -244,12 +245,13 @@
       <graphicClass>Graphic_Single</graphicClass>
     </graphicData>
     <statBases>
-      <MarketValue>35</MarketValue>
+      <MarketValue>125</MarketValue>
     </statBases>
     <costList>
-      <Chemfuel>4</Chemfuel>
-      <SmokeleafLeaves>8</SmokeleafLeaves>
-      <Neutroamine>1</Neutroamine>
+      <Chemfuel>3</Chemfuel>
+      <Sulfur>4</Sulfur>
+      <Chlorine>4</Chlorine>
+      <Neutroamine>3</Neutroamine>
     </costList>
     <recipeMaker>
     <workSpeedStat>DrugSynthesisSpeed</workSpeedStat>
@@ -258,11 +260,11 @@
     <recipeUsers>
       <li>DrugLab</li>
     </recipeUsers>
-      <workAmount>1200</workAmount>
+      <workAmount>1400</workAmount>
       <researchPrerequisite>PGP_WeaponizedGas</researchPrerequisite>
       <skillRequirements>
         <Crafting>4</Crafting>
-        <Intellectual>5</Intellectual>
+        <Intellectual>6</Intellectual>
       </skillRequirements>
     </recipeMaker>
     <modExtensions>
@@ -360,11 +362,12 @@
       <graphicClass>Graphic_Single</graphicClass>
     </graphicData>
     <statBases>
-      <MarketValue>50</MarketValue>
+      <MarketValue>100</MarketValue>
     </statBases>
     <costList>
-      <Chemfuel>3</Chemfuel>
-      <PsychoidLeaves>12</PsychoidLeaves>
+      <Chemfuel>2</Chemfuel>
+      <PsychoidLeaves>15</PsychoidLeaves>
+      <IsopropylAlcohol>3</IsopropylAlcohol>
       <Neutroamine>2</Neutroamine>
     </costList>
     <recipeMaker>
@@ -476,12 +479,14 @@
       <graphicClass>Graphic_Single</graphicClass>
     </graphicData>
     <statBases>
-      <MarketValue>55</MarketValue>
+      <MarketValue>200</MarketValue>
     </statBases>
     <costList>
-      <Chemfuel>6</Chemfuel>
+      <Chemfuel>4</Chemfuel>
+      <Sulfur>6</Sulfur>
+      <Lye>6</Lye>
+      <IsopropylAlcohol>4</IsopropylAlcohol>
       <Neutroamine>3</Neutroamine>
-      <Silver>10</Silver>
     </costList>
     <recipeMaker>
     <workSpeedStat>DrugSynthesisSpeed</workSpeedStat>
@@ -490,11 +495,11 @@
     <recipeUsers>
       <li>DrugLab</li>
     </recipeUsers>
-      <workAmount>1600</workAmount>
+      <workAmount>2000</workAmount>
       <researchPrerequisite>PGR_CorrosiveAgents</researchPrerequisite>
       <skillRequirements>
-        <Crafting>4</Crafting>
-        <Intellectual>5</Intellectual>
+        <Crafting>5</Crafting>
+        <Intellectual>7</Intellectual>
       </skillRequirements>
     </recipeMaker>
     <modExtensions>
@@ -592,12 +597,13 @@
       <graphicClass>Graphic_Single</graphicClass>
     </graphicData>
     <statBases>
-      <MarketValue>65</MarketValue>
+      <MarketValue>170</MarketValue>
     </statBases>
     <costList>
-      <Chemfuel>8</Chemfuel>
-      <Neutroamine>4</Neutroamine>
-      <Uranium>2</Uranium>
+      <Chemfuel>4</Chemfuel>
+      <Sulfur>8</Sulfur>
+      <Chlorine>6</Chlorine>
+      <Neutroamine>2</Neutroamine>
     </costList>
     <recipeMaker>
     <workSpeedStat>DrugSynthesisSpeed</workSpeedStat>
@@ -606,11 +612,11 @@
     <recipeUsers>
       <li>DrugLab</li>
     </recipeUsers>
-      <workAmount>1600</workAmount>
+      <workAmount>1800</workAmount>
       <researchPrerequisite>PGR_CorrosiveAgents</researchPrerequisite>
       <skillRequirements>
-        <Crafting>4</Crafting>
-        <Intellectual>5</Intellectual>
+        <Crafting>5</Crafting>
+        <Intellectual>7</Intellectual>
       </skillRequirements>
     </recipeMaker>
     <modExtensions>
@@ -708,13 +714,13 @@
       <graphicClass>Graphic_Single</graphicClass>
     </graphicData>
     <statBases>
-      <MarketValue>75</MarketValue>
+      <MarketValue>250</MarketValue>
     </statBases>
     <costList>
-      <Chemfuel>3</Chemfuel>
-      <Neutroamine>2</Neutroamine>
-      <MedicineHerbal>3</MedicineHerbal>
-      <SmokeleafLeaves>10</SmokeleafLeaves>
+      <Chemfuel>2</Chemfuel>
+      <IsopropylAlcohol>6</IsopropylAlcohol>
+      <Neutroamine>5</Neutroamine>
+      <MedicineIndustrial>3</MedicineIndustrial>
     </costList>
     <recipeMaker>
     <workSpeedStat>DrugSynthesisSpeed</workSpeedStat>
@@ -723,11 +729,11 @@
     <recipeUsers>
       <li>DrugLab</li>
     </recipeUsers>
-      <workAmount>1600</workAmount>
+      <workAmount>2400</workAmount>
       <researchPrerequisite>PGR_SedativeAerosols</researchPrerequisite>
       <skillRequirements>
-        <Crafting>4</Crafting>
-        <Intellectual>5</Intellectual>
+        <Crafting>6</Crafting>
+        <Intellectual>8</Intellectual>
       </skillRequirements>
     </recipeMaker>
     <modExtensions>
@@ -825,13 +831,14 @@
       <graphicClass>Graphic_Single</graphicClass>
     </graphicData>
     <statBases>
-      <MarketValue>105</MarketValue>
+      <MarketValue>415</MarketValue>
     </statBases>
     <costList>
-      <Chemfuel>4</Chemfuel>
-      <Neutroamine>5</Neutroamine>
-      <MedicineIndustrial>2</MedicineIndustrial>
-      <PsychoidLeaves>6</PsychoidLeaves>
+      <Chemfuel>3</Chemfuel>
+      <WhitePhosphorus>10</WhitePhosphorus>
+      <IsopropylAlcohol>8</IsopropylAlcohol>
+      <Neutroamine>4</Neutroamine>
+      <PoisonGland>2</PoisonGland>
     </costList>
     <recipeMaker>
     <workSpeedStat>DrugSynthesisSpeed</workSpeedStat>
@@ -840,11 +847,11 @@
     <recipeUsers>
       <li>DrugLab</li>
     </recipeUsers>
-      <workAmount>2000</workAmount>
+      <workAmount>3200</workAmount>
       <researchPrerequisite>PGR_NerveAgents</researchPrerequisite>
       <skillRequirements>
-        <Crafting>5</Crafting>
-        <Intellectual>7</Intellectual>
+        <Crafting>7</Crafting>
+        <Intellectual>10</Intellectual>
       </skillRequirements>
     </recipeMaker>
     <modExtensions>
@@ -943,13 +950,14 @@
       <graphicClass>Graphic_Single</graphicClass>
     </graphicData>
     <statBases>
-      <MarketValue>140</MarketValue>
+      <MarketValue>795</MarketValue>
     </statBases>
     <costList>
-      <Chemfuel>6</Chemfuel>
-      <Neutroamine>8</Neutroamine>
-      <MedicineIndustrial>2</MedicineIndustrial>
-      <Uranium>3</Uranium>
+      <SyntheticAmmonia>10</SyntheticAmmonia>
+      <WhitePhosphorus>8</WhitePhosphorus>
+      <Neutroamine>6</Neutroamine>
+      <PoisonGland>3</PoisonGland>
+      <MedicineUltratech>1</MedicineUltratech>
     </costList>
     <recipeMaker>
     <workSpeedStat>DrugSynthesisSpeed</workSpeedStat>
@@ -958,11 +966,11 @@
     <recipeUsers>
       <li>DrugLab</li>
     </recipeUsers>
-      <workAmount>2400</workAmount>
+      <workAmount>4000</workAmount>
       <researchPrerequisite>PGR_TerminalAsphyxiants</researchPrerequisite>
       <skillRequirements>
-        <Crafting>6</Crafting>
-        <Intellectual>9</Intellectual>
+        <Crafting>8</Crafting>
+        <Intellectual>12</Intellectual>
       </skillRequirements>
     </recipeMaker>
     <modExtensions>
@@ -1061,12 +1069,12 @@
       <graphicClass>Graphic_Single</graphicClass>
     </graphicData>
     <statBases>
-      <MarketValue>210</MarketValue>
+      <MarketValue>660</MarketValue>
     </statBases>
     <costList>
-      <Plasteel>8</Plasteel>
+      <Plasteel>6</Plasteel>
+      <ComponentSpacer>1</ComponentSpacer>
       <ComponentIndustrial>2</ComponentIndustrial>
-      <Silver>15</Silver>
       <Gold>2</Gold>
     </costList>
     <recipeMaker>
@@ -1077,11 +1085,11 @@
     <recipeUsers>
       <li>FabricationBench</li>
     </recipeUsers>
-      <workAmount>3000</workAmount>
+      <workAmount>3600</workAmount>
       <researchPrerequisite>PGR_IFFNaniteSwarms</researchPrerequisite>
       <skillRequirements>
         <Crafting>8</Crafting>
-        <Intellectual>6</Intellectual>
+        <Intellectual>10</Intellectual>
       </skillRequirements>
     </recipeMaker>
     <modExtensions>
@@ -1181,13 +1189,13 @@
       <graphicClass>Graphic_Single</graphicClass>
     </graphicData>
     <statBases>
-      <MarketValue>470</MarketValue>
+      <MarketValue>1345</MarketValue>
     </statBases>
     <costList>
-      <Plasteel>10</Plasteel>
-      <ComponentSpacer>1</ComponentSpacer>
-      <ComponentIndustrial>2</ComponentIndustrial>
-      <Gold>4</Gold>
+      <Plasteel>6</Plasteel>
+      <ComponentSpacer>2</ComponentSpacer>
+      <SignalChip MayRequire="Ludeon.RimWorld.Biotech">1</SignalChip>
+      <Gold>2</Gold>
     </costList>
     <recipeMaker>
     <workSpeedStat>GeneralLaborSpeed</workSpeedStat>
@@ -1197,11 +1205,11 @@
     <recipeUsers>
       <li>FabricationBench</li>
     </recipeUsers>
-      <workAmount>4000</workAmount>
+      <workAmount>4500</workAmount>
       <researchPrerequisite>PGR_CypherphageNanites</researchPrerequisite>
       <skillRequirements>
         <Crafting>10</Crafting>
-        <Intellectual>8</Intellectual>
+        <Intellectual>12</Intellectual>
       </skillRequirements>
     </recipeMaker>
     <modExtensions>
