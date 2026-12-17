@@ -137,14 +137,19 @@ namespace HSKTacticalAI
             return w * skill * armor * health;
         }
 
-        /// <summary>A colonist as a defender: drafted and armed in full, armed but not drafted and unarmed at a share.</summary>
-        public static float DefenderScore(Pawn p)
+        /// <summary>
+        /// A colonist as a defender: drafted and armed in full, armed but not drafted and unarmed at a share. `alertGrace`:
+        /// the raid has only just been planned (forceUndraftedGraceTicks), so an armed colonist who is not drafted yet counts
+        /// in full - the player has not had time to draft (AI Lab k050, defenders at work: at 0.5 the raids planned at 4.6:1
+        /// and 1.9:1 instead of about 2 and 1.45, walked in and lost 60 % with no defender down).
+        /// </summary>
+        public static float DefenderScore(Pawn p, bool alertGrace = false)
         {
             float score = PawnScore(p);
             if (score <= 0f || !p.RaceProps.Humanlike) return score;   // colony mechs and attack animals: as they are
             var s = TacticalAIMod.Settings;
             if (p.equipment?.Primary == null) return score * s.forceUnarmedWeight;
-            return p.Drafted ? score : score * s.forceUndraftedWeight;
+            return p.Drafted || alertGrace ? score : score * s.forceUndraftedWeight;
         }
 
         /// <summary>Can this turret fire now? Not a mortar, powered if it needs power, manned if it needs a gunner.</summary>
@@ -174,7 +179,7 @@ namespace HSKTacticalAI
         /// The player's fighters on the map, as seen by a raid coming from `from` for `objective`: colonists, colony mechs and
         /// animals that fight, turrets that can fire - those far from the objective and from the way to it at a share.
         /// </summary>
-        public static float Defenders(Map map, IntVec3 objective, IntVec3 from)
+        public static float Defenders(Map map, IntVec3 objective, IntVec3 from, bool alertGrace = false)
         {
             var s = TacticalAIMod.Settings;
             float sum = 0f;
@@ -182,7 +187,7 @@ namespace HSKTacticalAI
             {
                 if (p.IsPrisoner || p.IsSlave && !p.IsColonist) continue;
                 if (!p.RaceProps.Humanlike && !p.RaceProps.IsMechanoid && p.training?.HasLearned(TrainableDefOf.Release) != true) continue;
-                sum += DefenderScore(p);
+                sum += DefenderScore(p, alertGrace);
             }
             foreach (Building b in map.listerBuildings.allBuildingsColonist)
             {

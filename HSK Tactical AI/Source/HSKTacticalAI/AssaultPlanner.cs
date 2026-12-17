@@ -585,11 +585,15 @@ namespace HSKTacticalAI
             var s = TacticalAIMod.Settings;
             required = s.assaultOdds;
             var list = attackers as IList<Pawn> ?? attackers.ToList();
-            float d = ForceEstimate.Defenders(map, plan != null ? plan.objective : IntVec3.Invalid, Centre(list));
+            float d = ForceEstimate.Defenders(map, plan != null ? plan.objective : IntVec3.Invalid, Centre(list), AlertGrace(plan));
             float a = ForceEstimate.Attackers(list);
             if (plan != null) { plan.forceA = a; plan.forceD = d; }   // the two scores behind the ratio, for the log
             return d <= 0.01f ? 99f : a / d;
         }
+
+        /// <summary>The raid was planned less than forceUndraftedGraceTicks ago: undrafted armed colonists still count in full.</summary>
+        public static bool AlertGrace(AssaultPlan plan) =>
+            plan == null || Find.TickManager.TicksGame - plan.createdTick < TacticalAIMod.Settings.forceUndraftedGraceTicks;
 
         /// <summary>Where a group stands (mean position); invalid for an empty group.</summary>
         public static IntVec3 Centre(IList<Pawn> pawns)

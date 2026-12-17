@@ -312,7 +312,8 @@ namespace HSKTacticalAI
         public int labDownRaiderTick = -1;           // AI Lab only (not saved): this many ticks into the raid, down the most exposed raider (rescue / covering-fire tests)
         public int cornerHoldTicks = 1800;           // ... and clearing the gap by fire before entry: at most this long after H-hour
         // raid commitment (0.5.0). Old values are those of 0.4.1.
-        public float forceUndraftedWeight = 0.5f;    // force score: an armed colonist who is not drafted counts this much (0.4.1: 1)
+        public float forceUndraftedWeight = 0.5f;    // force score: an armed colonist who is not drafted counts this much (0.4.1: 1) ...
+        public int forceUndraftedGraceTicks = 2500;  // ... but only once the raid was planned this long ago: before, the player has not had time to draft (0.5.0, Lab k050)
         public float forceUnarmedWeight = 0.2f;      // ... a colonist without a weapon (0.4.1: 1, of a score that is small anyway)
         public float forceTurretFarWeight = 0.5f;    // ... a turret far from the objective and from the raid's way to it (0.4.1: 1)
         public float forceTurretNearCells = 45f;     // ... "far" is beyond this many cells
@@ -549,7 +550,7 @@ namespace HSKTacticalAI
             Scribe_Values.Look(ref sabotageTicks, "sabotageTicks", 6000);
             Scribe_Values.Look(ref sabotageIdleTicks, "sabotageIdleTicks", 1500);
             Scribe_Values.Look(ref cornerHoldTicks, "cornerHoldTicks", 1800);
-            Scribe_Values.Look(ref forceUndraftedWeight, "forceUndraftedWeight", 0.5f);
+            Scribe_Values.Look(ref forceUndraftedWeight, "forceUndraftedWeight", 0.5f); Scribe_Values.Look(ref forceUndraftedGraceTicks, "forceUndraftedGraceTicks", 2500);
             Scribe_Values.Look(ref forceUnarmedWeight, "forceUnarmedWeight", 0.2f);
             Scribe_Values.Look(ref forceTurretFarWeight, "forceTurretFarWeight", 0.5f);
             Scribe_Values.Look(ref forceTurretNearCells, "forceTurretNearCells", 45f);

@@ -148,7 +148,7 @@ namespace HSKTacticalAI
         /// <summary>Raw odds for crossing open ground: attackers vs defenders (force scores), like the assault check.</summary>
         public static float RawOdds(Map map, AssaultPlan plan, List<Pawn> alive)
         {
-            float d = ForceEstimate.Defenders(map, plan != null ? plan.objective : IntVec3.Invalid, AssaultPlanner.Centre(alive));
+            float d = ForceEstimate.Defenders(map, plan != null ? plan.objective : IntVec3.Invalid, AssaultPlanner.Centre(alive), AssaultPlanner.AlertGrace(plan));
             return d <= 0.01f ? 99f : ForceEstimate.Attackers(alive) / d;
         }
 
