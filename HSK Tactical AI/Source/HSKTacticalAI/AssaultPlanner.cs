@@ -180,6 +180,15 @@ namespace HSKTacticalAI
         public int siegeLordId = -1;         // the siege lord this plan handed its raid to (Momentum.TickSieges)
         public bool siegeEscalated;
 
+        // support log (0.5.0, TaiLog): the raid's tag, its Summary lines so far (budget and history), the force scores behind
+        // the last ratio, the colony's damage counter when the raid was planned
+        public string logTag;
+        public int logLines;
+        public bool logCapNoted, endLogged;
+        public List<string> logHistory;
+        public float forceA = -1f, forceD = -1f;
+        public float colonyDamageStart = -1f;
+
         public IEnumerable<BreachPoint> ActiveBreaches => breaches.Where(b => !b.abandoned);
 
         public BreachPoint BreachFor(Pawn p) =>
@@ -225,11 +234,12 @@ namespace HSKTacticalAI
         public static void DropAllPlans()
         {
             var lords = Plans.Values.Select(p => p.map?.lordManager?.lords?.FirstOrDefault(l => l.loadID == p.lordId)).Where(l => l != null).ToList();
+            foreach (var p in Plans.Values.ToList()) TaiLog.RaidEnd(p, "plan dropped (planner or mod switched off), vanilla duties from here");
             Plans.Clear();
             foreach (var l in lords)
             {
                 try { l.CurLordToil?.UpdateAllDuties(); }
-                catch (Exception e) { Verse.Log.ErrorOnce("[HSK Tactical AI] handing a raid back to vanilla failed: " + e.Message, 0x4A11 + l.loadID); }
+                catch (Exception e) { TaiLog.Caught("AssaultPlanner.DropAllPlans (handing a raid back to vanilla)", e, l, error: true); }
             }
         }
 
@@ -253,7 +263,11 @@ namespace HSKTacticalAI
             if (!creating.Add(lord.loadID)) { ReentryBlocked++; return null; }
             try { p = Create(lord); }
             finally { creating.Remove(lord.loadID); }
-            if (p != null) { Plans[lord.loadID] = p; LastPlan = p; }
+            if (p != null)
+            {
+                Plans[lord.loadID] = p; LastPlan = p;
+                if (TaiLog.Summary) TaiLog.PlanMade(p, lord);   // the plan as it stands after Build (and Resume, after a load)
+            }
             return p;
         }
 
@@ -265,6 +279,7 @@ namespace HSKTacticalAI
             var plan = new AssaultPlan { lordId = lord.loadID, createdTick = Find.TickManager.TicksGame, startCount = pawns.Count, faction = lord.faction, map = map };
             if (AILab.Active && AILab.Config.stripBreachMeans) LabDefenders.StripBreachMeans(pawns);   // Lab: kit tests
             foreach (var p in pawns) plan.members.Add(p);
+            if (map.damageWatcher != null) plan.colonyDamageStart = map.damageWatcher.DamageTakenEver;
             // a raid that was running when the game was saved (0.4.1): its clocks and its losses carry over, its goal and
             // intent are not rolled again, and the planning force check is not run on what is left of it
             plan.saved = GameComponent_RaidMemory.Instance?.SavedRaid(lord.loadID);
@@ -285,10 +300,12 @@ namespace HSKTacticalAI
                 {
                     plan.phase = PlanPhase.Converted;
                     plan.hHourReason = "handed back to vanilla (before the load)";
+                    if (TaiLog.Summary) TaiLog.Arrives(plan, lord, pawns);
                     return plan;
                 }
             }
             Competence.Init(plan, lord, pawns);
+            if (TaiLog.Summary && plan.saved != null) TaiLog.Arrives(plan, lord, pawns);
             var defsNow = Suppression.Defenders(map, map.Center, 999f);
             if (defsNow.Count > 0) plan.defArmour = defsNow.Average(d => d.GetStatValue(StatDefOf.ArmorRating_Sharp));
             int sx = 0, sz = 0;
@@ -304,6 +321,7 @@ namespace HSKTacticalAI
                 plan.intent = RaidIntel.IntentFor(lord);
                 if (plan.intent != RaidIntent.Plunder) { plan.goalWhy += " intent=" + plan.intent; RaidIntel.ApplyIntent(lord, plan); }
             }
+            if (TaiLog.Summary && plan.saved == null) TaiLog.Arrives(plan, lord, pawns);   // goal and intent are known now
             // every route this raid plans reads the threat map as far and as well as its command can
             using (Competence.Perceive(plan, plan.gather))
             {
@@ -373,7 +391,7 @@ namespace HSKTacticalAI
                 if (!Applies(lord) || Plans.ContainsKey(lord.loadID)) continue;
                 if (!(lord.CurLordToil is LordToil_AssaultColony) && !(lord.CurLordToil is LordToil_AssaultColonyBreaching)) continue;
                 try { lord.CurLordToil.UpdateAllDuties(); }   // plans the raid (GetOrCreate) and hands out its duties
-                catch (Exception e) { Verse.Log.ErrorOnce("[HSK Tactical AI] planning a raid again after the load failed: " + e.Message, 0x4A13 + lord.loadID); }
+                catch (Exception e) { TaiLog.Caught("AssaultPlanner.RebuildAfterLoad (planning a raid again after the load)", e, lord, error: true); }
             }
         }
 
@@ -491,7 +509,7 @@ namespace HSKTacticalAI
 
         private static void Log(AssaultPlan plan)
         {
-            if (Prefs.DevMode) Verse.Log.Message("[HSK Tactical AI] assault plan: " + plan.Describe());
+            if (TaiLog.Detailed) TaiLog.RaidDetail(plan, "plan (" + plan.phase + (plan.hHourReason.Length > 0 ? ", " + plan.hHourReason : "") + "): " + plan.Describe());
         }
 
         /// <summary>The defenders' centre (threat-map sources); else the colony's buildings; else the map centre.</summary>
@@ -569,6 +587,7 @@ namespace HSKTacticalAI
             var list = attackers as IList<Pawn> ?? attackers.ToList();
             float d = ForceEstimate.Defenders(map, plan != null ? plan.objective : IntVec3.Invalid, Centre(list));
             float a = ForceEstimate.Attackers(list);
+            if (plan != null) { plan.forceA = a; plan.forceD = d; }   // the two scores behind the ratio, for the log
             return d <= 0.01f ? 99f : a / d;
         }
 
@@ -1382,10 +1401,16 @@ namespace HSKTacticalAI
             plan.requiredRatio = required;
             if (ratio < required * s.standoffCommitRatio)
             {
-                if (Prefs.DevMode) Verse.Log.Message("[HSK Tactical AI] standoff: force " + ratio.ToString("0.00") + " < " + (required * s.standoffCommitRatio).ToString("0.00") + ", holding");
+                if (TaiLog.Detailed) TaiLog.RaidDetail(plan, "standoff: force " + ratio.ToString("0.00") + " < " + (required * s.standoffCommitRatio).ToString("0.00") + ", holding");
                 return false;
             }
-            return CommitToAssault(map, lord, plan, alive, now, ratio, required * s.standoffCommitRatio);
+            bool committed = CommitToAssault(map, lord, plan, alive, now, ratio, required * s.standoffCommitRatio);
+            if (TaiLog.Summary)
+            {
+                if (committed) TaiLog.Change(plan, lord, "standoff ends, the raid attacks: force " + ratio.ToString("0.00") + " >= " + (required * s.standoffCommitRatio).ToString("0.00"));
+                else if (TaiLog.Detailed) TaiLog.RaidDetail(plan, "standoff: strong enough (" + ratio.ToString("0.00") + ") but no way in it would take, holding");
+            }
+            return committed;
         }
 
         /// <summary>
@@ -1413,7 +1438,7 @@ namespace HSKTacticalAI
             try { PlanWayIn(lord, plan, alive, map, null, null); }
             catch (Exception e)
             {
-                Verse.Log.ErrorOnce("[HSK Tactical AI] planning an assault out of a " + wasName + " failed: " + e.Message, 0x4A15 + plan.lordId);
+                TaiLog.Caught("AssaultPlanner.CommitToAssault (planning an assault out of a " + wasName + ")", e, plan.lordId, error: true);
                 plan.mode = was;
             }
             if (plan.mode == PlanMode.Walk || plan.mode == PlanMode.Breach)
@@ -1471,16 +1496,14 @@ namespace HSKTacticalAI
             if (plan.withdrawCause == WithdrawCause.None) plan.withdrawCause = cause;   // the category the raid memory reads (0.5.0)
             if (plan.leaveLogged) return;
             plan.leaveLogged = true;
-            Losses(lord, plan, out int lost, out int strength);
-            Verse.Log.Message("[HSK Tactical AI] raid " + (plan.faction?.Name ?? "?") + " withdraws: " + (why ?? "leaving") + " [" + plan.withdrawCause + "] (" + plan.mode + ", " + plan.phase
-                + ", force " + (plan.forceRatio >= 0f ? plan.forceRatio.ToString("0.00") + "/" + plan.requiredRatio.ToString("0.00") : "-/-")
-                + ", casualties " + lost + "/" + strength + ", " + (Find.TickManager.TicksGame - plan.createdTick) + " ticks since plan)");
+            if (TaiLog.Summary) TaiLog.Withdraws(plan, lord, why);
         }
 
         /// <summary>Siege (HSK's siege AI brings artillery) or withdrawal, done outside the lord's own update.</summary>
         private static void Convert(Lord lord, AssaultPlan plan, LordJob job, string why = null, WithdrawCause cause = WithdrawCause.None)
         {
             if (job is LordJob_ExitMapBest) LogLeaving(lord, plan, why, cause);
+            else if (TaiLog.Summary) TaiLog.Change(plan, lord, "the raid becomes " + (job is LordJob_Siege ? "a siege" : job.GetType().Name) + ": " + (why ?? TaiLog.LastNote(plan)));
             var pawns = lord.ownedPawns.ToList();
             foreach (var p in pawns) lord.RemovePawn(p);
             Lord nl = LordMaker.MakeNewLord(lord.faction, job, lord.Map, pawns);
@@ -1498,6 +1521,7 @@ namespace HSKTacticalAI
             plan.phase = PlanPhase.Converted;
             plan.pendingConvert = false;
             plan.hHourReason = "handed back to vanilla";
+            if (TaiLog.Summary) TaiLog.Change(plan, lord, "handed back to vanilla duties: " + TaiLog.LastNote(plan));
             Log(plan);
             lord.CurLordToil?.UpdateAllDuties();
         }
@@ -1670,6 +1694,13 @@ namespace HSKTacticalAI
 
         /// <summary>Set the duties for the plan. Returns false if the plan doesn't take over (vanilla duties then).</summary>
         public static bool ApplyDuties(Lord lord, AssaultPlan plan)
+        {
+            bool taken = AssignDuties(lord, plan);
+            if (taken && TaiLog.Debug) TaiLog.DebugDuties(lord, plan);   // Debug level: one line per raider whose duty changed
+            return taken;
+        }
+
+        private static bool AssignDuties(Lord lord, AssaultPlan plan)
         {
             var s = TacticalAIMod.Settings;
             if (plan == null || plan.phase == PlanPhase.Converted) return false;
@@ -2067,7 +2098,7 @@ namespace HSKTacticalAI
             foreach (var kv in Plans)
             {
                 AssaultPlan plan = kv.Value;
-                if (plan.map == null || !Find.Maps.Contains(plan.map)) { finishedPlans.Add(kv.Key); continue; }
+                if (plan.map == null || !Find.Maps.Contains(plan.map)) { TaiLog.RaidEnd(plan, "map gone"); finishedPlans.Add(kv.Key); continue; }
                 if (plan.map != map) continue;
                 Lord lord = null;
                 foreach (Lord l in map.lordManager.lords) if (l.loadID == kv.Key) { lord = l; break; }
@@ -2077,6 +2108,7 @@ namespace HSKTacticalAI
                     if (m != null && !m.Dead && !m.Downed && m.Spawned && m.Map == map && m.Faction == plan.faction && !m.IsPrisoner) { standing = true; break; }
                 if (standing) continue;
                 FactionMemory.TryFinish(plan);   // what the faction learned, before the plan goes
+                TaiLog.RaidEnd(plan);            // the raid's last line in the log, and its story into the support report
                 finishedPlans.Add(kv.Key);
             }
             foreach (int id in finishedPlans) { Plans.Remove(id); podWaitSince.Remove(id); }
@@ -2160,6 +2192,7 @@ namespace HSKTacticalAI
                             plan.phase = PlanPhase.Approach;
                             plan.approachTick = now;   // 0.5.0: its approach clocks start again (the sync timeout had long run out)
                             plan.hHourReason = (forFunnel ? "re-plan at a funnel: new entrance (" : "re-plan after losses: new entrance (") + why + ")";
+                            if (TaiLog.Summary) TaiLog.Change(plan, lord, plan.hHourReason + ": walk assault pulled back, breach from " + regroup);
                             Log(plan);
                             lord.CurLordToil?.UpdateAllDuties();
                         }
@@ -2170,7 +2203,7 @@ namespace HSKTacticalAI
                             foreach (var p in wereIn) plan.entered.Add(p);
                         }
                     }
-                    if (forFunnel && plan.mode == PlanMode.Walk && Prefs.DevMode) Verse.Log.Message("[HSK Tactical AI] funnel hold over, no way round it: going in");
+                    if (plan.mode == PlanMode.Walk && TaiLog.Summary) TaiLog.Change(plan, lord, forFunnel ? "funnel hold over, no way round it: going in" : "re-plan after losses found no new entrance: the walk assault goes on");
                     continue;
                 }
                 // walk assault: on the covered route until close to the defenders (or after the sync timeout), then fight
@@ -2300,6 +2333,7 @@ namespace HSKTacticalAI
                 plan.hHourReason = reason;
                 plan.aliveAtHHour = alive.Count;
                 Losses(lord, plan, out plan.lostAtHHour, out _);
+                if (TaiLog.Summary) TaiLog.HHour(plan, lord);
                 if (plan.mode == PlanMode.Breach) FragOut(map, plan, alive);
                 if (plan.mode == PlanMode.Walk) PlanAssaultRoutes(map, plan);
                 if (plan.mode == PlanMode.Breach)
@@ -2496,6 +2530,7 @@ namespace HSKTacticalAI
                     plan.lastBreachProgressTick = now;
                     plan.lastBreachDamage = 0;
                     plan.hHourReason = (innerOnly ? "next wall layer" : "breach stalled") + " #" + plan.breachReplans;
+                    if (TaiLog.Summary) TaiLog.Change(plan, lord, "breach re-plan #" + plan.breachReplans + " of " + s.maxBreachReplans + " (" + (innerOnly ? "next wall layer" : "no wall damage for " + s.breachStallTicks + " ticks") + "): now " + plan.breaches.Count + " breach point(s)");
                     Log(plan);
                     if (plan.mode == PlanMode.Breach) lord.CurLordToil?.UpdateAllDuties();
                     return false;
@@ -2528,8 +2563,7 @@ namespace HSKTacticalAI
             {
                 // once per raid, in every game (0.4.1; it was one error per session, so a later raid with "the AI off" said nothing)
                 if (failedLords.Add(lord.loadID))
-                    Verse.Log.Warning("[HSK Tactical AI] raid " + (lord.faction?.Name ?? "?") + " (lord " + lord.loadID + "): the assault planner failed, this raid uses vanilla duties: "
-                                      + e.GetType().Name + ": " + e.Message + "\n" + e.StackTrace);
+                    TaiLog.Caught("the assault planner (duty hook)", e, lord, fullStack: true, note: "raid " + (lord.faction?.Name ?? "?") + ", lord " + lord.loadID + ": this raid uses vanilla duties");
                 return false;
             }
         }

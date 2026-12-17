@@ -184,6 +184,7 @@ namespace HSKTacticalAI
             Patch_RealSuppression.armourCache.Clear();
             JobGiver_HSKTAI_Advance.routes.Clear();
             Adaptive.Reset();
+            TaiLog.ResetForGame();
         }
 
         public FactionRaidMemory For(Faction f, bool create)
@@ -208,7 +209,18 @@ namespace HSKTacticalAI
 
         /// <summary>After a load every hostile assault lord on a home map is planned again and gets its duties (N1: plans are
         /// not saved, the pawns kept their saved duties, and nothing asked for new ones - the raid stood still).</summary>
-        public override void LoadedGame() => AssaultPlanner.RebuildAfterLoad();
+        public override void LoadedGame()
+        {
+            TaiLog.ApplyLevel();
+            if (TaiLog.Summary) TaiLog.Startup("game loaded");   // the start-up block again: settings may have changed since the mod was loaded
+            AssaultPlanner.RebuildAfterLoad();
+        }
+
+        public override void StartedNewGame()
+        {
+            TaiLog.ApplyLevel();
+            if (TaiLog.Summary) TaiLog.Startup("new game started");
+        }
 
         /// <summary>On saving: a record per plan whose lord still exists; records of lords that are gone are dropped. A raid
         /// not yet planned again after a load keeps the record it was loaded with.</summary>
@@ -237,7 +249,7 @@ namespace HSKTacticalAI
                     };
                 }
             }
-            catch (System.Exception e) { Log.ErrorOnce("[HSK Tactical AI] could not record the running raids for the save: " + e.Message, 0x4A12); }
+            catch (System.Exception e) { TaiLog.Caught("GameComponent_RaidMemory.RecordRaids (running raids not recorded for the save)", e, error: true); }
         }
     }
 
@@ -589,7 +601,7 @@ namespace HSKTacticalAI
             Thing apStack = ThingMaker.MakeThing(ap);
             apStack.stackCount = rounds;
             p.inventory.innerContainer.TryAdd(apStack);
-            try { comp?.GetType().GetProperty("SelectedAmmo")?.SetValue(comp, ap); } catch { }
+            try { comp?.GetType().GetProperty("SelectedAmmo")?.SetValue(comp, ap); } catch (System.Exception caughtEx) { TaiLog.Caught("FactionMemory.AdaptLoadouts (CE SelectedAmmo)", caughtEx); }
             AmmoSwaps++;
             changes.Add("armour-piercing ammo");
             return true;

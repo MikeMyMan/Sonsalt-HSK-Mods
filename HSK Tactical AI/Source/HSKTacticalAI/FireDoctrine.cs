@@ -107,7 +107,7 @@ namespace HSKTacticalAI
             bool mg = role == RaidRole.Support && burstSize >= 8;
             int pellets = 1;
             if (pelletCount != null && tProjPropsCE != null && tProjPropsCE.IsInstanceOfType(proj))
-                try { pellets = (int)pelletCount.GetValue(proj); } catch { }
+                try { pellets = (int)pelletCount.GetValue(proj); } catch (System.Exception caughtEx) { TaiLog.Caught("FireDoctrine (CE pellet count)", caughtEx); }
 
             int aim;
             int[] fire;   // fire modes in order of preference (the first the weapon has is used)
@@ -177,7 +177,7 @@ namespace HSKTacticalAI
                         why += "-lowammo";
                     }
                 }
-                catch { }
+                catch (System.Exception caughtEx) { TaiLog.Caught("FireDoctrine.Optimize (ammo left)", caughtEx); }
             }
 
             int fireSet;
@@ -186,7 +186,7 @@ namespace HSKTacticalAI
                 aim = Set(modes, availAim, curAim, tAim, AimFallback[aim]);
                 fireSet = Set(modes, availFire, curFire, tFire, fire);
             }
-            catch (Exception e) { return Skip("setFailed:" + e.GetType().Name); }
+            catch (Exception e) { TaiLog.Caught("FireDoctrine.Optimize (setting the CE fire mode)", e); return Skip("setFailed:" + e.GetType().Name); }
             // short bursts on guns without a burst mode (nearly all HSK guns): full auto capped - MGs at range fire short
             // bursts (more hits per round, less ammo); rifles fire 3-round bursts. Suppression and close quarters: uncapped.
             int cap = 0;
@@ -249,7 +249,7 @@ namespace HSKTacticalAI
                 rounds = Convert.ToInt32(curMag.GetValue(ammo)) + Convert.ToInt32(magsLeft.GetValue(ammo)) * Mathf.Max(1, mag);
                 return mag > 0;
             }
-            catch { return false; }
+            catch (System.Exception caughtEx) { TaiLog.Caught("FireDoctrine.AmmoLeft (CE magazine)", caughtEx); return false; }
         }
 
         /// <summary>A pawn behind something that stops bullets (fill ≥ 0.4) on the shooter's side.</summary>
@@ -408,7 +408,7 @@ namespace HSKTacticalAI
             Missing.Clear();
             try
             {
-                if (!CELoaded()) return;
+                if (!CELoaded()) { TaiLog.CEBindingsResult = "not run (Combat Extended is not loaded)"; return; }
                 foreach (string entry in Names)
                 {
                     Total++;
@@ -416,16 +416,17 @@ namespace HSKTacticalAI
                     foreach (string name in entry.Split('|'))
                     {
                         try { if (Exists(name)) { ok = true; break; } }
-                        catch { }   // a type that cannot be loaded counts as missing
+                        catch (System.Exception caughtEx) { TaiLog.Caught("CEBindings.SelfTest (a type that cannot be loaded counts as missing)", caughtEx); }   // a type that cannot be loaded counts as missing
                     }
                     if (ok) Resolved++; else Missing.Add(entry);
                 }
-                Log.Message("[HSK Tactical AI] CE bindings: " + Resolved + "/" + Total + " resolved");
+                // the count goes into the start-up block (TaiLog.Startup); the missing names are a warning of their own
+                TaiLog.CEBindingsResult = Resolved + "/" + Total + " resolved" + (Missing.Count > 0 ? ", MISSING: " + string.Join(", ", Missing) : "");
                 if (Missing.Count > 0)
-                    Log.Warning("[HSK Tactical AI] CE bindings not found (renamed or removed in this Combat Extended build; the features that use them are off): "
+                    TaiLog.Warn("CE bindings not found (renamed or removed in this Combat Extended build; the features that use them are off): "
                                 + string.Join(", ", Missing));
             }
-            catch (Exception e) { Log.Warning("[HSK Tactical AI] CE bindings self-test failed: " + e.Message); }
+            catch (Exception e) { TaiLog.CEBindingsResult = "self-test failed: " + e.GetType().Name + ": " + e.Message; TaiLog.Caught("CEBindings.SelfTest", e); }
         }
 
         /// <summary>"Type" or "Type.member" in the CombatExtended namespace; members of any kind, declared on the type or a base type.</summary>

@@ -17,9 +17,12 @@ namespace HSKTacticalAI
             Settings = GetSettings<TacticalAISettings>();
             Harmony = new Harmony("sonsalt.hsk.tacticalai");
             if (Settings.enabled) PatchEachFeature();
-            if (Settings.enabled) CEBindings.SelfTest();   // one line: which Combat Extended names this build still has
-            Log.Message("[HSK Tactical AI] " + Version + " loaded" + (AILab.Active ? " - AI Lab run: " + AILab.Config.runId : "")
-                        + (Settings.enabled ? "" : " - switched off in the mod settings, nothing patched"));
+            if (Settings.enabled) CEBindings.SelfTest();   // which Combat Extended names this build still has (start-up block)
+            TaiLog.ApplyLevel();
+            // the start-up block (0.5.0, TaiLog): version and build, game and CE version, patches, related mods, changed settings.
+            // With the log level Off only this one line is left.
+            if (TaiLog.Summary) TaiLog.Startup("mod loaded");
+            else Log.Message(TaiLog.Prefix + Version + " loaded, log level Off" + (Settings.enabled ? "" : " - switched off in the mod settings, nothing patched"));
         }
 
         public static bool Patched { get; private set; }
@@ -31,11 +34,13 @@ namespace HSKTacticalAI
             if (on)
             {
                 if (!Patched) PatchEachFeature();
+                TaiLog.ApplyLevel();
+                TaiLog.Msg("switched on in the mod settings: " + AppliedPatches + " patch classes applied, " + SkippedPatches.Count + " skipped, " + FailedPatches.Count + " failed");
                 return;
             }
             AssaultPlanner.DropAllPlans();   // raids get vanilla duties right away (our duty patches see "off" already)
-            if (Patched) { Harmony.UnpatchAll(Harmony.Id); Patched = false; }
-            Log.Message("[HSK Tactical AI] switched off: all patches removed");
+            if (Patched) { Harmony.UnpatchAll(Harmony.Id); Patched = false; DebugJobHook.Forget(); }
+            TaiLog.Msg("switched off in the mod settings: all patches removed, raids are vanilla from here");
         }
 
         /// <summary>Patch classes that failed to apply (target renamed or removed, e.g. after an HSK alpha update): shown in the settings.</summary>
@@ -52,7 +57,7 @@ namespace HSKTacticalAI
         /// </summary>
         private static void PatchEachFeature()
         {
-            FailedPatches.Clear(); SkippedPatches.Clear(); AppliedPatches = 0;
+            FailedPatches.Clear(); SkippedPatches.Clear(); AppliedPatches = 0; TaiLog.FailedPatchReasons.Clear();
             Patched = true;
             foreach (System.Type t in AccessTools.GetTypesFromAssembly(typeof(TacticalAIMod).Assembly))
             {
@@ -66,17 +71,17 @@ namespace HSKTacticalAI
                     System.Exception inner = e;
                     while (inner.InnerException != null) inner = inner.InnerException;
                     FailedPatches.Add(PatchName(t));
-                    Log.Warning("[HSK Tactical AI] " + PatchName(t) + " disabled: " + inner.Message
+                    TaiLog.FailedPatchReasons[PatchName(t)] = inner.GetType().Name + ": " + inner.Message;
+                    TaiLog.Warn(PatchName(t) + " disabled: " + inner.Message
                                 + " (probably renamed in an HSK, CE or RimWorld update; the rest of the mod keeps working)");
                     continue;
                 }
                 if (done == null || done.Count == 0) SkippedPatches.Add(PatchName(t));   // Prepare() said no: its target wasn't found
                 else AppliedPatches++;
             }
-            if (SkippedPatches.Count > 0)
-                Log.Message("[HSK Tactical AI] target type or method not found, patch skipped (its optional mod is not loaded, or the mod renamed it): " + string.Join(", ", SkippedPatches));
+            // the applied and skipped patches are listed in the start-up block (TaiLog.Startup); failures are a warning as well
             if (FailedPatches.Count > 0)
-                Log.Warning("[HSK Tactical AI] " + FailedPatches.Count + " of " + (AppliedPatches + FailedPatches.Count) + " patches could not be applied: " + string.Join(", ", FailedPatches));
+                TaiLog.Warn(FailedPatches.Count + " of " + (AppliedPatches + FailedPatches.Count) + " patches could not be applied: " + string.Join(", ", FailedPatches));
         }
 
         private static string PatchName(System.Type t) => t.DeclaringType != null ? t.DeclaringType.Name + "." + t.Name : t.Name;
@@ -88,6 +93,10 @@ namespace HSKTacticalAI
 
     public class TacticalAISettings : ModSettings
     {
+        // support log (0.5.0, TaiLog): 0 Off, 1 Summary (start-up block, 5-15 lines per raid), 2 Detailed (every phase and
+        // decision), 3 Debug (duties and jobs per raider, rate-limited)
+        public int logLevel = 1;
+
         public bool enableThreatMap = true;
         public bool showThreatOverlay;
         public float budgetMsPerTick = 1.0f;
@@ -342,6 +351,7 @@ namespace HSKTacticalAI
         public override void ExposeData()
         {
             base.ExposeData();
+            Scribe_Values.Look(ref logLevel, "logLevel", 1);
             Scribe_Values.Look(ref enableThreatMap, "enableThreatMap", true);
             Scribe_Values.Look(ref showThreatOverlay, "showThreatOverlay", false);
             Scribe_Values.Look(ref budgetMsPerTick, "budgetMsPerTick", 1.0f);
