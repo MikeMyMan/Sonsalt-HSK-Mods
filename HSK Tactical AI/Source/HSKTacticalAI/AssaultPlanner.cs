@@ -66,6 +66,12 @@ namespace HSKTacticalAI
         // outworks first (0.5.0): exposed turrets covering the plan, cached; when the go signal / H-hour first waited for them
         public readonly List<Building_Turret> outworks = new List<Building_Turret>();
         public int outworksTick = -1, outworksHoldStart = -1;
+        // anti-turret (0.5.0): covering turrets, the power line piece being cut, who cuts it
+        public readonly List<Building_Turret> turretThreats = new List<Building_Turret>();
+        public int turretThreatsTick = -1, cutTargetTick = -1;
+        public Thing cutTarget;
+        public IntVec3 cutStand = IntVec3.Invalid;
+        public readonly HashSet<Pawn> powerCutters = new HashSet<Pawn>();
         public int hammerLordId = -1, hammerGunTick = -1, hammerReadyTick = -1;
         public IntVec3 hammerSpot = IntVec3.Invalid;
         public readonly HashSet<Pawn> vanguard = new HashSet<Pawn>();

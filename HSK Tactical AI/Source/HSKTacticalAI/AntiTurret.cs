@@ -1,0 +1,257 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using RimWorld;
+using UnityEngine;
+using Verse;
+using Verse.AI;
+using Verse.AI.Group;
+
+namespace HSKTacticalAI
+{
+    /// <summary>
+    /// Anti-turret tactics (0.5.0; Martin 2026-12-17: "the AI needs tactics to beat auto turrets, such as grenades, long
+    /// range or missiles, destroying the power cables"; AI Lab castle: four mini-turrets downed 16-20 raiders in every run
+    /// while rifle fire silenced none - it hit their sandbags). During the approach, against every player turret that
+    /// can fire and covers the plan (Outworks.PlanCells within its range + 4):
+    /// 1. Explosives: a raider whose own weapon fires an explosive (launcher, grenade weapon, rocket; not mortars - those
+    ///    are IndirectFire's) shoots the nearest such turret, from a cell out of fire or with cover where it can.
+    /// 2. Power: up to antiTurretCutters raiders follow the turret's power line from the turret to the nearest battery or
+    ///    generator on its net (breadth-first over the net's conduit cells) and break the piece of it they can walk up to
+    ///    without breaching and without standing in the defenders' fire (PlanFireAt at the cell beside it). After a piece
+    ///    goes, the line is traced again: a turret that reconnects to another conduit is cut again further along.
+    /// The breach go signal and the walk H-hour wait while either is under way, at most antiTurretHoldTicks (Outworks.Holding).
+    /// Settings: antiTurret, antiTurretCutters, antiTurretHoldTicks.
+    /// </summary>
+    public static class AntiTurret
+    {
+        public static int CutJobs, Cuts, ExplosiveJobs, Holds;
+        private static readonly HashSet<Building_Turret> threatsSeen = new HashSet<Building_Turret>();
+
+        /// <summary>Threat turrets seen this session that have no power now (AI Lab).</summary>
+        public static int Depowered => threatsSeen.Count(t => t != null && !t.Destroyed && t.TryGetComp<CompPowerTrader>() is CompPowerTrader pt && !pt.PowerOn);
+
+        /// <summary>Player turrets that can fire and cover the plan (cached per plan, 120 ticks).</summary>
+        public static List<Building_Turret> Threats(Map map, AssaultPlan plan)
+        {
+            int now = Find.TickManager.TicksGame;
+            if (plan.turretThreatsTick >= 0 && now - plan.turretThreatsTick < 120) return plan.turretThreats;
+            plan.turretThreatsTick = now;
+            plan.turretThreats.Clear();
+            if (!TacticalAIMod.Settings.antiTurret || map == null) return plan.turretThreats;
+            try
+            {
+                var pts = Outworks.PlanCells(plan);
+                if (pts.Count == 0) return plan.turretThreats;
+                foreach (Building b in map.listerBuildings.allBuildingsColonist)
+                {
+                    if (!(b is Building_Turret t) || !ForceEstimate.TurretReady(t)) continue;
+                    float range = Outworks.Range(t);
+                    if (range <= 0f) continue;
+                    float r2 = (range + 4f) * (range + 4f);
+                    if (!pts.Any(c => c.DistanceToSquared(t.Position) <= r2)) continue;
+                    plan.turretThreats.Add(t);
+                    threatsSeen.Add(t);
+                }
+            }
+            catch (Exception e) { TaiLog.Caught("AntiTurret.Threats", e); }
+            return plan.turretThreats;
+        }
+
+        public static bool Explosive(Verb verb) =>
+            verb != null && !verb.IsMeleeAttack && !verb.ProjectileFliesOverhead()
+            && (verb.verbProps.defaultProjectile?.projectile?.explosionRadius ?? 0f) > 0f;
+
+        /// <summary>Explosive weapon against the nearest threat turret: shoot it from here, or go to a firing position.</summary>
+        public static Job ExplosiveJob(Pawn pawn, AssaultPlan plan)
+        {
+            var s = TacticalAIMod.Settings;
+            if (!s.antiTurret || plan.phase != PlanPhase.Approach) return null;
+            Verb verb = pawn.equipment?.PrimaryEq?.PrimaryVerb;
+            if (!Explosive(verb)) return null;
+            Map map = pawn.Map;
+            var threats = Threats(map, plan);
+            if (threats.Count == 0) return null;
+            float range = verb.verbProps.range;
+            Building_Turret target = threats.OrderBy(t => t.Position.DistanceToSquared(pawn.Position)).First();
+            if (target.Position.DistanceTo(pawn.Position) <= range && verb.CanHitTargetFrom(pawn.Position, target))
+            {
+                Job shoot = JobMaker.MakeJob(JobDefOf.AttackStatic, target);
+                shoot.maxNumStaticAttacks = 2;
+                shoot.preventFriendlyFire = true;
+                shoot.endIfCantShootTargetFromCurPos = true;
+                shoot.expiryInterval = 300;
+                shoot.checkOverrideOnExpire = true;
+                ExplosiveJobs++;
+                return shoot;
+            }
+            var tm = MapComponent_TacticalAI.For(map)?.Threat;
+            bool haveThreat = tm != null && tm.CompletedCycles > 0;
+            float want = range * 0.85f, max = range * 0.95f;
+            IntVec3 tp = target.Position;
+            IntVec3 cell = PositionFinder.Find(pawn, 35f,
+                c =>
+                {
+                    float d = c.c.DistanceTo(tp);
+                    if (d > max || d < 5f) return float.NaN;
+                    bool cover = JobGiver_HSKTAI_Support.HasCover(c.c, tp, map);
+                    float fire = haveThreat ? tm.FireAt(c.c) : 0f;
+                    if (fire > s.safeFire && !cover) return float.NaN;
+                    return c.path * 0.4f + Mathf.Abs(d - want) * 0.5f - (cover ? 6f : 0f) + fire * 10f + c.exposure * 3f;
+                },
+                c => GenSight.LineOfSight(c, tp, map, true) && verb.CanHitTargetFrom(c, target) ? 0f : float.NaN, 20);
+            if (!cell.IsValid || cell == pawn.Position) return null;
+            Job go = JobMaker.MakeJob(JobDefOf.Goto, cell);
+            go.locomotionUrgency = LocomotionUrgency.Jog;
+            go.expiryInterval = 300;
+            go.checkOverrideOnExpire = true;
+            return go;
+        }
+
+        // ---------------- power ----------------
+
+        /// <summary>The piece of a threat turret's power line to break, and the cell to stand on (cached per plan, 120 ticks).</summary>
+        public static Thing CutTarget(Map map, AssaultPlan plan, out IntVec3 stand)
+        {
+            stand = IntVec3.Invalid;
+            var s = TacticalAIMod.Settings;
+            int now = Find.TickManager.TicksGame;
+            if (plan.cutTargetTick >= 0 && now - plan.cutTargetTick < 120)
+            {
+                if (plan.cutTarget != null && !plan.cutTarget.Destroyed) { stand = plan.cutStand; return plan.cutTarget; }
+            }
+            if (plan.cutTarget != null && plan.cutTarget.Destroyed) { Cuts++; plan.cutTarget = null; }
+            plan.cutTargetTick = now;
+            plan.cutTarget = null;
+            if (!s.antiTurret || s.antiTurretCutters <= 0 || !plan.gather.IsValid) return null;
+            try
+            {
+                var tm = MapComponent_TacticalAI.For(map)?.Threat;
+                bool haveThreat = tm != null && tm.CompletedCycles > 0;
+                var walk = TraverseParms.For(TraverseMode.NoPassClosedDoors, Danger.Deadly);
+                float bestD = float.MaxValue;
+                foreach (var t in Threats(map, plan))
+                {
+                    var pt = t.TryGetComp<CompPowerTrader>();
+                    if (pt == null || !pt.PowerOn || pt.PowerNet == null) continue;
+                    foreach (Thing piece in LineToSource(map, pt))
+                    {
+                        if (piece == t || piece.Destroyed) continue;
+                        foreach (IntVec3 c in GenAdj.CellsAdjacent8Way(piece).Concat(piece.OccupiedRect().Cells))
+                        {
+                            if (!c.InBounds(map) || !c.Standable(map)) continue;
+                            if (haveThreat && tm.PlanFireAt(c) > s.safeFire) continue;
+                            float d = c.DistanceToSquared(plan.gather);
+                            if (d >= bestD) continue;
+                            if (!map.reachability.CanReach(plan.gather, c, PathEndMode.OnCell, walk)) continue;
+                            bestD = d; plan.cutTarget = piece; plan.cutStand = c;
+                        }
+                    }
+                }
+            }
+            catch (Exception e) { TaiLog.Caught("AntiTurret.CutTarget", e); }
+            stand = plan.cutStand;
+            return plan.cutTarget;
+        }
+
+        /// <summary>
+        /// The things on the power line from the turret to the nearest source on its net (a battery holding energy, or a
+        /// transmitter a generator hangs on): breadth-first over the cells of the net's transmitters.
+        /// </summary>
+        private static List<Thing> LineToSource(Map map, CompPowerTrader turret)
+        {
+            var net = turret.PowerNet;
+            var result = new List<Thing>();
+            var cellThing = new Dictionary<IntVec3, Thing>();
+            foreach (var tr in net.transmitters)
+                if (tr?.parent != null && tr.parent.Spawned)
+                    foreach (IntVec3 c in tr.parent.OccupiedRect()) cellThing[c] = tr.parent;
+            var sources = new HashSet<IntVec3>();
+            foreach (var b in net.batteryComps)
+                if (b?.parent != null && b.parent.Spawned && b.StoredEnergy > 1f)
+                    foreach (IntVec3 c in b.parent.OccupiedRect()) sources.Add(c);
+            foreach (var pc in net.powerComps)
+                if (pc != null && pc.PowerOutput > 0f && pc.connectParent?.parent != null)
+                    foreach (IntVec3 c in pc.connectParent.parent.OccupiedRect()) sources.Add(c);
+            if (sources.Count == 0) return result;
+            var start = new List<IntVec3>();
+            Thing link = turret.connectParent?.parent ?? (cellThing.ContainsKey(turret.parent.Position) ? turret.parent : null);
+            if (link == null) return result;
+            start.AddRange(link.OccupiedRect().Cells);
+            var prev = new Dictionary<IntVec3, IntVec3>();
+            var queue = new Queue<IntVec3>();
+            foreach (var c in start) { if (cellThing.ContainsKey(c) && !prev.ContainsKey(c)) { prev[c] = IntVec3.Invalid; queue.Enqueue(c); } }
+            IntVec3 hit = IntVec3.Invalid;
+            int guard = 0;
+            while (queue.Count > 0 && guard++ < 6000)
+            {
+                IntVec3 c = queue.Dequeue();
+                if (sources.Contains(c)) { hit = c; break; }
+                foreach (IntVec3 d in GenAdj.CardinalDirections)
+                {
+                    IntVec3 n = c + d;
+                    if (!cellThing.ContainsKey(n) || prev.ContainsKey(n)) continue;
+                    prev[n] = c;
+                    queue.Enqueue(n);
+                }
+            }
+            if (!hit.IsValid) return result;
+            var seen = new HashSet<Thing>();
+            for (IntVec3 c = hit; c.IsValid; c = prev[c])
+                if (cellThing.TryGetValue(c, out Thing th) && seen.Add(th)) result.Add(th);
+            return result;
+        }
+
+        private static bool CutterOk(AssaultPlan plan, Pawn p) =>
+            p.RaceProps.Humanlike && !p.Downed && p.Spawned && p != plan.leader && !plan.breachTeam.Contains(p)
+            && !RaidRoles.IsBaseOfFire(plan, p) && CrewWeapons.TeamOf(plan, p) == null
+            && !(plan.roleOf.TryGetValue(p, out var r) && (r == RaidRole.Medic || r == RaidRole.Shield));
+
+        /// <summary>The cutter's job: go to the cell beside the piece and break it (melee).</summary>
+        public static Job CutJob(Pawn pawn, AssaultPlan plan)
+        {
+            var s = TacticalAIMod.Settings;
+            if (!s.antiTurret || plan.phase != PlanPhase.Approach) return null;
+            plan.powerCutters.RemoveWhere(p => p == null || p.Dead || p.Downed || !p.Spawned);
+            if (!plan.powerCutters.Contains(pawn))
+            {
+                if (plan.powerCutters.Count >= s.antiTurretCutters || !CutterOk(plan, pawn)) return null;
+                if (CutTarget(pawn.Map, plan, out _) == null) return null;
+                plan.powerCutters.Add(pawn);
+            }
+            Thing target = CutTarget(pawn.Map, plan, out IntVec3 stand);
+            if (target == null) return null;
+            if (!pawn.CanReach(target, PathEndMode.Touch, Danger.Deadly)) return null;
+            Job hit = JobMaker.MakeJob(JobDefOf.AttackMelee, target);
+            hit.expiryInterval = 600;
+            hit.checkOverrideOnExpire = true;
+            hit.locomotionUrgency = LocomotionUrgency.Jog;
+            CutJobs++;
+            return hit;
+        }
+
+        /// <summary>Is there anti-turret work under way that the assault should wait for?</summary>
+        public static bool Pending(Pawn[] alive, AssaultPlan plan, Map map)
+        {
+            var s = TacticalAIMod.Settings;
+            if (!s.antiTurret || Threats(map, plan).Count == 0) return false;
+            if (alive.Any(p => Explosive(p.equipment?.PrimaryEq?.PrimaryVerb))) return true;
+            return CutTarget(map, plan, out _) != null && alive.Any(p => plan.powerCutters.Contains(p) || CutterOk(plan, p));
+        }
+    }
+
+    /// <summary>Approach / support duties: explosives against covering turrets, then cutting their power (AntiTurret).</summary>
+    public class JobGiver_HSKTAI_AntiTurret : ThinkNode_JobGiver
+    {
+        protected override Job TryGiveJob(Pawn pawn)
+        {
+            AssaultPlan plan = AssaultPlanner.PlanOf(pawn);
+            if (plan == null || plan.phase != PlanPhase.Approach || !TacticalAIMod.Settings.antiTurret) return null;
+            try
+            {
+                return AntiTurret.ExplosiveJob(pawn, plan) ?? AntiTurret.CutJob(pawn, plan);
+            }
+            catch (Exception e) { TaiLog.Caught("JobGiver_HSKTAI_AntiTurret", e, pawn.GetLord()); return null; }
+        }
+    }
+}

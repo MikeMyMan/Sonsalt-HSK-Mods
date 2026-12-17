@@ -112,6 +112,9 @@ namespace HSKTacticalAI
                                                // work spots inside the base, drafted alertDelayTicks into the raid, then they run to their posts
         public int alertDelayTicks = 600;      // work start: ticks from the raid's arrival to the draft
         public string raidEdge = "east";       // east (as before) | north | south | west | random (by seed): the edge the raid walks in from
+        public string power = "room";          // room: the batteries stand in a roofed, walled power room inside the base and conduits
+                                               // (under walls where they cross them) run to every turret - how players build it, and
+                                               // what a raid can cut | local: a battery next to each turret, in the open (before 2026-12-17)
         public bool batteryTopUp = true;       // the Lab's batteries are refilled every 2500 ticks (a stand-in for the colony's generators:
                                                // a single charged battery ran flat after ~20k ticks and the turrets went dark)
     }
@@ -775,6 +778,7 @@ namespace HSKTacticalAI
             if (ColonySizing(cfg)) FillPositions(positions, cfg.defenders);   // scenarios with fewer firing positions than colonists
             SpawnDefenders(positions);
             if (cfg.scenario != "castle") PlaceTurrets(cfg, positions);   // the castle places its own (outworks)
+            if (RoomPower(cfg)) BuildPowerRoom(center + (cfg.scenario == "castle" ? new IntVec3(-10, 0, 8) : new IntVec3(-12, 0, 0)), stuffWall);
             PlaceTraps(cfg);
             notes += "center=" + center + " start=" + (Find.Scenario?.name ?? "?") + " ";
             TacticalAIMod.Settings.smartBreaching = cfg.aiEnabled;   // A/B switch, this run only (not saved)
@@ -1013,6 +1017,7 @@ namespace HSKTacticalAI
         private bool SpawnTurret(ThingDef td, ThingDef battery, IntVec3 cell, Rot4 rot, HashSet<IntVec3> taken, Func<IntVec3, bool> batteryOk)
         {
             taken.Add(cell);
+            if (RoomPower(AILab.Config) && battery != null) { roomBatteryDef = battery; battery = null; }   // power room: batteries and conduits come later (BuildPowerRoom)
             // the battery first (verification run v050, 2026-12-17: spawned after its turret, every turret had already
             // connected to the first battery placed - one 1000 Wd battery for four 700 W turrets, flat after ~21k ticks,
             // the other batteries idle). A turret spawned next to its own battery connects to it, the nearest transmitter.
@@ -1041,6 +1046,81 @@ namespace HSKTacticalAI
             turretsPlaced++;
             LoadCETurret(t);
             return powered;
+        }
+
+        // ---------------- power room (Martin, 2026-12-17: batteries belong in buildings - rain short-circuits them in the open,
+        // SteadyEnvironmentEffects.RollForRainFire, and flame makes a charged battery explode - and a raid should be able to cut
+        // the line) ----------------
+
+        private ThingDef roomBatteryDef;
+        private int conduitsPlaced;
+        private CellRect powerRoom = CellRect.Empty;
+
+        private static bool RoomPower(LabConfig cfg) => !string.Equals(cfg.power, "local", StringComparison.OrdinalIgnoreCase);
+
+        /// <summary>
+        /// A 7x7 roofed room with stone walls and a door (5x5 inside), on a free site near `prefer`, holding one battery per
+        /// turret; from it a conduit line (x first, then z) to each turret. Conduits lie under walls and sandbags where they
+        /// cross them, as players lay them. Turrets connect to the nearest conduit by themselves.
+        /// </summary>
+        private void BuildPowerRoom(IntVec3 prefer, ThingDef stuffWall)
+        {
+            if (roomBatteryDef == null || labTurrets.Count == 0) return;
+            ThingDef conduit = DefDatabase<ThingDef>.GetNamedSilentFail("PowerConduit");
+            CellRect room = CellRect.Empty;
+            foreach (IntVec3 c in GenRadial.RadialCellsAround(prefer, 14f, true))
+            {
+                var r = CellRect.CenteredOn(c, 3);
+                if (!r.InBounds(map)) continue;
+                bool free = true;
+                foreach (IntVec3 x in r) if (!FreeCell(map, x) || x.Roofed(map) || x.GetFirstPawn(map) != null || postOf.ContainsValue(x) || labTurrets.Any(t => t.Position == x)) { free = false; break; }
+                if (free) { room = r; break; }
+            }
+            if (room.IsEmpty) { notes += "powerRoom=noSite "; return; }
+            powerRoom = room;
+            IntVec3 door = new IntVec3(room.CenterCell.x, 0, room.minZ);
+            foreach (IntVec3 c in room)
+            {
+                map.roofGrid.SetRoof(c, RoofDefOf.RoofConstructed);
+                if (room.EdgeCells.Contains(c) && c != door) Place(ThingDefOf.Wall, c, stuffWall);
+            }
+            Place(ThingDefOf.Door, door, GenStuff.DefaultStuffFor(ThingDefOf.Door));
+            var inside = room.ContractedBy(1);
+            var batCells = inside.Cells.OrderBy(c => c.z).ThenBy(c => c.x).ToList();
+            int placed = 0, k = 0;
+            for (int i = 0; i < labTurrets.Count && k < batCells.Count; k++)
+            {
+                IntVec3 b = batCells[k];
+                CellRect foot = GenAdj.OccupiedRect(b, Rot4.North, roomBatteryDef.size);
+                if (foot.Cells.Any(f => !inside.Contains(f) || !FreeCell(map, f))) continue;
+                Thing bat = ThingMaker.MakeThing(roomBatteryDef, roomBatteryDef.MadeFromStuff ? GenStuff.DefaultStuffFor(roomBatteryDef) : null);
+                if (bat.def.CanHaveFaction) bat.SetFaction(Faction.OfPlayer);
+                GenSpawn.Spawn(bat, b, map, Rot4.North);
+                bat.TryGetComp<CompPowerBattery>()?.SetStoredEnergyPct(1f);
+                labBatteries.Add(bat);
+                placed++; i++;
+            }
+            if (conduit != null)
+            {
+                var laid = new HashSet<IntVec3>();
+                // inside the room: a conduit under every cell so the batteries join one net
+                foreach (IntVec3 c in inside) { Place(conduit, c); laid.Add(c); }
+                foreach (Building_Turret t in labTurrets)
+                {
+                    IntVec3 from = inside.ClosestCellTo(t.Position), to = t.Position;
+                    IntVec3 c = from;
+                    while (c != to)
+                    {
+                        if (c.x != to.x) c = new IntVec3(c.x + Math.Sign(to.x - c.x), 0, c.z);
+                        else c = new IntVec3(c.x, 0, c.z + Math.Sign(to.z - c.z));
+                        if (c == to || !c.InBounds(map) || laid.Contains(c)) continue;
+                        Place(conduit, c);
+                        laid.Add(c);
+                        conduitsPlaced++;
+                    }
+                }
+            }
+            notes += "powerRoom=" + room.CenterCell + " batteries=" + placed + "x" + roomBatteryDef.defName + " conduits=" + conduitsPlaced + " ";
         }
 
         /// <summary>`batteryTopUp`: every 2500 ticks the Lab's batteries that still stand are refilled (the colony's generators).</summary>
@@ -2160,6 +2240,13 @@ namespace HSKTacticalAI
                 ["raidEdge"] = entryEdge,
                 ["outworks"] = outworks,
                 ["batteryTopUps"] = batteryTopUps,
+                ["power"] = RoomPower(cfg) ? "room" : "local",
+                ["conduits"] = conduitsPlaced,
+                ["powerCutJobs"] = AntiTurret.CutJobs,
+                ["powerCuts"] = AntiTurret.Cuts,
+                ["turretsDepowered"] = AntiTurret.Depowered,
+                ["explosiveTurretJobs"] = AntiTurret.ExplosiveJobs,
+                ["antiTurretHolds"] = AntiTurret.Holds,
                 ["outworksSeen"] = Outworks.Seen,
                 ["outworkJobs"] = Outworks.Jobs,
                 ["outworkHolds"] = Outworks.Holds,
