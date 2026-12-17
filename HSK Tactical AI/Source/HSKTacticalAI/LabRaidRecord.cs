@@ -65,7 +65,11 @@ namespace HSKTacticalAI
                     if (ammo != null) yield return "M|" + ammo.defName + "|" + count;
                 }
                 if (p.apparel != null) foreach (Apparel a in p.apparel.WornApparel) yield return "A|" + Item(a);
-                if (p.inventory != null) foreach (Thing t in p.inventory.innerContainer) yield return "I|" + Item(t);
+                // a packed (minified) crew gun is recorded with its gun: rebuilt bare it had no inner thing, and the next
+                // TryAdd of a packed gun threw in MinifiedThing.CanStackWith (ab052: the planner fell back to vanilla duties)
+                if (p.inventory != null)
+                    foreach (Thing t in p.inventory.innerContainer)
+                        yield return t is MinifiedThing m && m.InnerThing != null ? "N|" + Item(m.InnerThing) : "I|" + Item(t);
                 // health (2026-12-17: without it the replayed raid's force score still differed by 10 %): old injuries,
                 // missing parts, implants - def, body part (def and index among parts of that def), severity
                 if (p.health?.hediffSet != null)
@@ -155,7 +159,11 @@ namespace HSKTacticalAI
                     break;
                 case "I":
                     Thing it = Make(f);
-                    if (it != null) p.inventory?.innerContainer.TryAdd(it);
+                    if (it != null && !(it is MinifiedThing)) p.inventory?.innerContainer.TryAdd(it);   // a bare minified thing (old record): skip
+                    break;
+                case "N":
+                    Thing inner = Make(f);
+                    if (inner != null && inner.def.Minifiable) p.inventory?.innerContainer.TryAdd(inner.MakeMinified());
                     break;
                 case "H":
                     HediffDef hd = DefDatabase<HediffDef>.GetNamedSilentFail(f[1]);
