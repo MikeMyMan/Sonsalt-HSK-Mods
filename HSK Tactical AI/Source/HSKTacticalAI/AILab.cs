@@ -115,6 +115,8 @@ namespace HSKTacticalAI
         public string power = "room";          // room: the batteries stand in a roofed, walled power room inside the base and conduits
                                                // (under walls where they cross them) run to every turret - how players build it, and
                                                // what a raid can cut | local: a battery next to each turret, in the open (before 2026-12-17)
+        public string raidRecord = "";         // A/B runs: file the raid's and the colonists' traits, skills and kit are written to (first
+                                               // run) or rebuilt from (every later run) - the same raid in every variant (LabRaidRecord)
         public string generator = "";          // real generators for the power room: "" none | solar | wind | solarwind - placed in the open
                                                // next to the power room (both need open sky / free air), wired to it, sized to the turrets' draw.
                                                // HSK's fueled plants (steam, coal, chemfuel) need SK's fuel container and operating temperature,
@@ -1684,7 +1686,15 @@ namespace HSKTacticalAI
             foreach (Pawn p in map.mapPawns.SpawnedPawnsInFaction(raidFaction))
                 if (!before.Contains(p)) raiders.Add(p);
             notes += "faction=" + raidFaction.def.defName + " raidOk=" + ok + " entry=" + parms.spawnCenter + " ";
-            bool leaderChanged = raiders.Count > 0 && ApplyLeaderIntel(cfg);
+            // the same raid in every variant (LabRaidRecord): rebuild the raiders from the record, or write it
+            bool replayed = false;
+            if (!string.IsNullOrEmpty(cfg.raidRecord) && raiders.Count > 0)
+            {
+                string note = LabRaidRecord.RecordOrReplay(cfg.raidRecord, raiders, "raid");
+                notes += note + " ";
+                replayed = note.Contains("replayed");
+            }
+            bool leaderChanged = raiders.Count > 0 && (ApplyLeaderIntel(cfg) | replayed);
             // a gear tier is the colony's own kit: it overrides "the raid's weaker half" (0.5.0)
             bool matchRaid = cfg.defenderGear == "matchRaid" && string.IsNullOrEmpty(cfg.defenderTier);
             // 3 to 1: the defenders are a third of the raid (at least one). Not in colony sizing (0.5.0): a colony does not
@@ -1699,6 +1709,9 @@ namespace HSKTacticalAI
             if (raiders.Count > 0 && matchRaid) MatchDefendersToRaid();
             // shields after matching: defenders get the raid's original guns, never the shields or the swapped one-handers
             if (raiders.Count > 0 && cfg.shields > 0) GiveShields(cfg.shields);
+            // ... and the same colonists (after they copied the raid's kit)
+            if (!string.IsNullOrEmpty(cfg.raidRecord) && defenders.Count > 0)
+                notes += LabRaidRecord.RecordOrReplay(cfg.raidRecord + ".defenders", defenders, "defender") + " ";
             if (raiders.Count > 0 && matchRaid) MapComponent_TacticalAI.For(map)?.Threat.RebuildNow();
             else MapComponent_TacticalAI.For(map)?.Threat.ForceRebuild();
             if (raiders.Count > 0 && matchRaid)
