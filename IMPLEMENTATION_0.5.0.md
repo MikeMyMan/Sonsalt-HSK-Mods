@@ -324,3 +324,164 @@ alone. No new Harmony patch, no new duty, no new job giver class.
 - CHANGELOG 1.11.0: paragraph "Targets of opportunity". README: one bullet.
 - Not done: any run. First runs to make: `colony` and `homestead` with `defenderCollapseTick` 1500, each with
   `pressOn` on and off, same seeds; then `killbox` with the collapse, and a scout override against one defender.
+
+---
+
+# Support logging / reading a player's log (added on top of the above)
+
+Requirement (the author): when a player sends his `Player.log`, it must be possible to reconstruct what every raid did
+and why.
+
+Status: **compiled, not run in the game.** 1.7 build (net10.0) and 1.6 build (net472, throw-away folder): 0 warnings,
+0 errors. The line formats below are read off the code; no line was seen in a real `Player.log`. Things that can only
+be confirmed in the game are listed under "Not verified" at the end.
+
+## 21. The logger
+
+- `TaiLog.cs` (new) is the only place that writes to the log. No other file calls `Verse.Log` with the mod's prefix
+  any more (the AI Lab's seven lines go through `TaiLog.Lab` / `TaiLog.Error` with unchanged text).
+- Every line starts with `[HSK Tactical AI]`. A line about one raid continues with
+  `[raid #<lord id> <faction name, 28 characters at most>] t=<game tick> (<date at the map>, <hour>h)`.
+  The date is the game's own `GenDate.DateFullStringWithHourAt`, e.g. `9th of Jugust, 5503, 16h`.
+- Setting `logLevel` (`TacticalAIMod.cs`, scribed, default 1), chosen in the settings window in the row under the
+  title ("Log detail (Player.log)"):
+  - 0 **Off**: warnings and errors only, plus one "loaded" line.
+  - 1 **Summary** (default): the start-up block and the raid lifecycle lines of section 23. A raid gets at most 13
+    such lines plus its `withdraws:` and `raid ends:` lines; what goes beyond is dropped after one note
+    ("further events of this raid are not written at log level Summary"). Nothing is written per tick or per pawn.
+  - 2 **Detailed**: every change of a plan (`plan (<phase>, <reason>): <Describe()>`), standoff re-assessments,
+    field fights, planned-withdrawal routes, scout / sabotage exits, siege gun and caravan lines, breach planner
+    decisions. These were the `Prefs.DevMode` lines up to now. **Dev mode alone no longer prints them**: the level does.
+  - 3 **Debug**: also one line per raider whose duty changed (`debug duty:`) and per job a planned raider starts
+    (`debug job:`, when the job's kind changes or every 250 ticks). At most 40 Debug lines per 60 ticks; the number
+    dropped is reported. The job lines come from a postfix on `Pawn_JobTracker.StartJob` that is applied only while
+    the level is Debug (`DebugJobHook`) and removed when it is lowered. RimWorld stops logging after 1000 messages;
+    at Debug the logger resets that counter every 400 of its lines.
+- An AI Lab run is at least Detailed (`TaiLog.ApplyLevel`). The Lab's JSON and its own log lines are unchanged.
+- Cost: callers test `TaiLog.Summary` / `Detailed` / `Debug` (a field read) before they build a string. The one
+  exception is the `raid ends:` line, built once per raid at any level so the support report has it. The only patch
+  that is always on is a prefix on `Transition.Execute`, which runs when a lord transition fires, not per tick.
+  `ForceRatio` stores its two scores on the plan (two float writes).
+
+## 22. Start-up block
+
+Written once when the mod is loaded and again when a game is loaded or a new game starts (`TaiLog.Startup`), as one
+log message of seven lines:
+
+```
+[HSK Tactical AI] === start-up: game loaded ===
+[HSK Tactical AI] mod: HSK Tactical AI 0.5.0, assembly 0.5.0.0 (0.5.0+72d1338301524a39497044ab04f4b638f3cc1c2d), built 2026-12-17 13:41 UTC
+[HSK Tactical AI] game: RimWorld 1.7.4633 rev1021; Combat Extended: 1.7.2.1 [CETeam.CombatExtended]; CE bindings: 49/49 resolved
+[HSK Tactical AI] Harmony: 61 patch classes applied; skipped 2 (target type or method not found: its optional mod is not loaded, or the mod renamed it): RunAndGunCompat.Patch_X, Patch_Y; failed 0
+[HSK Tactical AI] state: log level Summary; AI Lab inactive; dev mode off; planned raids on the table 0
+[HSK Tactical AI] load order: Tactical AI is #311 of 318; related mods: Hardcore SK core [skyarkhangel.HSK] #4 (before), Combat Extended [CETeam.CombatExtended 1.7.2.1] #9 (before), Enemy Self Preservation [Mlie.EnemySelfPreservation] #290 (before); mods marked incompatible: none
+[HSK Tactical AI] settings changed from default: 2: assaultOdds=2 (default 1.6), pressOn=off (default on)
+```
+
+(The numbers and patch names in this sample are made up; the wording is the code's.)
+
+- Version: `TacticalAIMod.Version`, the assembly version, the informational version (the SDK appends the git commit
+  when the DLL is built inside the repo) and the build date. The build date is an `AssemblyMetadata("BuildDate")`
+  item added to both csproj files; a DLL built before this change shows `built ?`.
+- Combat Extended's version is the `modVersion` of its `About.xml`; the bindings result is the self-test of 0.4.1
+  (`CEBindings.SelfTest`), now stored in `TaiLog.CEBindingsResult`. Missing names are still a warning of their own.
+- Patches: applied count; skipped ones by name (their `Prepare()` said no); failed ones by name with the exception
+  type and message. A failed patch is also still a warning when it happens.
+- Related mods: looked up by fragments of package id or name (`TaiLog.Related`): Combat Extended, Hardcore SK core,
+  Enemy Self Preservation, Smarter Raid AI / pogo.ai, Raid Extension, Run and Gun, Yayo's Combat, CAI 5000, Raid
+  Tactics. Each with its position in the load order and "before" / "after" Tactical AI. "mods marked incompatible"
+  checks the `incompatibleWith` list of the mod's own `About.xml` against the running mods.
+- Settings: every public bool / int / float / string field of `TacticalAISettings` that differs from a fresh
+  instance, as `name=value (default x)`. A new setting needs no entry anywhere.
+
+## 23. Raid lifecycle lines (Summary)
+
+| Line | Written at | Carries |
+|---|---|---|
+| `raid arrives:` | `AssaultPlanner.Create`, when the raid is first planned (up to 600 ticks after it appears, for drop pods) | strategy, arrival mode and points of the raid incident (kept per faction by the existing `ResolveRaidStrategy` postfix, used if under 5000 ticks old; a raid made without an incident shows `?`), combat power, pawn count, tech level, lord job, goal / intent, competence in % and band (dull < 35 %, middling < 70 %, sharp), leader |
+| `raid resumed after a load:` | same place, for a plan made again from a saved record | raiders standing, losses before the load, first planning tick, goal, intent |
+| `plan made:` | `AssaultPlanner.GetOrCreate`, after `Build` (and `Resume`) | mode, crossing, force `attackers/defenders = ratio vs required`, defenders (colonists who can fight, drafted, turrets ready of all), breach points or axes, operation, objective, `why:` the planner's notes (`plan.capability`, 400 characters), `goal:` the goal roll |
+| `H-hour:` | where the phase becomes Assault | reason, mode, crossing, force, losses, defenders down, ticks since arrival |
+| `leader lost:` | `Competence.CheckCommand` | who, successor, competence before and after |
+| re-plans and conversions | `TaiLog.Change`: `re-plan after losses / at a funnel: new entrance ...`, `funnel hold over, no way round it: going in`, `breach re-plan #n of 3 ...`, `the raid becomes a siege: ...`, `handed back to vanilla duties: ...`, `standoff ends, the raid attacks: force ...` | the planner's last note as the reason, mode, phase, force, losses |
+| `presses on (momentum gained):`, `stops pressing on (momentum lost...):`, `presses on (escalation #n): ...` | `Momentum.cs` (the lines of section 20, now through the logger) | reason, mode, phase, losses, ticks pressed on |
+| `vanilla transition: <toil> -> <toil>, trigger <types>` | prefix on `Transition.Execute`, for a lord that has a plan or is the siege a plan became; not for the mod's own "NoArtillery" memo | the trigger types of the transition that fired; with more than one, "(one of these)" - which of them fired is not known at that point |
+| `withdraws: <reason> [<cause>]` | `AssaultPlanner.LogLeaving` (every exit: planned withdrawal, exit lord, vanilla trigger) | `WithdrawCause`, mode, phase the raid left from, losses x/y, defenders down x/y, force, ticks since arrival and since H-hour |
+| `raid ends: <outcome> [<cause>]` | `RemoveFinishedPlans`: lord gone or empty and no member standing on the map; also `map gone` and `plan dropped (planner or mod switched off)` | outcome, duration, H-hour, raiders dead / downed / captured / fled (with loot) / captives taken, defenders killed / downed, colony damage (`map.damageWatcher.DamageTakenEver` since planning), pressing on, and `memory:` the raid memory's own outcome string and the faction's last lesson |
+
+Outcome words, first match wins: `wiped` (nobody got away and nobody stands), `beaten` (cause CombatLoss or
+BeatenAtHHour), `pressed on` (momentum, not ended by the defence), `left satisfied` (PlunderSatisfied, SlavingDone,
+GoalComplete), `withdrew` (any other cause), `siege over`, `ended`.
+
+### One raid at Summary level (sample)
+
+Made-up numbers and names; the wording and field order are the code's.
+
+```
+[HSK Tactical AI] [raid #37 Brigade of the Rusted Hand] t=1482060 (9th of Jugust, 5503, 16h) raid arrives: strategy ImmediateAttack, arrival EdgeWalkIn, points 2840 (combat power 2710), 22 raiders, tech Industrial, lord job LordJob_AssaultColony, goal Assault/Plunder, competence 62% (middling), leader Vasquez
+[HSK Tactical AI] [raid #37 Brigade of the Rusted Hand] t=1482060 (9th of Jugust, 5503, 16h) plan made: mode Breach, force 31.4/17.9 = 1.75 vs required 1.33, defenders 9 (colonists who can fight 9, drafted 2, turrets 4 ready of 5), breaches 2, objective (131, 0, 118), why: funnel cells 7, walk 18840 vs new entrance 9120; charges 6, launchers 1, tools 3, brought charges; candidates 5 (too close 2, no method 0) -> breach x2
+[HSK Tactical AI] [raid #37 Brigade of the Rusted Hand] t=1485180 (9th of Jugust, 5503, 17h) H-hour: breaches open (2/2), 60% pinned after 240 ticks (Breach, force 29.8/17.9 = 1.66 vs required 1.33, losses 1/22, defenders down 0/9, 3120 ticks since arrival)
+[HSK Tactical AI] [raid #37 Brigade of the Rusted Hand] t=1486020 (9th of Jugust, 5503, 18h) leader lost: Vasquez down, Okoro takes over, competence 62% -> 38% (middling)
+[HSK Tactical AI] [raid #37 Brigade of the Rusted Hand] t=1489500 (9th of Jugust, 5503, 19h) presses on (momentum gained): defenders 5 of 9 down (Breach, Assault, losses 4/22, defenders down 5/9, pressed on 0 ticks so far)
+[HSK Tactical AI] [raid #37 Brigade of the Rusted Hand] t=1508900 (10th of Jugust, 5503, 3h) vanilla transition: LordToil_AssaultColony -> LordToil_ExitMap, trigger Trigger_TicksPassed (lord job LordJob_AssaultColony, plan Breach, Assault)
+[HSK Tactical AI] [raid #37 Brigade of the Rusted Hand] t=1508940 (10th of Jugust, 5503, 3h) withdraws: vanilla trigger -> LordToil_ExitMap [VanillaTrigger] (Breach, Assault, losses 6/22, defenders down 6/9, force 29.8/17.9 = 1.66 vs required 1.33, 26880 ticks since arrival, 23760 since H-hour)
+[HSK Tactical AI] [raid #37 Brigade of the Rusted Hand] t=1510380 (10th of Jugust, 5503, 4h) raid ends: pressed on [VanillaTrigger], Breach, lasted 28320 ticks (11.3 h), H-hour at +3120; raiders 22: dead 4, downed 2, captured 0, fled 16 (3 with loot), captives taken 1; defenders 9: killed 2, downed 3; colony damage 14250; pressed on 19400 ticks, escalations 0; memory: success, Breach, left: VanillaTrigger, lost 6/22, escaped 16, defenders down 67%, pressed on 19400 ticks | raid 3 (success, Breach, left: VanillaTrigger, lost 6/22, escaped 16, defenders down 67%, pressed on 19400 ticks)
+```
+
+## 24. Errors
+
+- `TaiLog.Caught(site, exception, lord)`: one line per site and raid (per site alone where no raid is known), with
+  the exception's type, message and first stack frame:
+  `[HSK Tactical AI] [raid #37 ...] t=... exception in Launchers.ConsumeRound (CE magazine): NullReferenceException: ... at CombatExtended.CompAmmoUser... [logged once per raid; the mod carried on]`.
+  It never throws. The "seen" set is cleared on a new game or a load.
+- Every `catch` outside the AI Lab now calls it: the 28 that were bare (`catch { }`, `catch { return ...; }`; mostly reflection
+  into Combat Extended and gas-grid reads) as warnings, the 17 that used `Log.ErrorOnce` / `WarningOnce` as errors or warnings as
+  before. Each kept its fallback. Difference to before: the `ErrorOnce` sites were once per session, they are now once
+  per game load (and per raid where the raid is known).
+- The duty hook's failure line (0.4.1) keeps its full stack trace and is still once per raid.
+- Not changed: the 18 `catch` blocks in `AILab.cs` and `LabJson.cs` (brief: Lab logging untouched).
+
+## 25. Dev action and support report
+
+- Dev mode, debug actions menu, category "HSK Tactical AI": **Dump raid state to log** (`TaiLog.DumpRaidState`).
+  For every planned raid on the current map: one state line (mode, phase, lord job and toil, clocks, cause, force,
+  losses, competence, momentum, gather / objective / exit), `plan.Describe()`, and one line per member with state,
+  role, axis or breach point, duty and focus, current job, weapon and position. Between
+  `=== raid state dump begin` and `=== raid state dump end`.
+- Settings window, top right: **Write support report** (`TaiLog.SupportReport`). Writes, at any log level, between
+  `=== HSK Tactical AI support report begin ===` and `=== HSK Tactical AI support report end ===`: the start-up block,
+  the raids running now (state line, `Describe()`, their Summary lines so far) and the last 20 finished raids of the
+  session with all their Summary lines. The same text goes to the clipboard. The finished raids are kept as text
+  only; they survive a load within the session but not a restart of the game (the log file of that session has them).
+- With the log level Off during a raid, its story in the report is the `raid ends:` line alone.
+
+## 26. Reading a player's log
+
+1. Ask for `Player.log` after the player pressed "Write support report" (RimWorld 1.7 on Windows:
+   `%USERPROFILE%\AppData\LocalLow\Ludeon Studios\RimWorld by Ludeon Studios\Logs\Player.log`; the file is
+   overwritten when the game starts again, so it has to be copied before the next start).
+2. `grep "HSK Tactical AI"` gives everything of the mod. Start with the last `=== start-up` block: version and build,
+   Combat Extended version and bindings, failed or skipped patches, incompatible mods, changed settings. Most "the AI
+   does nothing" reports are answered there (mod switched off, `assaultPlanner=off`, a failed patch, CAI 5000 present).
+3. Warnings and errors: `grep "HSK Tactical AI" | grep -i "exception in\|disabled\|not found\|failed"`.
+   `exception in the assault planner (duty hook)` means that raid ran on vanilla duties.
+4. One raid: find its tag in a `raid arrives:` line, then `grep "\[raid #37 "`. Read in order: `plan made` (which
+   mode and why, the odds), `H-hour` (why it went, or its absence: the raid never attacked), changes of plan,
+   `withdraws` (cause and numbers), `raid ends` (what it cost both sides, what the faction remembers).
+5. A raid without `raid arrives:` was never planned: not hostile to the player, not on a home map, the planner off,
+   or a lord job the hook does not cover (the hook is on `LordToil_AssaultColony` and `..._AssaultColonyBreaching`).
+6. "The raid just left": the `withdraws:` line names the cause. `[VanillaTrigger]` with a `vanilla transition:` line
+   just above it is the game's own timer or exit condition, not the planner.
+7. If Summary is not enough, ask the player to set "Log detail" to Detailed for the next raid; for one misbehaving
+   raider, Debug for a few minutes, or the dev action "Dump raid state to log".
+
+## Not verified (needs the game)
+
+- The start-up block at mod load: the mod list and versions are read in the mod's constructor; that the list is
+  complete at that point was not seen. The block written at game load does not depend on it.
+- The two new hooks were checked against the metadata of the 1.7 `Assembly-CSharp.dll` and the 1.6 reference
+  assembly (`Transition.Execute(lord)`, public `triggers` and `target`; `Pawn_JobTracker.StartJob(newJob, ..,
+  jobGiver, ..)`, field `pawn`), not in a running game. Should the first fail, it shows as failed in the start-up
+  block; should the second fail, setting Debug logs one exception line and the job lines stay off.
+- The debug action's appearance in the menu, the settings row's layout and the clipboard copy.
+- The 13-line budget against real raids: a raid with many re-plans or momentum swings will hit the cap.

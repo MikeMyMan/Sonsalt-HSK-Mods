@@ -47,6 +47,17 @@ default; a value you set yourself is kept.
   success for its faction. The log says when a raid starts and stops pressing on, and why. (Setting "Targets of
   opportunity: press on when it goes well", on by default; the thresholds are below it.)
 - **Settings:** new section "Advanced: raid commitment" with all the values above and the withdrawal thresholds.
+- **Support log.** The mod now writes what each raid did and why to the game's log: its arrival, its plan and the
+  odds behind it, the start of the assault, changes of plan, the withdrawal with its cause, and the result (losses on
+  both sides, damage, what the faction remembers). That is 5 to 15 lines per raid. At start-up it writes its version,
+  the Combat Extended version, patches that failed, related mods and every setting you changed. "Log detail" at the
+  top of the mod settings chooses Off, Summary (default), Detailed or Debug. Errors the mod used to swallow are
+  logged once each.
+- **Reporting a problem:** press **Write support report** at the top of the mod settings (best right after the raid
+  that went wrong), then send `Player.log`. On Windows:
+  `%USERPROFILE%\AppData\LocalLow\Ludeon Studios\RimWorld by Ludeon Studios\Logs\Player.log`. The game overwrites
+  the file at the next start, so copy it first. In dev mode the debug action "Dump raid state to log" (category
+  "HSK Tactical AI") prints the full plan of every raid on the map.
 - **AI Lab (dev):** defenders can be sized like a colony (8 colonists, 4 turrets, gear tier) instead of a third of
   the raid, and the defence can collapse mid-raid (`defenderCollapseTick`) to measure pressing on; see the comment at
   the top of AILab.cs for the JSON fields.

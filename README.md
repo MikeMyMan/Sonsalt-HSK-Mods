@@ -80,6 +80,13 @@ update renames something the mod hooks, only that feature switches off, with one
 overlay is the crosshair button in the bottom-right bar. Works with Combat Extended, Smarter Raid AI, Enemy Self Preservation and RunAndGun; not with CAI 5000 or Raid Tactics. Load after HSK and
 Combat Extended.
 
+**Reporting a problem.** Open the mod settings of HSK Tactical AI and press **Write support report** (best right after
+the raid that went wrong, before you quit the game), then send the file `Player.log`. On Windows it is at
+`%USERPROFILE%\AppData\LocalLow\Ludeon Studios\RimWorld by Ludeon Studios\Logs\Player.log`; the game overwrites it at
+the next start, so copy it first. The report holds the mod's version and settings, your related mods and what the last
+20 raids did and why. The mod writes a few lines per raid to that log by default ("Log detail" in the settings: Off,
+Summary, Detailed, Debug); leave it on Summary unless you are asked for more.
+
 ## HSK Weapon Blueprints
 
 Weapons have to be learned before they can be crafted (0.1 is a test release; balance will change). Research no longer
