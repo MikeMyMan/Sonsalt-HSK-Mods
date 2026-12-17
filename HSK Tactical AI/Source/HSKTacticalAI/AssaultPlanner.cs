@@ -654,7 +654,7 @@ namespace HSKTacticalAI
             {
                 if (!ThreatPathing.TryFindRoute(map, from, objective, customizer, out var walkNodes, out walkCost)) return false;
                 foreach (var c in walkNodes)
-                    if (tm.FireAt(c) > s.safeFire && ThreatCustomizer.OpenNeighbours(map, c) <= 4) funnelCells++;
+                    if (tm.PlanFireAt(c) > s.safeFire && ThreatCustomizer.OpenNeighbours(map, c) <= 4) funnelCells++;
                 walkCost += funnelCells * s.funnelCellPenalty;
             }
             if (!TryBreachRoute(map, from, objective, tm, out breachNodes, out breachCost)) return false;
@@ -679,7 +679,7 @@ namespace HSKTacticalAI
             {
                 if (!ThreatPathing.TryFindRoute(map, from, objective, customizer, out var nodes, out _)) return 0;
                 foreach (var c in nodes)
-                    if (tm.FireAt(c) > s.safeFire && ThreatCustomizer.OpenNeighbours(map, c) <= 4) n++;
+                    if (tm.PlanFireAt(c) > s.safeFire && ThreatCustomizer.OpenNeighbours(map, c) <= 4) n++;
             }
             return n;
         }
@@ -827,7 +827,7 @@ namespace HSKTacticalAI
             int back = Mathf.Max(0, firstWall - s.stagingDistance);
             if (tm != null && tm.CompletedCycles > 0)
                 for (int i = firstWall - 6; i >= 0; i--)
-                    if (tm.FireAt(nodes[i]) <= s.safeFire) { back = i; break; }
+                    if (tm.PlanFireAt(nodes[i]) <= s.safeFire) { back = i; break; }
             bp.staging = CellFinder.StandableCellNear(nodes[back], map, 4f);
             if (!bp.staging.IsValid) bp.staging = nodes[back];
             if (leadIn != null) bp.route.AddRange(leadIn);
@@ -1211,7 +1211,7 @@ namespace HSKTacticalAI
                 {
                     if (ThreatPathing.TryFindRoute(map, plan.gather, plan.objective, customizer, out var walkNodes, out _))
                         foreach (var c in walkNodes)
-                            if (tm.FireAt(c) > s.safeFire && ThreatCustomizer.OpenNeighbours(map, c) <= 4) return Bearing(plan.objective, c);
+                            if (tm.PlanFireAt(c) > s.safeFire && ThreatCustomizer.OpenNeighbours(map, c) <= 4) return Bearing(plan.objective, c);
                 }
             }
             Building door = null;
@@ -1317,7 +1317,7 @@ namespace HSKTacticalAI
                     var c = new IntVec3(plan.objective.x + Mathf.RoundToInt(Mathf.Cos(rad) * r), 0, plan.objective.z + Mathf.RoundToInt(Mathf.Sin(rad) * r));
                     if (!c.InBounds(map)) continue;
                     c = CellFinder.StandableCellNear(c, map, 3f);
-                    if (!c.IsValid || (tm != null && tm.FireAt(c) > 0.05f)) continue;
+                    if (!c.IsValid || (tm != null && tm.PlanFireAt(c) > 0.05f)) continue;
                     if (!map.reachability.CanReach(plan.gather, c, PathEndMode.OnCell, walk)) continue;
                     cells.Add(c);
                 }

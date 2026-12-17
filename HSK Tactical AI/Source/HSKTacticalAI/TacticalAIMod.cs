@@ -94,7 +94,7 @@ namespace HSKTacticalAI
         public int cycleTicksCombat = 120;
         public int cycleTicksPeace = 900;
         public float weightDrafted = 1.0f;
-        public float weightUndrafted = 0.4f;
+        public float weightUndrafted = 0.4f;         // 0.5.0: planning weight only while latentFire is on (not a fire source for "under fire")
         public float weightTurret = 1.5f;
 
         // breach planning (0.2)
@@ -311,6 +311,7 @@ namespace HSKTacticalAI
         public float hHourHysteresis = 0.6f;         // at H-hour, withdraw only below this share of the planning threshold (0.4.1: 1)
         public int standoffReassessTicks = 2500;     // a standing-off raid weighs the odds again this often (0.4.1: never)
         public float standoffCommitRatio = 1f;       // ... and plans its assault at this share of the required odds
+        public bool latentFire = true;               // threat map: undrafted colonists and turrets without power or gunner are not fire sources, only planning weight (0.4.1: fire sources)
 
         public override void ExposeData()
         {
@@ -520,6 +521,7 @@ namespace HSKTacticalAI
             Scribe_Values.Look(ref hHourHysteresis, "hHourHysteresis", 0.6f);
             Scribe_Values.Look(ref standoffReassessTicks, "standoffReassessTicks", 2500);
             Scribe_Values.Look(ref standoffCommitRatio, "standoffCommitRatio", 1f);
+            Scribe_Values.Look(ref latentFire, "latentFire", true);
         }
 
         public void DoWindow(Rect inRect) => SettingsWindow.Draw(this, inRect);

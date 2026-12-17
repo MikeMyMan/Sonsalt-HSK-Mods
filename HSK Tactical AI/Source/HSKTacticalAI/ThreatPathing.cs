@@ -39,7 +39,7 @@ namespace HSKTacticalAI
             }
             for (int i = 0; i < n; i++)
             {
-                float f = tm.FireAt(i);
+                float f = tm.PlanFireAt(i);   // routes are planning: defenders who could shoot once drafted count too (0.5.0)
                 if (f <= minFire) continue;
                 if (perceive)
                 {

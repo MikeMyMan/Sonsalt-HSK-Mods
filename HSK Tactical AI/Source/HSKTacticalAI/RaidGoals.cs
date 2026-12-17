@@ -108,7 +108,7 @@ namespace HSKTacticalAI
                     var c = new IntVec3(plan.objective.x + Mathf.RoundToInt(Mathf.Cos(rad) * r), 0, plan.objective.z + Mathf.RoundToInt(Mathf.Sin(rad) * r));
                     if (!c.InBounds(map)) continue;
                     c = CellFinder.StandableCellNear(c, map, 3f);
-                    if (!c.IsValid || (haveThreat && tm.FireAt(c) > s.safeFire)) continue;
+                    if (!c.IsValid || (haveThreat && tm.PlanFireAt(c) > s.safeFire)) continue;
                     if (!map.reachability.CanReach(plan.gather, c, PathEndMode.OnCell, walk)) continue;
                     bool sees = GenSight.LineOfSight(c, plan.objective, map, true) || defs.Any(d => d.Position.DistanceTo(c) <= 55f && GenSight.LineOfSight(c, d.Position, map, true))
                                 || buildings.Any(b => b.Position.DistanceTo(c) <= 55f && GenSight.LineOfSight(c, b.Position, map, true));
