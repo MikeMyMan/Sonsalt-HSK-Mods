@@ -126,7 +126,18 @@ namespace HSKTacticalAI
             {
                 int since = Mathf.Max(quietFrom, plan.lastTakenFireTick);
                 if (now - since >= s.pressOnQuietTicks * slack)
-                    return "not fired on for " + (now - since) + " ticks " + (small ? "since arriving" : "at the base");
+                {
+                    // a standoff stands out of the defenders' fire by choice, so quiet there says nothing about the defence
+                    // (Lab c050: a raid at 0.3:1 "pressed on" and its standoff clock was held). Only a standoff that is
+                    // strong enough to escalate counts the quiet.
+                    bool counts = true;
+                    if (plan.mode == PlanMode.Standoff)
+                    {
+                        float sr = AssaultPlanner.ForceRatio(map, plan, alive, 1, out float sreq);
+                        counts = sr >= sreq * Competence.OddsFactor(plan) * s.pressOnEscalateRatio;
+                    }
+                    if (counts) return "not fired on for " + (now - since) + " ticks " + (small ? "since arriving" : "at the base");
+                }
             }
             // c) well over the odds an assault needs
             if (s.forceRatioCheck && s.pressOnForceFactor > 0f
