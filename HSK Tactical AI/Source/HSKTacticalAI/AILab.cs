@@ -115,6 +115,10 @@ namespace HSKTacticalAI
         public string power = "room";          // room: the batteries stand in a roofed, walled power room inside the base and conduits
                                                // (under walls where they cross them) run to every turret - how players build it, and
                                                // what a raid can cut | local: a battery next to each turret, in the open (before 2026-12-17)
+        public string generator = "";          // real generators for the power room: "" none | solar | wind | solarwind - placed in the open
+                                               // next to the power room (both need open sky / free air), wired to it, sized to the turrets' draw.
+                                               // HSK's fueled plants (steam, coal, chemfuel) need SK's fuel container and operating temperature,
+                                               // the steam generator also water - not set up by the Lab. With a generator, batteryTopUp defaults off.
         public bool batteryTopUp = true;       // the Lab's batteries are refilled every 2500 ticks (a stand-in for the colony's generators:
                                                // a single charged battery ran flat after ~20k ticks and the turrets went dark)
     }
@@ -1163,12 +1167,75 @@ namespace HSKTacticalAI
                 }
             }
             notes += "powerRoom=" + room.CenterCell + " batteries=" + placed + "x" + roomBatteryDef.defName + " conduits=" + conduitsPlaced + " ";
+            if (conduit != null) PlaceGenerators(AILab.Config, room, conduit);
         }
+
+        private readonly List<Thing> labGenerators = new List<Thing>();
+
+        /// <summary>
+        /// `generator`: solar panels and/or wind turbines in the open next to the power room, enough for the turrets' draw
+        /// (solar counted at 1000 W - day and night average below its peak -, wind at its rated output), each wired to the
+        /// room with a conduit line. Placed where the whole footprint is free and unroofed; wind turbines want free air
+        /// in front and behind, which is not checked (a blocked turbine just makes less).
+        /// </summary>
+        private void PlaceGenerators(LabConfig cfg, CellRect room, ThingDef conduit)
+        {
+            string g = (cfg.generator ?? "").ToLowerInvariant();
+            if (g.Length == 0 || g == "none") return;
+            float draw = 0f;
+            foreach (Building_Turret t in labTurrets)
+            {
+                var pt = t.TryGetComp<CompPowerTrader>();
+                if (pt != null) draw += Math.Max(0f, pt.Props.PowerConsumption);
+            }
+            var plan = new List<(ThingDef def, float watt)>();
+            ThingDef solar = DefDatabase<ThingDef>.GetNamedSilentFail("SolarGenerator");
+            ThingDef wind = DefDatabase<ThingDef>.GetNamedSilentFail("WindTurbine");
+            if ((g == "solar" || g == "solarwind") && solar != null) plan.Add((solar, 1000f));
+            if ((g == "wind" || g == "solarwind") && wind != null) plan.Add((wind, 700f));
+            if (plan.Count == 0) { notes += "generator?" + g + " "; return; }
+            float per = plan.Sum(p => p.watt);
+            int sets = Math.Min(6, Math.Max(1, (int)Math.Ceiling(draw * 1.2f / per)));
+            var laid = new HashSet<IntVec3>();
+            int placed = 0;
+            for (int i = 0; i < sets; i++)
+                foreach (var (def, _) in plan)
+                {
+                    IntVec3 at = IntVec3.Invalid;
+                    foreach (IntVec3 c in GenRadial.RadialCellsAround(room.CenterCell, 25f, false))
+                    {
+                        if (!c.InBounds(map)) continue;
+                        CellRect r = GenAdj.OccupiedRect(c, Rot4.North, def.size);
+                        if (r.ExpandedBy(1).Cells.Any(f => !f.InBounds(map) || f.Roofed(map) || !FreeCell(map, f) || f.GetFirstPawn(map) != null || postOf.ContainsValue(f))) continue;
+                        at = c; break;
+                    }
+                    if (!at.IsValid) { notes += "generatorNoSite(" + def.defName + ") "; continue; }
+                    Thing gen = ThingMaker.MakeThing(def, def.MadeFromStuff ? GenStuff.DefaultStuffFor(def) : null);
+                    if (gen.def.CanHaveFaction) gen.SetFaction(Faction.OfPlayer);
+                    GenSpawn.Spawn(gen, at, map, Rot4.North);
+                    labGenerators.Add(gen);
+                    placed++;
+                    // a conduit from the room to the generator
+                    IntVec3 c0 = room.ClosestCellTo(at), to = gen.OccupiedRect().ClosestCellTo(c0);
+                    for (IntVec3 c = c0; c != to;)
+                    {
+                        c = c.x != to.x ? new IntVec3(c.x + Math.Sign(to.x - c.x), 0, c.z) : new IntVec3(c.x, 0, c.z + Math.Sign(to.z - c.z));
+                        if (c.InBounds(map) && laid.Add(c) && !c.GetThingList(map).Any(t => t.def == conduit)) { Place(conduit, c); conduitsPlaced++; }
+                    }
+                }
+            notes += "generators=" + placed + "x" + string.Join("+", plan.Select(p => p.def.defName)) + " for " + draw.ToString("0") + " W ";
+        }
+
+        /// <summary>Output of the Lab's generators now (W), for the results.</summary>
+        private float GeneratorOutput() => labGenerators.Where(gn => gn != null && gn.Spawned).Sum(gn => Math.Max(0f, gn.TryGetComp<CompPowerTrader>()?.PowerOutput ?? 0f));
+
+        /// <summary>The top-up stand-in runs unless real generators were asked for (then only if the run sets batteryTopUp explicitly... it is on by default, so: off with a generator).</summary>
+        private static bool TopUpOn(LabConfig cfg) => cfg.batteryTopUp && (string.IsNullOrEmpty(cfg.generator) || cfg.generator == "none");
 
         /// <summary>`batteryTopUp`: every 2500 ticks the Lab's batteries that still stand are refilled (the colony's generators).</summary>
         private void TopUpBatteries(int now)
         {
-            if (!AILab.Config.batteryTopUp || labBatteries.Count == 0 || (now - raidStartTick) % 2500 != 0) return;
+            if (!TopUpOn(AILab.Config) || labBatteries.Count == 0 || (now - raidStartTick) % 2500 != 0) return;
             foreach (Thing b in labBatteries)
             {
                 if (b == null || b.Destroyed || !b.Spawned) continue;
@@ -2285,6 +2352,8 @@ namespace HSKTacticalAI
                 ["raidEdge"] = entryEdge,
                 ["outworks"] = outworks,
                 ["batteryTopUps"] = batteryTopUps,
+                ["generators"] = labGenerators.Count,
+                ["generatorOutputW"] = Math.Round(GeneratorOutput()),
                 ["power"] = RoomPower(cfg) ? "room" : "local",
                 ["conduits"] = conduitsPlaced,
                 ["powerCutJobs"] = AntiTurret.CutJobs,
