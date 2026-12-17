@@ -1,5 +1,43 @@
 # Changelog
 
+## 1.10.1 (2026-12-17): HSK Tactical AI 0.4.1
+
+**HSK Tactical AI 0.4.1** (bug-fix release): raids that left too early or stood still. No balance values changed.
+
+- **Raids no longer freeze after loading a save.** A raid that was on the map when you saved is planned again right
+  after the load and carries on: its timers, its losses so far and what it was doing (attacking, holding at range,
+  withdrawing) are kept. Before, walk-in raids stood where they were until they gave up hours later.
+- **New game or another save in the same session:** nothing of the previous game's raids is left over. Before, a fresh
+  raid could inherit an old raid's plan (and turn round on arrival) or arrive without its breaching kit until you
+  restarted RimWorld.
+- **Plunder no longer sends a fighting raid home.** One raider with nothing to loot used to start a 30-second clock
+  for the whole raid, firefight or not. Now the clock belongs to the raid and starts again whenever any raider loots,
+  shoots, is hit or hits something (your turrets count). A raider with nothing to take moves on and attacks instead
+  of standing and waiting.
+- **Casualties are counted properly.** Only raiders who are dead, downed or captured count as losses. Looters who
+  carried their loot off the map, the siege group of a hammer-and-anvil raid and raiders who run from pain (Enemy
+  Self Preservation) are no longer read as casualties. That stops false "too many casualties", "too weak to attack",
+  "leader lost" and "breach team lost" decisions.
+- **Holding at range** now lasts its full time from the moment the raid decides on it. A raid that decided late used
+  to leave at once.
+- **A breach that keeps failing** hands the raid back to the game's own breaching instead of holding back and leaving.
+  The same when the breachers walked off without being hit.
+- **Target inside a wall:** the point a raid aims for is moved to the nearest spot it can stand on and reach. Before,
+  it could land in a wall or a sealed room, and the raid thought it had no way in on foot.
+- **Sieges can end in an attack.** A siege that turned into an assault could be turned into a new siege again and
+  again. It now attacks or holds at range.
+- **Combat Extended 1.7:** the fire-mode choice for raiders works again (CE moved the part it hooks), rounds lobbed
+  over walls are taken from the magazine through CE's own call, and the log says at start-up how many of the CE
+  features the mod relies on were found ("CE bindings: N/M resolved") and names any that are missing.
+- **Why did the raid leave?** The log gets one line per raid that turns for home, with the reason and the numbers
+  behind it (mode, phase, force ratio, casualties, time since the plan). If the planner fails for a raid and the game
+  takes over, the log says so once for that raid.
+- Finished raids are forgotten instead of being kept until you quit (memory, and a little speed in long sessions).
+- A small cost on every AI decision of every pawn is gone while the built-in profiler is off.
+- The two crew-served weapon settings (heaviest gun, how long H-hour waits for the guns) are saved now; they reset on
+  every start.
+- The start-up message for skipped patches says what it means: the part of another mod it hooks was not found.
+
 ## 1.10.0 (2026-10-31): HSK Tactical AI 0.4.0
 
 **HSK Tactical AI 0.4.0** (test release): feedback from the HSK dev team on dependencies, performance and the settings.
