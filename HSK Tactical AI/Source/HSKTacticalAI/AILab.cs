@@ -1168,6 +1168,43 @@ namespace HSKTacticalAI
         /// <summary>Turrets that can fire now (ForceEstimate's test: powered, manned if they need a gunner).</summary>
         private int TurretsReady() => labTurrets.Count(t => ForceEstimate.TurretReady(t));
 
+        /// <summary>
+        /// Per turret at the end of the run, for "why is a turret not ready": destroyed or not, power on, its net's stored
+        /// energy and draw, flick switch, CE magazine. E.g. "(120,0,98) on, net 812/1000 Wd draw 700 W, mag 30".
+        /// </summary>
+        private string TurretStates()
+        {
+            var parts = new List<string>();
+            foreach (Building_Turret t in labTurrets)
+            {
+                if (t == null) continue;
+                if (t.Destroyed || !t.Spawned) { parts.Add("destroyed"); continue; }
+                string s = t.Position.ToString();
+                try
+                {
+                    var power = t.TryGetComp<CompPowerTrader>();
+                    if (power != null)
+                    {
+                        s += power.PowerOn ? " on" : " OFF";
+                        s += " draw " + (-power.PowerOutput).ToString("0") + " W";
+                        var net = power.PowerNet;
+                        if (net == null) s += ", no net";
+                        else s += ", net stored " + net.CurrentStoredEnergy().ToString("0") + " Wd of " + net.batteryComps.Sum(b => b.Props.storedEnergyMax).ToString("0")
+                                  + ", gain " + net.CurrentEnergyGainRate().ToString("0.00") + "/tick, batteries " + net.batteryComps.Count;
+                    }
+                    var flick = t.TryGetComp<CompFlickable>();
+                    if (flick != null && !flick.SwitchIsOn) s += ", switched off";
+                    var brk = t.TryGetComp<CompBreakdownable>();
+                    if (brk != null && brk.BrokenDown) s += ", broken down";
+                    if (t.IsBrokenDown()) s += ", IsBrokenDown";
+                    s += ", hp " + t.HitPoints + "/" + t.MaxHitPoints;
+                }
+                catch (Exception e) { s += " ?" + e.GetType().Name; }
+                parts.Add(s);
+            }
+            return string.Join("; ", parts);
+        }
+
         // gear tiers: guns and armour by name where the def exists (vanilla names; HSK keeps most), else by tech level
         private static readonly Dictionary<string, (TechLevel tech, string[] guns, string[] apparel)> Tiers =
             new Dictionary<string, (TechLevel, string[], string[])>(StringComparer.OrdinalIgnoreCase)
@@ -2119,6 +2156,7 @@ namespace HSKTacticalAI
                 ["outworks"] = outworks,
                 ["batteryTopUps"] = batteryTopUps,
                 ["turretsReady"] = TurretsReady(),
+                ["turretStates"] = TurretStates(),
                 ["turretDef"] = turretDefUsed,
                 ["standoffCommits"] = AssaultPlanner.StandoffCommits,
                 ["standoffReassessed"] = AssaultPlanner.StandoffReassessed,
