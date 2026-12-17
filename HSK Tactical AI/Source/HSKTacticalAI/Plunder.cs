@@ -190,6 +190,36 @@ namespace HSKTacticalAI
             return null;
         }
 
+        /// <summary>
+        /// Planner tick, every 60 ticks during the assault (0.4.1): nothing left to take and the defenders stay holed up - leave
+        /// with what we have (cp3 killbox: nothing to plunder at all left the raid waiting out the whole run - idle counts
+        /// from the start). One clock for the raid: any member's plunder job, shot fired, or damage taken or dealt (a turret
+        /// hitting a raider counts) starts it again, and some raider must still be finding nothing to take.
+        /// </summary>
+        public static bool IdleWithdraw(Map map, Lord lord, AssaultPlan plan, List<Pawn> alive, int now)
+        {
+            var s = TacticalAIMod.Settings;
+            if (!s.plunder || plan.plunderStartTick < 0 || plan.intent == RaidIntent.Punitive || alive.Count == 0) return false;
+            if (now - plan.plunderIdleSeenTick > 600) return false;   // nobody idle lately: the raid is busy
+            int lastActive = Mathf.Max(Mathf.Max(plan.lastPlunderJobTick, plan.plunderStartTick), Mathf.Max(plan.lastShotTick, plan.lastHarmTick));
+            if (now - lastActive <= s.plunderIdleWithdrawTicks) return false;
+            string why = plan.lastPlunderJobTick >= 0 ? "plundered, defenders holed up" : "nothing to take, defenders holed up";
+            if (!Competence.PlannedWithdrawal(plan)) { AssaultPlanner.ExitMap(lord, plan); return true; }
+            Withdrawal.Begin(map, lord, plan, alive, why);
+            Withdrawals++;
+            lord.CurLordToil?.UpdateAllDuties();
+            return true;
+        }
+
+        /// <summary>A member of a planned raid was hit, or hit somebody (0.4.1): the raid is in a fight, not idle.</summary>
+        public static void NoteFight(Pawn victim, DamageInfo dinfo)
+        {
+            if (victim == null || AssaultPlanner.Plans.Count == 0) return;
+            AssaultPlan plan = AssaultPlanner.PlanOf(victim);
+            if (plan == null && dinfo.Instigator is Pawn by && by != victim) plan = AssaultPlanner.PlanOf(by);
+            if (plan != null) plan.lastHarmTick = Find.TickManager.TicksGame;
+        }
+
         public static Job WreckJob(Pawn p, IntVec3 anchor, float radius)
         {
             Map map = p.Map;
@@ -269,24 +299,12 @@ namespace HSKTacticalAI
             int alive = plan.members.Count(m => m.Spawned && !m.Dead && !m.Downed);
             Job pj = Plunder.TryPlunder(pawn, plan, pawn.Position, 45f, Mathf.Max(1, Mathf.FloorToInt(alive * s.plunderLooterShare)));
             if (pj != null) return pj;
-            // nothing left to take and the defenders stay holed up: leave with what we have
-            // (cp3 killbox: nothing to plunder at all left the raid waiting out the whole run - idle counts from the start)
-            int lastActive = Mathf.Max(plan.lastPlunderJobTick, plan.plunderStartTick);
-            if (now - lastActive > s.plunderIdleWithdrawTicks && plan.intent != RaidIntent.Punitive)
-            {
-                Lord lord = pawn.GetLord();
-                var live = lord?.ownedPawns.Where(x => x.Spawned && !x.Downed).ToList();
-                if (lord != null && live.Count > 0 && !Competence.PlannedWithdrawal(plan)) { AssaultPlanner.ExitMap(lord, plan); return null; }
-                if (lord != null && live.Count > 0)
-                {
-                    Withdrawal.Begin(pawn.Map, lord, plan, live, plan.lastPlunderJobTick >= 0 ? "plundered, defenders holed up" : "nothing to take, defenders holed up");
-                    Plunder.Withdrawals++;
-                    lord.CurLordToil?.UpdateAllDuties();
-                    return null;
-                }
-            }
-            // idle: take cover, out of fire, and wait for the defenders to come out
-            return JobMaker.MakeJob(JobDefOf.Wait_Combat, 90, true);
+            // nothing to take for this raider (0.4.1): he reports it and goes on down his duty (keep range, fight, advance, go for
+            // the nearest hostile). He used to get a wait job here, so nothing after this node ever ran for him, and his own
+            // clock sent the whole raid home after plunderIdleWithdrawTicks, mid-fight or not. Whether the raid leaves is the
+            // planner's call, once per raid (Plunder.IdleWithdraw).
+            plan.plunderIdleSeenTick = now;
+            return null;
         }
     }
 }

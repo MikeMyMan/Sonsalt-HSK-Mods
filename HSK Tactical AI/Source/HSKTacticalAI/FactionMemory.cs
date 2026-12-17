@@ -535,6 +535,7 @@ namespace HSKTacticalAI
     {
         public static void Postfix(Pawn ___pawn, DamageInfo dinfo)
         {
+            Plunder.NoteFight(___pawn, dinfo);   // the plunder idle clock (0.4.1)
             if (___pawn == null || !(___pawn.Dead || ___pawn.Downed) || ___pawn.Faction == null || ___pawn.Faction == Faction.OfPlayer) return;
             if (!TacticalAIMod.Settings.raidMemory || !___pawn.RaceProps.Humanlike) return;
             FactionMemory.RecordCasualty(___pawn, dinfo);

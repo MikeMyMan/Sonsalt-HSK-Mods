@@ -84,6 +84,8 @@ namespace HSKTacticalAI
         public readonly HashSet<IntVec3> funnelSmoked = new HashSet<IntVec3>();
         public readonly Dictionary<Pawn, Plunder.Task> plunderTaskOf = new Dictionary<Pawn, Plunder.Task>();   // plunder: first choice per raider
         public int plunderStartTick = -1, lastPlunderJobTick = -1;
+        // plunder idle clock, one per raid (0.4.1): a member last found nothing to take; a member last took or dealt damage
+        public int plunderIdleSeenTick = -1, lastHarmTick = -1;
         public Room gasRoom;                         // gas raid: the defenders' enclosed room
         public readonly Dictionary<int, int> axisGoTick = new Dictionary<int, int>();       // walk assault: staggered start per axis
         public readonly Dictionary<Pawn, int> assaultElementOf = new Dictionary<Pawn, int>(); // fire and movement: half 0 / 1
@@ -1744,6 +1746,9 @@ namespace HSKTacticalAI
                     lord.CurLordToil?.UpdateAllDuties();
                     continue;
                 }
+                // plunder: nothing left to take and no fight for the whole raid, for plunderIdleWithdrawTicks (0.4.1: decided
+                // here, once per raid - it was one idle raider's job giver)
+                if (plan.phase == PlanPhase.Assault && Plunder.IdleWithdraw(map, lord, plan, alive, now)) { Log(plan); continue; }
                 if (plan.phase == PlanPhase.Approach || plan.phase == PlanPhase.Assault) FieldFight.Tick(map, plan, alive, now);
                 if (plan.mode == PlanMode.Scout || plan.mode == PlanMode.Sabotage) { RaidGoals.Tick(map, lord, plan, alive, now); continue; }
 
