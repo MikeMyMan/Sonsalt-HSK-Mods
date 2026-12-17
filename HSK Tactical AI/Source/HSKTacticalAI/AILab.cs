@@ -16,7 +16,29 @@ using Verse.AI.Group;
 
 namespace HSKTacticalAI
 {
-    /// <summary>Settings of one automated lab run (Config\HSKTacticalAI_Lab.json).</summary>
+    /// <summary>
+    /// Settings of one automated lab run (Config\HSKTacticalAI_Lab.json). Every public field below is a JSON field of the
+    /// same name (case-insensitive); a field left out keeps its default.
+    ///
+    /// Defender sizing (0.5.0). Up to 0.4.1 the Lab only knew `attackRatio`: the defenders were cut down to raid / 3, in
+    /// the raid's own gear, with no turrets - a colony a third of the raid, which is why "assault only at 3:1" looked
+    /// right in every Lab report and failed against real colonies. New fields:
+    ///   "defenderSizing": "attackRatio" (default, as before: `defenders` spawned, cut to raid / `attackRatio`)
+    ///                   | "colony" (a real HSK colony: `colonyDefenders` colonists whatever the raid's size, plus turrets;
+    ///                     `attackRatio` and `defenders` are ignored)
+    ///   "colonyDefenders": 8      colonists in "colony" sizing
+    ///   "turrets": -1             powered turrets on the base's east side, facing the raid's entry, each with a charged
+    ///                             battery beside it. -1 = the sizing's default (4 in "colony", 0 in "attackRatio");
+    ///                             0 = none; any other number works in both sizings
+    ///   "turretDef": ""           the turret's ThingDef; "" = Turret_MiniTurret, else the cheapest 1x1 unmanned gun turret
+    ///   "defenderTier": ""        gear tier of the defenders: "" = `defenderGear` decides (matchRaid | fixed, as before)
+    ///                             | "medieval" | "industrial" | "spacer": a gun and armour of that tier for everyone,
+    ///                             independent of the raid (overrides matchRaid)
+    /// Results gain "defenderSizing", "defenderTier", "turretsPlaced", "turretsReady" (powered / manned at the end of the
+    /// run), "turretDef", and the planner's "standoffCommits" / "standoffReassessed".
+    /// A realistic 0.5.0 check is {"defenderSizing":"colony","defenderTier":"industrial"} against raids of 1500-6000
+    /// points: the raid should assault (planMode Walk or Breach), not stand off.
+    /// </summary>
     public class LabConfig
     {
         public string runId = "run";
@@ -37,6 +59,11 @@ namespace HSKTacticalAI
         public bool forceRatioCheck = true;
         public int shields = 0;   // give this many raiders a body shield (one-handed gun if needed): shield-wall tests on any faction
         public float attackRatio = 3f;   // raiders per defender (playtest: "the attack ratio should be about 3 to 1"); 0 = keep `defenders`
+        public string defenderSizing = "attackRatio";   // attackRatio: defenders = raid / attackRatio (as before) | colony: colonyDefenders colonists and turrets, whatever the raid
+        public int colonyDefenders = 8;   // colony sizing: this many colonists
+        public int turrets = -1;          // powered turrets facing the raid: -1 = 4 in colony sizing, 0 otherwise
+        public string turretDef = "";     // "" = Turret_MiniTurret, else the cheapest 1x1 unmanned gun turret
+        public string defenderTier = "";  // "" = defenderGear decides | medieval | industrial | spacer
         public string startScenario = "NakedBrutality";   // ScenarioDef for the map (never Crashlanded: extra pawns)
         public Dictionary<string, string> settings = new Dictionary<string, string>();   // AI variant: setting name -> value (this run only)
         public Dictionary<string, float> memory = new Dictionary<string, float>();       // raid memory seed for the raid faction (FactionRaidMemory field -> value)
@@ -276,6 +303,7 @@ namespace HSKTacticalAI
         private void BuildScenario()
         {
             var cfg = AILab.Config;
+            if (ColonySizing(cfg)) cfg.defenders = Math.Max(1, cfg.colonyDefenders);   // the scenario builders place `defenders` positions
             center = FindOpenCenter();
             var area = CellRect.CenteredOn(center, cfg.scenario == "village" ? 30 : 22).ClipInsideMap(map);
             ClearArea(area);
@@ -699,7 +727,9 @@ namespace HSKTacticalAI
                     if (positions.Count < cfg.defenders) positions.Add(new IntVec3(bx.maxX - 4 - (Math.Abs(dz) % 2), 0, center.z + dz));
                 }
             }
+            if (ColonySizing(cfg)) FillPositions(positions, cfg.defenders);   // scenarios with fewer firing positions than colonists
             SpawnDefenders(positions);
+            PlaceTurrets(cfg, positions);
             PlaceTraps(cfg);
             notes += "center=" + center + " start=" + (Find.Scenario?.name ?? "?") + " ";
             TacticalAIMod.Settings.smartBreaching = cfg.aiEnabled;   // A/B switch, this run only (not saved)
@@ -835,6 +865,181 @@ namespace HSKTacticalAI
             GenSpawn.Spawn(t, c, map, Rot4.North);
         }
 
+        // ---------------- colony sizing (0.5.0) ----------------
+
+        private static bool ColonySizing(LabConfig cfg) => string.Equals(cfg.defenderSizing, "colony", StringComparison.OrdinalIgnoreCase);
+
+        private static int TurretCount(LabConfig cfg) => cfg.turrets >= 0 ? cfg.turrets : (ColonySizing(cfg) ? 4 : 0);
+
+        private int turretsPlaced;
+        private string turretDefUsed = "";
+        private readonly List<Building_Turret> labTurrets = new List<Building_Turret>();
+
+        /// <summary>More colonists than the scenario has firing positions: the rest stand inside the base, near its centre.</summary>
+        private void FillPositions(List<IntVec3> positions, int want)
+        {
+            if (positions.Count >= want) return;
+            IntVec3 anchor = positions.Count > 0 ? positions[0] : center;
+            var walk = TraverseParms.For(TraverseMode.PassDoors);
+            int n = GenRadial.NumCellsInRadius(9f);
+            for (int i = 0; i < n && positions.Count < want; i++)
+            {
+                IntVec3 c = center + GenRadial.RadialPattern[i];
+                if (!c.InBounds(map) || !c.Standable(map) || c.GetFirstBuilding(map) != null) continue;
+                if (positions.Any(o => o.DistanceTo(c) < 1.9f)) continue;
+                if (!map.reachability.CanReach(c, anchor, PathEndMode.OnCell, walk)) continue;
+                positions.Add(c);
+            }
+            notes += "colonyPositions=" + positions.Count + "/" + want + " ";
+        }
+
+        private static bool FreeCell(Map map, IntVec3 c) => c.InBounds(map) && c.Standable(map) && c.GetFirstBuilding(map) == null;
+
+        /// <summary>
+        /// Turrets on the base's east side, where the raid comes from: per turret a row (spread 4 cells apart around the
+        /// centre row, never the centre row itself - the killbox corridor), and in that row the first free cell just
+        /// outside the outermost colony building; in an open scenario 9 cells east of the centre. A charged battery goes
+        /// beside each turret that needs power (it connects by itself: within 6 cells).
+        /// </summary>
+        private void PlaceTurrets(LabConfig cfg, List<IntVec3> positions)
+        {
+            int want = TurretCount(cfg);
+            if (want <= 0) return;
+            try
+            {
+                ThingDef td = string.IsNullOrEmpty(cfg.turretDef) ? null : DefDatabase<ThingDef>.GetNamedSilentFail(cfg.turretDef);
+                if (td == null) td = DefDatabase<ThingDef>.GetNamedSilentFail("Turret_MiniTurret");
+                if (td == null)
+                    td = DefDatabase<ThingDef>.AllDefs
+                        .Where(d => d.building != null && d.building.turretGunDef != null && !d.building.IsMortar && d.thingClass != null && typeof(Building_Turret).IsAssignableFrom(d.thingClass)
+                                    && d.size.x == 1 && d.size.z == 1 && (d.comps == null || !d.comps.Any(c => c.compClass == typeof(CompMannable))))
+                        .OrderBy(d => d.BaseMarketValue).ThenBy(d => d.defName).FirstOrDefault();
+                if (td == null) { notes += "turrets=noDef "; return; }
+                turretDefUsed = td.defName;
+                bool needsPower = td.comps != null && td.comps.Any(c => c.compClass != null && typeof(CompPowerTrader).IsAssignableFrom(c.compClass));
+                ThingDef battery = !needsPower ? null
+                    : DefDatabase<ThingDef>.GetNamedSilentFail("Battery")
+                      ?? DefDatabase<ThingDef>.AllDefs.Where(d => d.comps != null && d.comps.Any(c => c.compClass == typeof(CompPowerBattery)))
+                                              .OrderBy(d => d.size.x * d.size.z).ThenBy(d => d.defName).FirstOrDefault();
+                var taken = new HashSet<IntVec3>(positions);
+                for (int i = 0; i < want; i++)
+                {
+                    // rows -2, +2, -6, +6, -10, ... from the centre row
+                    int row = (2 + 4 * (i / 2)) * (i % 2 == 0 ? -1 : 1);
+                    int z = center.z + row;
+                    IntVec3 cell = IntVec3.Invalid;
+                    for (int x = center.x + 21; x >= center.x + 2 && !cell.IsValid; x--)
+                    {
+                        var c = new IntVec3(x, 0, z);
+                        var west = new IntVec3(x - 1, 0, z);
+                        if (!FreeCell(map, c) || taken.Contains(c) || !west.InBounds(map)) continue;
+                        Building ed = west.GetFirstBuilding(map);
+                        if (ed != null && ed.Faction == Faction.OfPlayer) cell = c;
+                    }
+                    if (!cell.IsValid)
+                    {
+                        var c = new IntVec3(center.x + 9, 0, z);
+                        if (FreeCell(map, c) && !taken.Contains(c)) cell = c;
+                    }
+                    if (!cell.IsValid) { notes += "turretNoCell(row " + row + ") "; continue; }
+                    Thing t = ThingMaker.MakeThing(td, td.MadeFromStuff ? GenStuff.DefaultStuffFor(td) : null);
+                    if (t.def.CanHaveFaction) t.SetFaction(Faction.OfPlayer);
+                    GenSpawn.Spawn(t, cell, map, Rot4.East);
+                    taken.Add(cell);
+                    if (t is Building_Turret bt) labTurrets.Add(bt);
+                    turretsPlaced++;
+                    LoadCETurret(t);
+                    if (battery == null) continue;
+                    // the battery: the nearest free footprint within 3 cells, not east of the turret (not in its field of fire)
+                    bool powered = false;
+                    foreach (IntVec3 b in GenRadial.RadialCellsAround(cell, 3f, false))
+                    {
+                        if (b.x > cell.x) continue;
+                        CellRect foot = GenAdj.OccupiedRect(b, Rot4.North, battery.size);
+                        bool free = true;
+                        foreach (IntVec3 f in foot) if (!FreeCell(map, f) || taken.Contains(f)) { free = false; break; }
+                        if (!free) continue;
+                        Thing bat = ThingMaker.MakeThing(battery, battery.MadeFromStuff ? GenStuff.DefaultStuffFor(battery) : null);
+                        if (bat.def.CanHaveFaction) bat.SetFaction(Faction.OfPlayer);
+                        GenSpawn.Spawn(bat, b, map, Rot4.North);
+                        bat.TryGetComp<CompPowerBattery>()?.SetStoredEnergyPct(1f);
+                        foreach (IntVec3 f in foot) taken.Add(f);
+                        powered = true;
+                        break;
+                    }
+                    if (!powered) notes += "turretNoBattery(row " + row + ") ";
+                }
+                notes += "turrets=" + turretsPlaced + "x" + td.defName + (battery != null ? "+" + battery.defName : needsPower ? "+noBatteryDef" : "") + " ";
+            }
+            catch (Exception e) { notes += "turretFail=" + e.GetType().Name + ":" + e.Message + " "; }
+        }
+
+        /// <summary>Combat Extended turrets start with an empty magazine: fill it (reflection, CE stays optional).</summary>
+        private void LoadCETurret(Thing turret)
+        {
+            try
+            {
+                Thing gun = turret.GetType().GetProperty("Gun")?.GetValue(turret) as Thing ?? (turret as Building_TurretGun)?.gun;
+                if (!(gun is ThingWithComps g)) return;
+                foreach (var comp in g.AllComps)
+                {
+                    if (comp.GetType().Name != "CompAmmoUser") continue;
+                    object size = comp.props?.GetType().GetField("magazineSize")?.GetValue(comp.props);
+                    var cur = comp.GetType().GetProperty("CurMagCount");
+                    if (size != null && cur != null && cur.CanWrite) cur.SetValue(comp, Convert.ToInt32(size));
+                    return;
+                }
+            }
+            catch (Exception e) { notes += "turretAmmo?" + e.GetType().Name + " "; }
+        }
+
+        /// <summary>Turrets that can fire now (ForceEstimate's test: powered, manned if they need a gunner).</summary>
+        private int TurretsReady() => labTurrets.Count(t => ForceEstimate.TurretReady(t));
+
+        // gear tiers: guns and armour by name where the def exists (vanilla names; HSK keeps most), else by tech level
+        private static readonly Dictionary<string, (TechLevel tech, string[] guns, string[] apparel)> Tiers =
+            new Dictionary<string, (TechLevel, string[], string[])>(StringComparer.OrdinalIgnoreCase)
+            {
+                ["medieval"] = (TechLevel.Medieval, new[] { "Bow_Great", "Bow_Recurve" }, new string[0]),
+                ["industrial"] = (TechLevel.Industrial, new[] { "Gun_BoltActionRifle", "Gun_AssaultRifle" }, new[] { "Apparel_FlakVest", "Apparel_FlakPants", "Apparel_AdvancedHelmet" }),
+                ["spacer"] = (TechLevel.Spacer, new[] { "Gun_ChargeRifle", "Gun_AssaultRifle" }, new[] { "Apparel_PowerArmor", "Apparel_PowerArmorHelmet" }),
+            };
+
+        /// <summary>`defenderTier`: one gun and one set of armour of that tier for a defender. False: unknown tier.</summary>
+        private bool ApplyTier(Pawn p, string tier)
+        {
+            if (!Tiers.TryGetValue(tier ?? "", out var kit)) return false;
+            ThingDef gunDef = null;
+            foreach (string name in kit.guns) { gunDef = DefDatabase<ThingDef>.GetNamedSilentFail(name); if (gunDef != null) break; }
+            if (gunDef == null)
+            {
+                // the middle of that tech level's guns by value (deterministic)
+                var pool = DefDatabase<ThingDef>.AllDefs.Where(d => d.IsRangedWeapon && d.equipmentType == EquipmentType.Primary && d.techLevel == kit.tech && !d.destroyOnDrop && !OneShot(d)
+                                                                    && !d.Verbs.Any(v => v.defaultProjectile?.projectile?.explosionRadius > 0f || (v.defaultProjectile?.projectile?.flyOverhead ?? false)))
+                                                        .OrderBy(d => d.BaseMarketValue).ThenBy(d => d.defName).ToList();
+                if (pool.Count > 0) gunDef = pool[pool.Count / 2];
+            }
+            if (gunDef != null)
+            {
+                p.equipment.DestroyAllEquipment();
+                var gun = (ThingWithComps)ThingMaker.MakeThing(gunDef, gunDef.MadeFromStuff ? GenStuff.DefaultStuffFor(gunDef) : null);
+                p.equipment.AddEquipment(gun);
+                GiveCEAmmo(p, gun, 200);
+            }
+            foreach (string name in kit.apparel)
+            {
+                ThingDef ad = DefDatabase<ThingDef>.GetNamedSilentFail(name);
+                if (ad?.apparel == null || p.apparel == null || !ad.apparel.PawnCanWear(p) || !ApparelUtility.HasPartsToWear(p, ad)) continue;
+                try
+                {
+                    var a = (Apparel)ThingMaker.MakeThing(ad, ad.MadeFromStuff ? GenStuff.DefaultStuffFor(ad) : null);
+                    p.apparel.Wear(a, false);   // drops what is in the way
+                }
+                catch (Exception e) { notes += "tierApparel?" + name + ":" + e.GetType().Name + " "; }
+            }
+            return true;
+        }
+
         private void SpawnDefenders(List<IntVec3> positions)
         {
             var cfg = AILab.Config;
@@ -864,6 +1069,7 @@ namespace HSKTacticalAI
                     p.equipment.AddEquipment(gun);
                     GiveCEAmmo(p, gun, 200);
                 }
+                if (!string.IsNullOrEmpty(cfg.defenderTier) && !ApplyTier(p, cfg.defenderTier) && i == 0) notes += "unknownTier=" + cfg.defenderTier + " ";
                 var sk = p.skills?.GetSkill(SkillDefOf.Shooting);
                 if (sk != null) sk.Level = cfg.defenderShooting;
                 if (p.drafter != null) p.drafter.Drafted = true;
@@ -984,19 +1190,23 @@ namespace HSKTacticalAI
                 if (!before.Contains(p)) raiders.Add(p);
             notes += "faction=" + raidFaction.def.defName + " raidOk=" + ok + " entry=" + parms.spawnCenter + " ";
             bool leaderChanged = raiders.Count > 0 && ApplyLeaderIntel(cfg);
-            // 3 to 1: the defenders are a third of the raid (at least one)
-            if (raiders.Count > 0 && cfg.attackRatio > 0f)
+            // a gear tier is the colony's own kit: it overrides "the raid's weaker half" (0.5.0)
+            bool matchRaid = cfg.defenderGear == "matchRaid" && string.IsNullOrEmpty(cfg.defenderTier);
+            // 3 to 1: the defenders are a third of the raid (at least one). Not in colony sizing (0.5.0): a colony does not
+            // shrink because the raid is small.
+            if (ColonySizing(cfg)) notes += "defenders=" + defenders.Count + " (colony sizing, raid " + raiders.Count + ", turrets " + turretsPlaced + ") ";
+            else if (raiders.Count > 0 && cfg.attackRatio > 0f)
             {
                 int want = Math.Max(1, (int)Math.Round(raiders.Count(r => r.RaceProps.Humanlike || r.RaceProps.IsMechanoid) / cfg.attackRatio));
                 while (defenders.Count > want) { var d = defenders[defenders.Count - 1]; defenders.RemoveAt(defenders.Count - 1); if (d.Spawned) d.DeSpawn(); }
                 notes += "defenders=" + defenders.Count + " (raid " + raiders.Count + ", ratio " + cfg.attackRatio + ") ";
             }
-            if (raiders.Count > 0 && cfg.defenderGear == "matchRaid") MatchDefendersToRaid();
+            if (raiders.Count > 0 && matchRaid) MatchDefendersToRaid();
             // shields after matching: defenders get the raid's original guns, never the shields or the swapped one-handers
             if (raiders.Count > 0 && cfg.shields > 0) GiveShields(cfg.shields);
-            if (raiders.Count > 0 && cfg.defenderGear == "matchRaid") MapComponent_TacticalAI.For(map)?.Threat.RebuildNow();
+            if (raiders.Count > 0 && matchRaid) MapComponent_TacticalAI.For(map)?.Threat.RebuildNow();
             else MapComponent_TacticalAI.For(map)?.Threat.ForceRebuild();
-            if (raiders.Count > 0 && cfg.defenderGear == "matchRaid")
+            if (raiders.Count > 0 && matchRaid)
             {
                 // the raid planned the moment it spawned, against the old defenders: plan again against the matched ones
                 Lord lord = raiders[0].GetLord();
@@ -1633,6 +1843,13 @@ namespace HSKTacticalAI
                 ["toolsGiven"] = BreachKit.ToolsGiven,
                 ["smokeDeployed"] = BreachKit.SmokeDeployed,
                 ["defenderGearMode"] = cfg.defenderGear,
+                ["defenderSizing"] = cfg.defenderSizing,
+                ["defenderTier"] = cfg.defenderTier,
+                ["turretsPlaced"] = turretsPlaced,
+                ["turretsReady"] = TurretsReady(),
+                ["turretDef"] = turretDefUsed,
+                ["standoffCommits"] = AssaultPlanner.StandoffCommits,
+                ["standoffReassessed"] = AssaultPlanner.StandoffReassessed,
                 ["defenderMode"] = cfg.defenderMode,
                 ["fieldFightStarts"] = FieldFight.Starts,
                 ["adaptations"] = AssaultPlanner.Adaptations,
