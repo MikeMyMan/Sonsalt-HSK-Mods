@@ -1,5 +1,44 @@
 # Changelog
 
+## 1.11.0 (2026-12-17): HSK Tactical AI 0.5.0
+
+**HSK Tactical AI 0.5.0** (tuning release): raids commit and fight. Up to now most raids looked at your base, held
+back and left. They still do not walk into a killbox, but they withdraw only when they are beaten. Every number below
+is a setting (mod settings, new section "Advanced: raid commitment"). If you never changed a setting you get the new
+default; a value you set yourself is kept.
+
+- **Strength check counts who can fight.** A raid weighs its strength against your defenders. Drafted, armed
+  colonists count in full, undrafted ones half, unarmed ones a fifth; turrets count only with power and (if they need
+  one) a gunner, and half when they stand far from the raid's way in. Worn armour now counts on both sides (under
+  Combat Extended it never did). The odds a raid wants went from 3:1 to 1.6:1, and a raid that already planned its
+  attack turns back at the last moment only if the odds fell well below that.
+- **Holding at range is no longer the end of the raid.** A raid too weak to attack holds out of reach for up to 15000
+  ticks (was 6000) and weighs the odds again every 2500 ticks. When your defence has thinned, it attacks.
+- **Funnels:** raiders who would not follow your colonists into a corridor used to stand at its mouth for good. They
+  now wait a short time, the raid looks for a wall to breach instead, and if there is none they go in.
+- **Colonists at work are not a firing line.** Undrafted colonists and turrets without power or gunner no longer make
+  the ground around them "under fire". The raid still plans its route around them, but it does not hide from them.
+- **Suppression:** the mod's stronger, longer suppression now applies to your side only. Raiders are suppressed the
+  way Combat Extended does it, so the mod no longer pins raiders harder and longer than Combat Extended itself would.
+  (Setting "Suppression of raiders": 2.5 gives the old behaviour.)
+- **Scouting and sabotage are for small raids.** Only raids of 6 or fewer scout, only raids of 10 or fewer come for
+  sabotage, and both are rarer. A big raid comes to fight.
+- **Out of ammunition:** a raid leaves for that only during the assault, when three quarters of its gunners are under
+  half a magazine, and not while it is winning or already at your door.
+- **"Losing the exchange"** is judged over your defenders as they stood when the raid planned, wherever they are now.
+  Before, colonists who walked away from the fight made the raid think it was losing.
+- **The game's own "take something and go" and "grab somebody and go" are held back** while a planned raid is still
+  approaching or attacking and one of your defenders still stands. What the raid burns or wrecks in that time does
+  not count towards "we have done enough" either.
+- **Raid memory is fairer.** Only a raid beaten in the fight counts as a failed approach for its faction, and one
+  bad raid weighs less. Raids that left with their loot, their captives or their job done are no failure.
+- **Looting waits for the win.** During the approach and the assault nobody carries loot away unless the raid is
+  winning, and over the whole raid at most 15 % of the raiders leave with loot. Slavers no longer all leave with the
+  first captive: a raid of 24 stays for three.
+- **Settings:** new section "Advanced: raid commitment" with all the values above and the withdrawal thresholds.
+- **AI Lab (dev):** defenders can be sized like a colony (8 colonists, 4 turrets, gear tier) instead of a third of
+  the raid; see the comment at the top of AILab.cs for the JSON fields.
+
 ## 1.10.1 (2026-12-17): HSK Tactical AI 0.4.1
 
 **HSK Tactical AI 0.4.1** (bug-fix release): raids that left too early or stood still. No balance values changed.
