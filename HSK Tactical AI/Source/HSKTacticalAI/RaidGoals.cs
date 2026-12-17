@@ -164,7 +164,7 @@ namespace HSKTacticalAI
                 bool atPost = alive.Any(p => plan.spotOf.TryGetValue(p, out var c) && p.Position.DistanceTo(c) <= 3f);
                 if (seeing) plan.observedTicks += 60;
                 else if (atPost && now % 180 < 60) plan.observedTicks += 60;
-                if (AssaultPlanner.LostShare(lord, plan) > 0f) { Leave(map, lord, plan, alive, "lost a man"); return; }
+                if (AssaultPlanner.LostShare(lord, plan) > 0f) { Leave(map, lord, plan, alive, "lost a man", WithdrawCause.CombatLoss); return; }
                 if (harmed) { Leave(map, lord, plan, alive, "seen - breaking contact"); return; }
                 if (plan.observedTicks >= s.scoutObserveTicks) { Leave(map, lord, plan, alive, "seen enough (" + plan.observedTicks + " ticks)"); return; }
                 if (now > plan.goalEndTick) Leave(map, lord, plan, alive, "out of time");
@@ -177,7 +177,7 @@ namespace HSKTacticalAI
             foreach (var p in alive) { cx += p.Position.x; cz += p.Position.z; }
             var centre = new IntVec3(cx / alive.Count, 0, cz / alive.Count);
             int near = Suppression.Defenders(map, centre, 25f).Count;
-            if (AssaultPlanner.LostShare(lord, plan) > 0.25f) { Leave(map, lord, plan, alive, "losses"); return; }
+            if (AssaultPlanner.LostShare(lord, plan) > 0.25f) { Leave(map, lord, plan, alive, "losses", WithdrawCause.CombatLoss); return; }
             if (plan.ambushTarget == null && near >= Mathf.Max(2, alive.Count / 2)) { Leave(map, lord, plan, alive, "your defence turned out (" + near + ")"); return; }
             if (now > plan.goalEndTick) { Leave(map, lord, plan, alive, "out of time"); return; }
             bool arsonBusy = plan.arsonSites.Any(a => !a.done);
@@ -205,17 +205,17 @@ namespace HSKTacticalAI
             return best;
         }
 
-        private static void Leave(Map map, Lord lord, AssaultPlan plan, List<Pawn> alive, string why)
+        private static void Leave(Map map, Lord lord, AssaultPlan plan, List<Pawn> alive, string why, WithdrawCause cause = WithdrawCause.GoalComplete)
         {
             plan.goalLeaveWhy = why;
             LastLeaveWhy = plan.mode + ": " + why;
             Leaves++;
             if (Competence.PlannedWithdrawal(plan))
             {
-                Withdrawal.Begin(map, lord, plan, alive, plan.mode.ToString().ToLowerInvariant() + " done: " + why);
+                Withdrawal.Begin(map, lord, plan, alive, plan.mode.ToString().ToLowerInvariant() + " done: " + why, cause);
                 lord.CurLordToil?.UpdateAllDuties();
             }
-            else AssaultPlanner.ExitMap(lord, plan, plan.mode.ToString().ToLowerInvariant() + " done: " + why);
+            else AssaultPlanner.ExitMap(lord, plan, plan.mode.ToString().ToLowerInvariant() + " done: " + why, cause);
             if (Prefs.DevMode) Log.Message("[HSK Tactical AI] " + plan.mode + " raid leaves: " + why);
         }
     }

@@ -35,10 +35,11 @@ namespace HSKTacticalAI
             return true;
         }
 
-        public static bool ShouldWithdraw(Lord lord, AssaultPlan plan, out string why)
+        public static bool ShouldWithdraw(Lord lord, AssaultPlan plan, out string why, out WithdrawCause cause)
         {
             var s = TacticalAIMod.Settings;
             why = null;
+            cause = WithdrawCause.None;
             // a dull command doesn't plan a withdrawal: vanilla's panic run (Patch_NoPanicWhilePlanned lets it through)
             if (!Competence.PlannedWithdrawal(plan) || plan.members.Count == 0) return false;
             if (plan.intent == RaidIntent.Punitive) return false;   // revenge doesn't break off (RaidIntel)
@@ -72,21 +73,23 @@ namespace HSKTacticalAI
                 {
                     why = "low on ammunition (" + dry + "/" + gunners + " gunners under " + s.ammoWithdrawMagFraction.ToString("0.##") + " of a magazine)";
                     AmmoWithdrawals++;
+                    cause = WithdrawCause.Ammo;
                     return true;
                 }
             }
             if ((lost >= threshold && failing) || lost >= hardLoss)
             {
                 why = Mathf.RoundToInt(lost * 100f) + "% lost, defenders " + Mathf.RoundToInt(defLost * 100f) + "% down" + (leaderDown ? ", leader down" : "");
+                cause = WithdrawCause.CombatLoss;
                 return true;
             }
             return false;
         }
 
-        public static void Begin(Map map, Lord lord, AssaultPlan plan, List<Pawn> alive, string why)
+        public static void Begin(Map map, Lord lord, AssaultPlan plan, List<Pawn> alive, string why, WithdrawCause cause)
         {
             var s = TacticalAIMod.Settings;
-            AssaultPlanner.LogLeaving(lord, plan, why);   // before the phase changes: the line names the phase it left from
+            AssaultPlanner.LogLeaving(lord, plan, why, cause);   // before the phase changes: the line names the phase it left from
             plan.phase = PlanPhase.Withdraw;
             plan.withdrawTick = Find.TickManager.TicksGame;
             plan.hHourReason = "withdraw: " + why;

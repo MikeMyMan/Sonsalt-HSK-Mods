@@ -321,8 +321,8 @@ namespace HSKTacticalAI
                     }
                     NoApproach++;
                     plan.capability += "; no safe approach over " + plan.openCells + " open cells (odds " + ratio.ToString("0.0") + ":1 < " + s.boundOdds.ToString("0.0") + ")";
-                    if (Competence.PlannedWithdrawal(plan)) Withdrawal.Begin(map, lord, plan, alive, "no safe approach");
-                    else AssaultPlanner.ExitMap(lord, plan, "no safe approach");
+                    if (Competence.PlannedWithdrawal(plan)) Withdrawal.Begin(map, lord, plan, alive, "no safe approach", WithdrawCause.NoWayIn);
+                    else AssaultPlanner.ExitMap(lord, plan, "no safe approach", WithdrawCause.NoWayIn);
                     lord.CurLordToil?.UpdateAllDuties();
                     return true;
                 }

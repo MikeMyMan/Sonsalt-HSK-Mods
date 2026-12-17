@@ -13,6 +13,13 @@ namespace HSKTacticalAI
     public enum PlanMode { Walk, Breach, Siege, Standoff, Scout, Sabotage }
     public enum PlanPhase { Approach, Assault, Converted, Withdraw }
 
+    /// <summary>
+    /// Why a raid turned for home (0.5.0). The raid memory counts a withdrawal as a failed approach only for the two combat
+    /// causes; a raid that left with its loot, its captives or its errand done has not failed, and one that ran dry, found
+    /// no way in or was taken out by a vanilla trigger has learned nothing about the approach it chose.
+    /// </summary>
+    public enum WithdrawCause { None, CombatLoss, BeatenAtHHour, Ammo, PlunderSatisfied, SlavingDone, GoalComplete, VanillaTrigger, NoWayIn }
+
     /// <summary>One raid's plan: envelopment from several directions, synchronised assault (design 3.8).</summary>
     public class AssaultPlan
     {
@@ -34,6 +41,8 @@ namespace HSKTacticalAI
         public int ApproachStart => approachTick >= 0 ? approachTick : createdTick;
         public string hHourReason = "";
         public bool leaveLogged;   // the one log line on why the raid left is written
+        public WithdrawCause withdrawCause = WithdrawCause.None;   // why it left (the first cause given stands)
+        public bool BeatenInCombat => withdrawCause == WithdrawCause.CombatLoss || withdrawCause == WithdrawCause.BeatenAtHHour;
 
         // breach mode (SOSRA): 1-3 breach points on different sides, opened together; each group stacks beside its own
         public readonly List<BreachPoint> breaches = new List<BreachPoint>();
@@ -294,7 +303,7 @@ namespace HSKTacticalAI
             if (saved.withdrawTick >= 0)
             {
                 plan.leaveLogged = true;   // it said why when it turned back
-                Withdrawal.Begin(map, lord, plan, pawns, "resumed after a load");
+                Withdrawal.Begin(map, lord, plan, pawns, "resumed after a load", (WithdrawCause)saved.cause);
                 return;
             }
             if (saved.standoffTick >= 0 && assault)
@@ -1409,26 +1418,28 @@ namespace HSKTacticalAI
         }
 
         /// <summary>Leave the vanilla way (no planned withdrawal).</summary>
-        public static void ExitMap(Lord lord, AssaultPlan plan, string why = null) => Convert(lord, plan, new LordJob_ExitMapBest(LocomotionUrgency.Jog, false, true), why);
+        public static void ExitMap(Lord lord, AssaultPlan plan, string why, WithdrawCause cause) => Convert(lord, plan, new LordJob_ExitMapBest(LocomotionUrgency.Jog, false, true), why, cause);
 
         /// <summary>
         /// One log line per raid when it turns for home (0.4.1), in every game, not only in dev mode: why, and the numbers
         /// behind it. "Why did this raid leave" is then one line of the log.
         /// </summary>
-        public static void LogLeaving(Lord lord, AssaultPlan plan, string why)
+        public static void LogLeaving(Lord lord, AssaultPlan plan, string why, WithdrawCause cause)
         {
-            if (plan == null || plan.leaveLogged) return;
+            if (plan == null) return;
+            if (plan.withdrawCause == WithdrawCause.None) plan.withdrawCause = cause;   // the category the raid memory reads (0.5.0)
+            if (plan.leaveLogged) return;
             plan.leaveLogged = true;
             Losses(lord, plan, out int lost, out int strength);
-            Verse.Log.Message("[HSK Tactical AI] raid " + (plan.faction?.Name ?? "?") + " withdraws: " + (why ?? "leaving") + " (" + plan.mode + ", " + plan.phase
+            Verse.Log.Message("[HSK Tactical AI] raid " + (plan.faction?.Name ?? "?") + " withdraws: " + (why ?? "leaving") + " [" + plan.withdrawCause + "] (" + plan.mode + ", " + plan.phase
                 + ", force " + (plan.forceRatio >= 0f ? plan.forceRatio.ToString("0.00") + "/" + plan.requiredRatio.ToString("0.00") : "-/-")
                 + ", casualties " + lost + "/" + strength + ", " + (Find.TickManager.TicksGame - plan.createdTick) + " ticks since plan)");
         }
 
         /// <summary>Siege (HSK's siege AI brings artillery) or withdrawal, done outside the lord's own update.</summary>
-        private static void Convert(Lord lord, AssaultPlan plan, LordJob job, string why = null)
+        private static void Convert(Lord lord, AssaultPlan plan, LordJob job, string why = null, WithdrawCause cause = WithdrawCause.None)
         {
-            if (job is LordJob_ExitMapBest) LogLeaving(lord, plan, why);
+            if (job is LordJob_ExitMapBest) LogLeaving(lord, plan, why, cause);
             var pawns = lord.ownedPawns.ToList();
             foreach (var p in pawns) lord.RemovePawn(p);
             Lord nl = LordMaker.MakeNewLord(lord.faction, job, lord.Map, pawns);
@@ -2053,7 +2064,7 @@ namespace HSKTacticalAI
                 // a vanilla trigger took the lord out of its assault (give-up timer, "satisfied", panic, steal or kidnap): say so once
                 if (!plan.leaveLogged && plan.phase != PlanPhase.Converted && lord.CurLordToil != null
                     && !(lord.CurLordToil is LordToil_AssaultColony) && !(lord.CurLordToil is LordToil_AssaultColonyBreaching))
-                    LogLeaving(lord, plan, "vanilla trigger -> " + lord.CurLordToil.GetType().Name);
+                    LogLeaving(lord, plan, "vanilla trigger -> " + lord.CurLordToil.GetType().Name, WithdrawCause.VanillaTrigger);
                 Competence.CheckCommand(lord, plan, alive, now);
                 int ox = 0, oz = 0;
                 foreach (var p in alive) { ox += p.Position.x; oz += p.Position.z; }
@@ -2065,9 +2076,9 @@ namespace HSKTacticalAI
                 if (plan.op != RaidOp.None) { Operations.Tick(map, lord, plan, alive, now); alive = lord.ownedPawns.Where(p => p.Spawned && !p.Downed).ToList(); if (alive.Count == 0) continue; }
                 if (plan.phase == PlanPhase.Withdraw) { Withdrawal.Tick(plan, now); continue; }
                 if ((plan.phase == PlanPhase.Approach || plan.phase == PlanPhase.Assault) && (plan.mode == PlanMode.Breach || plan.mode == PlanMode.Walk)
-                    && Withdrawal.ShouldWithdraw(lord, plan, out string wwhy))
+                    && Withdrawal.ShouldWithdraw(lord, plan, out string wwhy, out WithdrawCause wcause))
                 {
-                    Withdrawal.Begin(map, lord, plan, alive, wwhy);
+                    Withdrawal.Begin(map, lord, plan, alive, wwhy, wcause);
                     Log(plan);
                     lord.CurLordToil?.UpdateAllDuties();
                     continue;
@@ -2163,7 +2174,7 @@ namespace HSKTacticalAI
                     int since = plan.standoffTick >= 0 ? plan.standoffTick : plan.createdTick;
                     if (plan.standoffCheckTick < 0) plan.standoffCheckTick = since;
                     if (s.standoffReassessTicks > 0 && now - plan.standoffCheckTick >= s.standoffReassessTicks && StandoffCommit(map, lord, plan, alive, now)) continue;
-                    if (now - since > s.standoffTicks) Convert(lord, plan, new LordJob_ExitMapBest(LocomotionUrgency.Jog, false, true), "stood off " + s.standoffTicks + " ticks");
+                    if (now - since > s.standoffTicks) Convert(lord, plan, new LordJob_ExitMapBest(LocomotionUrgency.Jog, false, true), "stood off " + s.standoffTicks + " ticks", WithdrawCause.NoWayIn);
                     continue;
                 }
                 string adapted = Adapt(map, lord, plan, alive, now);
@@ -2207,8 +2218,8 @@ namespace HSKTacticalAI
                     if (plan.forceRatio < turnBack)
                     {
                         plan.capability += "; at H-hour force " + plan.forceRatio.ToString("0.00") + " < " + turnBack.ToString("0.00") + " -> withdraw";
-                        if (Competence.PlannedWithdrawal(plan)) { Withdrawal.Begin(map, lord, plan, alive, "too weak at H-hour"); Log(plan); lord.CurLordToil?.UpdateAllDuties(); }
-                        else Convert(lord, plan, new LordJob_ExitMapBest(LocomotionUrgency.Jog, false, true), "too weak at H-hour");
+                        if (Competence.PlannedWithdrawal(plan)) { Withdrawal.Begin(map, lord, plan, alive, "too weak at H-hour", WithdrawCause.BeatenAtHHour); Log(plan); lord.CurLordToil?.UpdateAllDuties(); }
+                        else Convert(lord, plan, new LordJob_ExitMapBest(LocomotionUrgency.Jog, false, true), "too weak at H-hour", WithdrawCause.BeatenAtHHour);
                         continue;
                     }
                 }
@@ -2367,8 +2378,8 @@ namespace HSKTacticalAI
                 }
                 // every breach team gone with the walls still standing: nobody else can do it -> withdraw
                 plan.capability += "; all breach teams lost";
-                if (Competence.PlannedWithdrawal(plan)) { Withdrawal.Begin(map, lord, plan, alive, "all breach teams lost"); Log(plan); lord.CurLordToil?.UpdateAllDuties(); }
-                else Convert(lord, plan, new LordJob_ExitMapBest(LocomotionUrgency.Jog, false, true), "all breach teams lost");
+                if (Competence.PlannedWithdrawal(plan)) { Withdrawal.Begin(map, lord, plan, alive, "all breach teams lost", WithdrawCause.CombatLoss); Log(plan); lord.CurLordToil?.UpdateAllDuties(); }
+                else Convert(lord, plan, new LordJob_ExitMapBest(LocomotionUrgency.Jog, false, true), "all breach teams lost", WithdrawCause.CombatLoss);
                 return false;
             }
 
