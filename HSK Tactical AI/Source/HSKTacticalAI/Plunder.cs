@@ -228,6 +228,7 @@ namespace HSKTacticalAI
             if (now - plan.plunderIdleSeenTick > 600) return false;   // nobody idle lately: the raid is busy
             int lastActive = Mathf.Max(Mathf.Max(plan.lastPlunderJobTick, plan.plunderStartTick), Mathf.Max(plan.lastShotTick, plan.lastHarmTick));
             if (now - lastActive <= s.plunderIdleWithdrawTicks) return false;
+            if (Momentum.HoldsIdleExit(map, plan)) return false;   // pressing on: not while a colonist still stands (0.5.0)
             string why = plan.lastPlunderJobTick >= 0 ? "plundered, defenders holed up" : "nothing to take, defenders holed up";
             if (!Competence.PlannedWithdrawal(plan)) { AssaultPlanner.ExitMap(lord, plan, why, WithdrawCause.PlunderSatisfied); return true; }
             Withdrawal.Begin(map, lord, plan, alive, why, WithdrawCause.PlunderSatisfied);
@@ -241,6 +242,8 @@ namespace HSKTacticalAI
         {
             if (victim == null || AssaultPlanner.Plans.Count == 0) return;
             AssaultPlan plan = AssaultPlanner.PlanOf(victim);
+            // Momentum: a member hit or suppressed by somebody not of the raid - the raid is meeting resistance
+            if (plan != null && !(dinfo.Instigator is Pawn own && own.Faction == victim.Faction)) plan.lastTakenFireTick = Find.TickManager.TicksGame;
             if (plan == null && dinfo.Instigator is Pawn by && by != victim) plan = AssaultPlanner.PlanOf(by);
             if (plan != null) plan.lastHarmTick = Find.TickManager.TicksGame;
         }

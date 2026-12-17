@@ -166,8 +166,13 @@ namespace HSKTacticalAI
                 else if (atPost && now % 180 < 60) plan.observedTicks += 60;
                 if (AssaultPlanner.LostShare(lord, plan) > 0f) { Leave(map, lord, plan, alive, "lost a man", WithdrawCause.CombatLoss); return; }
                 if (harmed) { Leave(map, lord, plan, alive, "seen - breaking contact"); return; }
-                if (plan.observedTicks >= s.scoutObserveTicks) { Leave(map, lord, plan, alive, "seen enough (" + plan.observedTicks + " ticks)"); return; }
-                if (now > plan.goalEndTick) Leave(map, lord, plan, alive, "out of time");
+                // errand done. Pressing on (Momentum, 0.5.0): nobody has troubled them - if they are strong enough they attack
+                // instead of going home; if not, they leave as before
+                if (plan.observedTicks >= s.scoutObserveTicks || now > plan.goalEndTick)
+                {
+                    if (Momentum.TryEscalate(map, lord, plan, alive, now, atOnce: true)) return;
+                    Leave(map, lord, plan, alive, plan.observedTicks >= s.scoutObserveTicks ? "seen enough (" + plan.observedTicks + " ticks)" : "out of time");
+                }
                 return;
             }
             // sabotage
@@ -179,9 +184,13 @@ namespace HSKTacticalAI
             int near = Suppression.Defenders(map, centre, 25f).Count;
             if (AssaultPlanner.LostShare(lord, plan) > 0.25f) { Leave(map, lord, plan, alive, "losses", WithdrawCause.CombatLoss); return; }
             if (plan.ambushTarget == null && near >= Mathf.Max(2, alive.Count / 2)) { Leave(map, lord, plan, alive, "your defence turned out (" + near + ")"); return; }
-            if (now > plan.goalEndTick) { Leave(map, lord, plan, alive, "out of time"); return; }
             bool arsonBusy = plan.arsonSites.Any(a => !a.done);
-            if (!arsonBusy && plan.ambushTarget == null && now - plan.lastGoalJobTick > s.sabotageIdleTicks) Leave(map, lord, plan, alive, "nothing left to wreck");
+            bool outOfTime = now > plan.goalEndTick;
+            if (outOfTime || (!arsonBusy && plan.ambushTarget == null && now - plan.lastGoalJobTick > s.sabotageIdleTicks))
+            {
+                if (Momentum.TryEscalate(map, lord, plan, alive, now, atOnce: true)) return;   // pressing on: the assault instead
+                Leave(map, lord, plan, alive, outOfTime ? "out of time" : "nothing left to wreck");
+            }
         }
 
         /// <summary>A colonist alone outside: no other colonist within 15 cells, not under a roof, at most 80 cells from the raid.</summary>

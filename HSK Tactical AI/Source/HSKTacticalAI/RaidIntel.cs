@@ -143,8 +143,13 @@ namespace HSKTacticalAI
                 foreach (Pawn p in alive)
                     if (p.carryTracker?.CarriedThing is Pawn c && c.Faction == Faction.OfPlayer && plan.captives.Add(c)) { Captives++; plan.lastCaptiveTick = now; }
                 int want = Mathf.Max(1, plan.startCount / Mathf.Max(1, s.slavingCaptiveDivisor));
+                // pressing on (Momentum): nobody stops them - they stay for pressOnCaptiveFactor (2) x as many, and do not
+                // settle for fewer while it lasts
+                bool press = Momentum.High(plan);
+                if (press) want = Mathf.Max(want, Mathf.CeilToInt(want * s.pressOnCaptiveFactor));
                 bool enough = plan.captives.Count >= want;
-                bool settle = plan.captives.Count > 0 && now - plan.lastCaptiveTick > s.slavingCaptiveWaitTicks;
+                bool settle = !press && plan.captives.Count > 0 && now - plan.lastCaptiveTick > s.slavingCaptiveWaitTicks;
+                if (press && !enough && plan.captives.Count > 0) Momentum.HeldExits++;
                 if (!enough && !settle) return;
                 plan.captiveTaken = true;
                 plan.hHourReason = "slaving: " + plan.captives.Count + " of " + want + " captives taken";

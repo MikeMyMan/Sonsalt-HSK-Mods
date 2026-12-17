@@ -326,6 +326,18 @@ namespace HSKTacticalAI
         public float goalWeakFactor = 1.5f;          // ... a raid under 1:1 is this much likelier to scout or sabotage (0.4.1: scout x2, sabotage x3)
         public float goalUnknownFactor = 1.5f;       // ... a faction that knows little of you is this much likelier to scout (0.4.1: x2)
         public bool latentFire = true;               // threat map: undrafted colonists and turrets without power or gunner are not fire sources, only planning weight (0.4.1: fire sources)
+        // targets of opportunity (0.5.0, Momentum): a raid that meets little or no resistance presses on
+        public bool pressOn = true;                  // master switch
+        public int pressOnCheckTicks = 250;          // momentum is weighed again this often
+        public float pressOnDefendersDown = 0.5f;    // resistance is low when this share of the defenders remembered at planning is down or gone ...
+        public int pressOnQuietTicks = 1500;         // ... or nobody of the raid was hit or suppressed for this long, at or inside the base ...
+        public float pressOnBaseCells = 25f;         // ... "at the base": a third of the raid within this many cells of the objective
+        public float pressOnForceFactor = 1.5f;      // ... or the force ratio now is this many times what an assault needs (0 = not asked)
+        public float pressOnEscalateRatio = 1f;      // a standoff, scouts, saboteurs or a siege pressing on assault at this share of the required odds
+        public int pressOnLoseTicks = 750;           // momentum is lost after the conditions have failed for this long (at once when the exchange turns)
+        public int pressOnMaxTicks = 20000;          // a raid presses on for at most this long in all; then the usual reasons to leave apply
+        public float pressOnCaptiveFactor = 2f;      // slavers pressing on stay for this many times their usual number of captives
+        public float pressOnReach = 60f;             // people and animals this close to a raider are his targets of opportunity
 
         public override void ExposeData()
         {
@@ -550,6 +562,17 @@ namespace HSKTacticalAI
             Scribe_Values.Look(ref sabotageMaxRaid, "sabotageMaxRaid", 10);
             Scribe_Values.Look(ref goalWeakFactor, "goalWeakFactor", 1.5f);
             Scribe_Values.Look(ref goalUnknownFactor, "goalUnknownFactor", 1.5f);
+            Scribe_Values.Look(ref pressOn, "pressOn", true);
+            Scribe_Values.Look(ref pressOnCheckTicks, "pressOnCheckTicks", 250);
+            Scribe_Values.Look(ref pressOnDefendersDown, "pressOnDefendersDown", 0.5f);
+            Scribe_Values.Look(ref pressOnQuietTicks, "pressOnQuietTicks", 1500);
+            Scribe_Values.Look(ref pressOnBaseCells, "pressOnBaseCells", 25f);
+            Scribe_Values.Look(ref pressOnForceFactor, "pressOnForceFactor", 1.5f);
+            Scribe_Values.Look(ref pressOnEscalateRatio, "pressOnEscalateRatio", 1f);
+            Scribe_Values.Look(ref pressOnLoseTicks, "pressOnLoseTicks", 750);
+            Scribe_Values.Look(ref pressOnMaxTicks, "pressOnMaxTicks", 20000);
+            Scribe_Values.Look(ref pressOnCaptiveFactor, "pressOnCaptiveFactor", 2f);
+            Scribe_Values.Look(ref pressOnReach, "pressOnReach", 60f);
         }
 
         public void DoWindow(Rect inRect) => SettingsWindow.Draw(this, inRect);

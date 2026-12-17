@@ -69,7 +69,7 @@ namespace HSKTacticalAI
                     if (rounds < mag * s.ammoWithdrawMagFraction) dry++;
                 }
                 if (gunners >= 2 && dry >= gunners * s.ammoWithdrawShare
-                    && close * 3 < standing && !AssaultPlanner.Winning(lord, plan))
+                    && close * 3 < standing && !AssaultPlanner.Winning(lord, plan) && !Momentum.HoldsExit(plan))
                 {
                     why = "low on ammunition (" + dry + "/" + gunners + " gunners under " + s.ammoWithdrawMagFraction.ToString("0.##") + " of a magazine)";
                     AmmoWithdrawals++;

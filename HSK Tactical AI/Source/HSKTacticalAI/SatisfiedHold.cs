@@ -54,6 +54,9 @@ namespace HSKTacticalAI
             if (!s.satisfiedHold || (plan.mode != PlanMode.Breach && plan.mode != PlanMode.Walk)) return false;
             if (plan.phase == PlanPhase.Approach) return now - plan.ApproachStart <= s.satisfiedPrepMaxTicks || Release(plan, "prep took too long");
             if (plan.phase != PlanPhase.Assault || plan.hHourTick < 0) return false;
+            // pressing on (Momentum, 0.5.0): little or no resistance - the raid is not "satisfied" yet, also after the hold
+            // has let go once. Momentum has its own time limit (pressOnMaxTicks).
+            if (Momentum.High(plan)) return true;
             if (plan.satReleased) return false;
             // the clock and the losses release a raid only while it is not winning (cp5 village: 6 raiders against the last
             // defender left "satisfied" and kidnapped and looted under his fire); a hard cap at 3x the assault time
