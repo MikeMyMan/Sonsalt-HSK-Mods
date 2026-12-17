@@ -63,6 +63,55 @@ namespace HSKTacticalAI
             && Launchers.CurrentProjectile(verb) is ThingDef proj && (proj.projectile?.explosionRadius ?? 0f) > 0f
             && (proj.projectile.damageDef?.harmsHealth ?? false) && !Launchers.IsGasProjectile(proj);   // not gas, smoke, EMP or stun rounds
 
+        public static int GrenadeOrders, CrewOrders, BreacherShots;
+        private static readonly Dictionary<Thing, int> crewOrderTick = new Dictionary<Thing, int>();
+
+        /// <summary>
+        /// Hand grenades (round 2, Lab castle: frags were carried but only ever thrown at people): a raider carrying a frag
+        /// near a threat turret gets a covered throw at it (Grenades.TryOrderCoveredThrow, the throw job giver does it).
+        /// At most one such order per 300 ticks per raid.
+        /// </summary>
+        public static void GrenadeOrder(Pawn pawn, AssaultPlan plan)
+        {
+            var s = TacticalAIMod.Settings;
+            if (!s.antiTurret || plan.phase != PlanPhase.Approach || plan.throwOrders.ContainsKey(pawn) || plan.breachTeam.Contains(pawn)) return;   // breach-team frags are for the wall
+            int now = Find.TickManager.TicksGame;
+            if (plan.turretThrowTick >= 0 && now - plan.turretThrowTick < 300) return;
+            Thing frag = Grenades.CarriedFrag(pawn);
+            if (frag == null) return;
+            float reach = Grenades.FragRange(pawn) + 20f;
+            Building_Turret target = Threats(pawn.Map, plan).Where(t => t.Position.DistanceTo(pawn.Position) <= reach)
+                                                         .OrderBy(t => t.Position.DistanceToSquared(pawn.Position)).FirstOrDefault();
+            if (target == null) return;
+            if (!Grenades.TryOrderCoveredThrow(pawn, plan, frag, target.Position, target.Position, false)) return;
+            plan.turretThrowTick = now;
+            GrenadeOrders++;
+        }
+
+        /// <summary>
+        /// Crew-served guns (round 2): a deployed gun with a threat turret in range and in sight is ordered onto it during
+        /// the approach (Building_Turret.OrderAttack; CE turrets override it). Re-checked every 300 ticks per gun.
+        /// </summary>
+        public static void CrewOrder(Map map, AssaultPlan plan, Building_Turret gun)
+        {
+            var s = TacticalAIMod.Settings;
+            if (!s.antiTurret || plan.phase != PlanPhase.Approach || gun == null || !gun.Spawned) return;
+            int now = Find.TickManager.TicksGame;
+            if (crewOrderTick.TryGetValue(gun, out int last) && now - last < 300) return;
+            crewOrderTick[gun] = now;
+            try
+            {
+                float range = gun.AttackVerb?.verbProps.range ?? 0f;
+                if (range <= 0f) return;
+                Building_Turret target = Threats(map, plan).Where(t => t.Position.DistanceTo(gun.Position) <= range && GenSight.LineOfSight(gun.Position, t.Position, map, true))
+                                                           .OrderBy(t => t.Position.DistanceToSquared(gun.Position)).FirstOrDefault();
+                if (target == null) return;
+                gun.OrderAttack(target);
+                CrewOrders++;
+            }
+            catch (Exception e) { TaiLog.Caught("AntiTurret.CrewOrder", e); }
+        }
+
         /// <summary>Explosive weapon against the nearest threat turret: shoot it from here, or go to a firing position.</summary>
         public static Job ExplosiveJob(Pawn pawn, AssaultPlan plan)
         {
@@ -71,8 +120,17 @@ namespace HSKTacticalAI
             Verb verb = pawn.equipment?.PrimaryEq?.PrimaryVerb;
             if (!Explosive(verb)) return null;
             Map map = pawn.Map;
-            var threats = Threats(map, plan);
-            if (threats.Count == 0) return null;
+            IEnumerable<Building_Turret> threats = Threats(map, plan);
+            // breach team (round 2): only turrets covering its own stack point, and at most antiTurretBreacherShots jobs - the
+            // rounds are for the wall
+            if (plan.breachTeam.Contains(pawn))
+            {
+                var bp = plan.BreachFor(pawn);
+                plan.antiTurretShotsBy.TryGetValue(pawn, out int shots);
+                if (bp == null || !bp.staging.IsValid || bp.WallsGone || shots >= s.antiTurretBreacherShots) return null;
+                threats = threats.Where(t => t.Position.DistanceTo(bp.staging) <= Outworks.Range(t) + 4f);
+            }
+            if (!threats.Any()) return null;
             float range = verb.verbProps.range;
             Building_Turret target = threats.OrderBy(t => t.Position.DistanceToSquared(pawn.Position)).First();
             if (target.Position.DistanceTo(pawn.Position) <= range && verb.CanHitTargetFrom(pawn.Position, target))
@@ -84,6 +142,12 @@ namespace HSKTacticalAI
                 shoot.expiryInterval = 300;
                 shoot.checkOverrideOnExpire = true;
                 ExplosiveJobs++;
+                if (plan.breachTeam.Contains(pawn))
+                {
+                    plan.antiTurretShotsBy.TryGetValue(pawn, out int n);
+                    plan.antiTurretShotsBy[pawn] = n + 1;
+                    BreacherShots++;
+                }
                 return shoot;
             }
             var tm = MapComponent_TacticalAI.For(map)?.Threat;
@@ -250,7 +314,8 @@ namespace HSKTacticalAI
             if (plan == null || plan.phase != PlanPhase.Approach || !TacticalAIMod.Settings.antiTurret) return null;
             try
             {
-                return AntiTurret.ExplosiveJob(pawn, plan) ?? AntiTurret.CutJob(pawn, plan);
+                AntiTurret.GrenadeOrder(pawn, plan);   // a covered throw order; the throw job giver carries it out
+                return AntiTurret.ExplosiveJob(pawn, plan) ?? (plan.breachTeam.Contains(pawn) ? null : AntiTurret.CutJob(pawn, plan));
             }
             catch (Exception e) { TaiLog.Caught("JobGiver_HSKTAI_AntiTurret", e, pawn.GetLord()); return null; }
         }

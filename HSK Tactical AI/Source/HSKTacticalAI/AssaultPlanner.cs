@@ -72,6 +72,8 @@ namespace HSKTacticalAI
         public Thing cutTarget;
         public IntVec3 cutStand = IntVec3.Invalid;
         public readonly HashSet<Pawn> powerCutters = new HashSet<Pawn>();
+        public int turretThrowTick = -1;
+        public readonly Dictionary<Pawn, int> antiTurretShotsBy = new Dictionary<Pawn, int>();
         public int hammerLordId = -1, hammerGunTick = -1, hammerReadyTick = -1;
         public IntVec3 hammerSpot = IntVec3.Invalid;
         public readonly HashSet<Pawn> vanguard = new HashSet<Pawn>();

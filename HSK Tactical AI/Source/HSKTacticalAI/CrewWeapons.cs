@@ -198,6 +198,7 @@ namespace HSKTacticalAI
                 if (!crewAlive || plan.phase == PlanPhase.Converted) { Abandon(t); continue; }
                 if (t.deployed)
                 {
+                    AntiTurret.CrewOrder(map, plan, t.gun);   // approach: onto a covering player turret first (round 2)
                     // an idle gun points where the trouble is (playtest 2026-10-25: "not facing the target"): the nearest
                     // colonist in range, else the base
                     if (t.gun != null && t.gun.Spawned && !t.gun.CurrentTarget.IsValid)
