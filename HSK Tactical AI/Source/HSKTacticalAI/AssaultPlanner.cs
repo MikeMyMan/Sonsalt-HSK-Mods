@@ -307,7 +307,7 @@ namespace HSKTacticalAI
             Competence.Init(plan, lord, pawns);
             if (TaiLog.Summary && plan.saved != null) TaiLog.Arrives(plan, lord, pawns);
             var defsNow = Suppression.Defenders(map, map.Center, 999f);
-            if (defsNow.Count > 0) plan.defArmour = defsNow.Average(d => d.GetStatValue(StatDefOf.ArmorRating_Sharp));
+            if (defsNow.Count > 0) plan.defArmour = defsNow.Average(ForceEstimate.SharpArmour);   // worn armour (CE: mm); the pawn stat is natural armour only
             int sx = 0, sz = 0;
             foreach (var x in pawns) { sx += x.Position.x; sz += x.Position.z; }
             plan.gather = new IntVec3(sx / pawns.Count, 0, sz / pawns.Count);

@@ -73,7 +73,7 @@ namespace HSKTacticalAI
             var pool = people.Where(p => !plan.breachTeam.Contains(p) && CrewWeapons.TeamOf(plan, p) == null && !RaidRoles.IsBaseOfFire(plan, p)
                                          && !(plan.roleOf.TryGetValue(p, out var r) && r == RaidRole.Medic) && p != plan.leader).ToList();
             int n = Mathf.Clamp(Mathf.RoundToInt(pool.Count * 0.25f), 2, 6);
-            foreach (var p in pool.OrderByDescending(p => p.GetStatValue(StatDefOf.ArmorRating_Sharp)).Take(n)) plan.vanguard.Add(p);
+            foreach (var p in pool.OrderByDescending(ForceEstimate.SharpArmour).Take(n)) plan.vanguard.Add(p);
         }
 
         /// <summary>Every 60 ticks: hammer - split the siege group off (once); vanguard - release the rest once it is inside.</summary>
