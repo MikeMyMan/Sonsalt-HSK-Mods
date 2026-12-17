@@ -80,12 +80,14 @@ namespace HSKTacticalAI
             return tm != null && tm.CompletedCycles > 0 && tm.FireAt(c) > TacticalAIMod.Settings.safeFire;
         }
 
-        public static Job KillJob(Pawn p, IntVec3 anchor, float radius)
+        /// <summary>Kill the nearest of the colony's animals in reach and out of its fire - or, with `which`, the nearest of
+        /// the colony's pawns it picks (Momentum: colonists who are no part of the defence).</summary>
+        public static Job KillJob(Pawn p, IntVec3 anchor, float radius, System.Func<Pawn, bool> which = null)
         {
             Map map = p.Map;
             // nearest first, reachability only until one passes
             Pawn best = map.mapPawns.SpawnedPawnsInFaction(Faction.OfPlayer)
-                .Where(a => a.RaceProps.Animal && !a.Dead && !a.Downed && a.Position.DistanceTo(anchor) <= radius && !Exposed(map, a.Position))
+                .Where(a => !a.Dead && (which != null ? which(a) : a.RaceProps.Animal && !a.Downed) && a.Position.DistanceTo(anchor) <= radius && !Exposed(map, a.Position))
                 .OrderBy(a => a.Position.DistanceToSquared(p.Position))
                 .FirstOrDefault(a => p.CanReach(a, PathEndMode.Touch, Danger.Deadly));
             if (best == null) return null;
@@ -131,6 +133,8 @@ namespace HSKTacticalAI
             if (plan == null) return true;
             if (plan.looters.Contains(p)) return true;   // he is one of them already (a second trip never happens: he is gone)
             if (plan.looters.Count >= Mathf.Max(1, Mathf.FloorToInt(plan.startCount * s.plunderLooterLifetimeShare))) { LootCapped++; return false; }
+            // a raid pressing on in its assault is winning by definition (Momentum): the rule below is not asked again
+            if (plan.phase == PlanPhase.Assault && Momentum.High(plan)) return true;
             if (s.lootOnlyWhenWinning && (plan.phase == PlanPhase.Approach || plan.phase == PlanPhase.Assault))
             {
                 var lord = p.GetLord();
@@ -203,6 +207,13 @@ namespace HSKTacticalAI
             var order = new List<Task> { first };
             foreach (Task t in new[] { Task.Kill, Task.Loot, Task.Wreck, Task.Burn })
                 if (t != first) order.Add(t);
+            // pressing on (Momentum): livestock, then the valuable buildings and fires, loot last - carrying loot off is
+            // leaving, and the raid is not done here
+            if (plan.phase == PlanPhase.Assault && Momentum.High(plan))
+            {
+                bool wreckFirst = first != Task.Burn;
+                order = new List<Task> { Task.Kill, wreckFirst ? Task.Wreck : Task.Burn, wreckFirst ? Task.Burn : Task.Wreck, Task.Loot };
+            }
             foreach (var t in order)
             {
                 if (t == Task.Loot && plan.intent == RaidIntent.Punitive) continue;   // revenge takes nothing
@@ -310,10 +321,11 @@ namespace HSKTacticalAI
             var s = TacticalAIMod.Settings;
             AssaultPlan plan = AssaultPlanner.PlanOf(pawn);
             if (!s.plunder || plan == null || plan.phase != PlanPhase.Assault) return null;
-            if (plan.intent == RaidIntent.Slaving) return null;   // after people, not goods: no looting, no burning
+            bool press = Momentum.High(plan);   // little or no resistance: targets of opportunity (0.5.0)
+            if (plan.intent == RaidIntent.Slaving && !press) return null;   // after people, not goods: no looting, no burning
             if (ShieldWall.IsBearer(plan, pawn) || ShieldWall.BearerOf(plan, pawn) != null) return null;
             if (plan.funnelHoldOf.ContainsKey(pawn)) return null;   // watching a funnel mouth
-            Pawn enemy = ShieldWall.NearestEnemy(pawn, 80f);
+            Pawn enemy = ShieldWall.NearestEnemy(pawn, press ? 250f : 80f);
             Verb verb = pawn.equipment?.PrimaryEq?.PrimaryVerb;
             if (enemy != null && verb != null && !verb.IsMeleeAttack && enemy.Position.DistanceTo(pawn.Position) <= verb.verbProps.range && verb.CanHitTarget(enemy))
                 return null;   // a shot: fight
@@ -325,7 +337,30 @@ namespace HSKTacticalAI
             if (chase) return null;
 
             int now = Find.TickManager.TicksGame;
-            if (plan.plunderStartTick < 0) plan.plunderStartTick = now;
+            if (plan.plunderStartTick < 0 && plan.intent != RaidIntent.Slaving) plan.plunderStartTick = now;   // slavers have no plunder clock
+            if (press)
+            {
+                // 1) people and animals in reach, out of fire: captives, colonists who are no part of the defence, livestock
+                Job oj = Momentum.PeopleJob(pawn, plan);
+                if (oj != null) return oj;
+                // 2) the defenders holed up. One he can reach: after him, at any distance - the nodes below (range keeping,
+                //    grenades, advance, nearest hostile) take him there - but not through a funnel that is held or under
+                //    fire. One he cannot reach: the door of his room.
+                if (enemy != null)
+                {
+                    if (pawn.CanReach(enemy, PathEndMode.Touch, Danger.Deadly))
+                    {
+                        if (!Momentum.HotWay(pawn, plan, enemy, now)) { Momentum.Chases++; return null; }
+                    }
+                    else
+                    {
+                        Job dj = Momentum.DoorJob(pawn, plan, enemy);
+                        if (dj != null) return dj;
+                    }
+                }
+                if (plan.intent == RaidIntent.Slaving) return null;   // slavers press on for people, still not for goods
+                // 3) buildings and fires, 4) loot: the plunder below, in that order while pressing on
+            }
             int alive = plan.members.Count(m => m.Spawned && !m.Dead && !m.Downed);
             Job pj = Plunder.TryPlunder(pawn, plan, pawn.Position, 45f, Mathf.Max(1, Mathf.FloorToInt(alive * s.plunderLooterShare)));
             if (pj != null) return pj;
