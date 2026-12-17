@@ -94,6 +94,7 @@ namespace HSKTacticalAI
             try
             {
                 if (pawn == null) return false;
+                Plunder.NoteFight(pawn, default(DamageInfo));   // a near miss (turret fire too): a raid under fire is not idle (0.4.1)
                 var props = __instance.def.projectile;
                 if (props == null || !tPropsCE.IsInstanceOfType(props)) return true;
                 float suppFactor = (float)fSuppFactor.GetValue(props), airFactor = (float)fAirFactor.GetValue(props);
