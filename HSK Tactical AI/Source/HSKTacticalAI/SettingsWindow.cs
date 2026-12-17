@@ -208,6 +208,27 @@ namespace HSKTacticalAI
             Num("pressOnMaxTicks", 30f, 1000f, 0, " s", 60f, "assaultPlanner", "pressOn");
             Num("pressOnCaptiveFactor", 1f, 5f, 1, " x", 1f, "assaultPlanner", "pressOn", "raidIntents");
             Num("pressOnReach", 10f, 120f, 0, "", 1f, "assaultPlanner", "pressOn", "plunder");
+            // 0.5.0, second half: turrets, power, roles (2026-12-17)
+            Sec("Turrets");
+            Check("antiTurret", "assaultPlanner");
+            Num("antiTurretCutters", 0f, 6f, 0, "", 1f, "assaultPlanner", "antiTurret");
+            Num("antiTurretHoldTicks", 0f, 120f, 0, " s", 60f, "assaultPlanner", "antiTurret");
+            Num("antiTurretBreacherShots", 0f, 6f, 0, "", 1f, "assaultPlanner", "antiTurret");
+            Check("outworksFirst", "assaultPlanner");
+            Num("outworksHoldTicks", 0f, 120f, 0, " s", 60f, "assaultPlanner", "outworksFirst");
+            Num("forceTurretWeight", 50f, 300f, 0, "%", 0.01f, "assaultPlanner", "forceRatioCheck");
+            Num("forceTurretCoverBonus", 0f, 200f, 0, "%", 0.01f, "assaultPlanner", "forceRatioCheck");
+            Num("forceUndraftedGraceTicks", 0f, 120f, 0, " s", 60f, "assaultPlanner", "forceRatioCheck");
+            Check("handBackGuard", "assaultPlanner");
+            Num("hopelessRatio", 0f, 100f, 0, "%", 0.01f, "assaultPlanner", "forceRatioCheck");
+            Num("hopelessStandoffTicks", 20f, 1000f, 0, " s", 60f, "assaultPlanner");
+            Check("deathMemory", "assaultPlanner");
+            Num("deathMemoryTicks", 5f, 120f, 0, " s", 60f, "assaultPlanner", "deathMemory");
+            Num("deathRouteCost", 0f, 3000f, 0, "", 1f, "assaultPlanner", "deathMemory");
+            Check("assaultRoleCloseGuns", "assaultPlanner");
+            Check("leaderStaysBack", "assaultPlanner");
+            Num("medicsPer", 3f, 20f, 0, "", 1f, "assaultPlanner", "medics");
+            Check("medicsInWithdrawal", "assaultPlanner", "medics");
 
             foreach (var s in list)
                 foreach (var r in s.rows)

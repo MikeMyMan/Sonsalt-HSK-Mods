@@ -281,4 +281,43 @@
   <HSKTAI_S_pressOnReach>Targets of opportunity: people and animals within (cells)</HSKTAI_S_pressOnReach>
   <HSKTAI_S_pressOnReach_Tip>How far a raider with nothing to shoot at goes for a downed or fleeing colonist or an animal. Targets in the fire of your turrets or positions are left alone.</HSKTAI_S_pressOnReach_Tip>
 
-</LanguageData>
+  <!-- 0.5.0, second half: turrets, power, roles -->
+  <HSKTAI_Sec_Turrets>Advanced: turrets, power and roles</HSKTAI_Sec_Turrets>
+  <HSKTAI_S_antiTurret>Against turrets: explosives and cutting the power</HSKTAI_S_antiTurret>
+  <HSKTAI_S_antiTurret_Tip>Before the assault, raiders deal with your turrets that cover their way in: those with a launcher, rocket or grenade weapon fire at them from cover, frags are thrown at them, crew-served guns are turned on them, and a few raiders follow a turret's power line back to its battery or generator and break the part they can reach without walking into your fire.</HSKTAI_S_antiTurret_Tip>
+  <HSKTAI_S_antiTurretCutters>Against turrets: raiders who cut the power</HSKTAI_S_antiTurretCutters>
+  <HSKTAI_S_antiTurretCutters_Tip>How many raiders go for the power line of a turret. 0: nobody cuts power.</HSKTAI_S_antiTurretCutters_Tip>
+  <HSKTAI_S_antiTurretHoldTicks>Against turrets: the assault waits at most</HSKTAI_S_antiTurretHoldTicks>
+  <HSKTAI_S_antiTurretHoldTicks_Tip>How long the attack waits for the work against the turrets, and only while it is actually going on.</HSKTAI_S_antiTurretHoldTicks_Tip>
+  <HSKTAI_S_antiTurretBreacherShots>Against turrets: shots of a breach launcher</HSKTAI_S_antiTurretBreacherShots>
+  <HSKTAI_S_antiTurretBreacherShots_Tip>How often a raider who carries the launcher for a breach may fire at a turret that covers his breach first. 0 (default): never - in tests it delayed the breach so long that the raid never got in.</HSKTAI_S_antiTurretBreacherShots_Tip>
+  <HSKTAI_S_outworksFirst>Outworks first (riflemen)</HSKTAI_S_outworksFirst>
+  <HSKTAI_S_outworksFirst_Tip>The base of fire shoots at turrets outside your walls before the assault, and the assault waits for it. Off by default: in tests rifle fire hit the sandbags around the turrets and did not silence them, while the raid waited in their fire.</HSKTAI_S_outworksFirst_Tip>
+  <HSKTAI_S_outworksHoldTicks>Outworks first: the assault waits at most</HSKTAI_S_outworksHoldTicks>
+  <HSKTAI_S_outworksHoldTicks_Tip>How long the attack waits for the riflemen to silence turrets outside the walls.</HSKTAI_S_outworksHoldTicks_Tip>
+  <HSKTAI_S_forceTurretWeight>Strength check: weight of a turret</HSKTAI_S_forceTurretWeight>
+  <HSKTAI_S_forceTurretWeight_Tip>How much a turret that can fire counts in the raid's strength check. Higher: raids treat a turret-heavy base as stronger and lay siege or stand off instead of attacking.</HSKTAI_S_forceTurretWeight_Tip>
+  <HSKTAI_S_forceTurretCoverBonus>Strength check: extra for turrets in cover</HSKTAI_S_forceTurretCoverBonus>
+  <HSKTAI_S_forceTurretCoverBonus_Tip>A turret with sandbags, walls or embrasures around it counts this much more again (in full from three such cells around it).</HSKTAI_S_forceTurretCoverBonus_Tip>
+  <HSKTAI_S_forceUndraftedGraceTicks>Strength check: colonists count in full for the first</HSKTAI_S_forceUndraftedGraceTicks>
+  <HSKTAI_S_forceUndraftedGraceTicks_Tip>A raid plans before you had time to draft anybody. For this long after it planned, armed colonists count in full even when they are not drafted; after that an undrafted colonist counts at the share set above.</HSKTAI_S_forceUndraftedGraceTicks_Tip>
+  <HSKTAI_S_handBackGuard>No blind attack when the breach plan fails</HSKTAI_S_handBackGuard>
+  <HSKTAI_S_handBackGuard_Tip>When a raid's breaches have all failed, it falls back to the game's own breaching only if it is not losing. Otherwise it withdraws instead of walking on into your fire.</HSKTAI_S_handBackGuard_Tip>
+  <HSKTAI_S_hopelessRatio>Hopeless raid below</HSKTAI_S_hopelessRatio>
+  <HSKTAI_S_hopelessRatio_Tip>A raid that holds at range with less than this share of the strength it needs has no chance of taking the base. Half of it takes what lies outside your fire (animals, fields, outbuildings, loot), then it leaves early.</HSKTAI_S_hopelessRatio_Tip>
+  <HSKTAI_S_hopelessStandoffTicks>Hopeless raid: leaves after</HSKTAI_S_hopelessStandoffTicks>
+  <HSKTAI_S_hopelessStandoffTicks_Tip>How long a hopeless raid stays before it goes home.</HSKTAI_S_hopelessStandoffTicks_Tip>
+  <HSKTAI_S_deathMemory>Raiders avoid where their comrades just fell</HSKTAI_S_deathMemory>
+  <HSKTAI_S_deathMemory_Tip>The raid's routes avoid the spots where its own men went down a moment ago, so it stops feeding the same doorway.</HSKTAI_S_deathMemory_Tip>
+  <HSKTAI_S_deathMemoryTicks>... remembered for</HSKTAI_S_deathMemoryTicks>
+  <HSKTAI_S_deathMemoryTicks_Tip>How long such a spot is avoided (fading).</HSKTAI_S_deathMemoryTicks_Tip>
+  <HSKTAI_S_deathRouteCost>... how strongly</HSKTAI_S_deathRouteCost>
+  <HSKTAI_S_deathRouteCost_Tip>Path cost added at the spot, fading over three cells. Higher: wider detours.</HSKTAI_S_deathRouteCost_Tip>
+  <HSKTAI_S_assaultRoleCloseGuns>Raiders with SMGs and shotguns go in first</HSKTAI_S_assaultRoleCloseGuns>
+  <HSKTAI_S_assaultRoleCloseGuns_Tip>Submachine guns, machine pistols and shotguns make a raider part of the entry team at a breach instead of covering it from a distance.</HSKTAI_S_assaultRoleCloseGuns_Tip>
+  <HSKTAI_S_leaderStaysBack>The raid leader stays with the base of fire</HSKTAI_S_leaderStaysBack>
+  <HSKTAI_S_leaderStaysBack_Tip>The leader fights from the support positions instead of in the first wave. Losing the leader still shakes the raid.</HSKTAI_S_leaderStaysBack_Tip>
+  <HSKTAI_S_medicsPer>One medic per raiders</HSKTAI_S_medicsPer>
+  <HSKTAI_S_medicsPer_Tip>Raids of 6 or more get one medic per this many raiders (the best at Medicine).</HSKTAI_S_medicsPer_Tip>
+  <HSKTAI_S_medicsInWithdrawal>Medics keep working in the withdrawal</HSKTAI_S_medicsInWithdrawal>
+  <HSKTAI_S_medicsInWithdrawal_Tip>Medics carry wounded comrades out of the fire and tend them while the raid pulls back, too.</HSKTAI_S_medicsInWithdrawal_Tip></LanguageData>
