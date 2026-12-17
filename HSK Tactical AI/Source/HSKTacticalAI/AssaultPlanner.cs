@@ -1297,11 +1297,26 @@ namespace HSKTacticalAI
         }
 
         /// <summary>Leave the vanilla way (no planned withdrawal).</summary>
-        public static void ExitMap(Lord lord, AssaultPlan plan) => Convert(lord, plan, new LordJob_ExitMapBest(LocomotionUrgency.Jog, false, true));
+        public static void ExitMap(Lord lord, AssaultPlan plan, string why = null) => Convert(lord, plan, new LordJob_ExitMapBest(LocomotionUrgency.Jog, false, true), why);
+
+        /// <summary>
+        /// One log line per raid when it turns for home (0.4.1), in every game, not only in dev mode: why, and the numbers
+        /// behind it. "Why did this raid leave" is then one line of the log.
+        /// </summary>
+        public static void LogLeaving(Lord lord, AssaultPlan plan, string why)
+        {
+            if (plan == null || plan.leaveLogged) return;
+            plan.leaveLogged = true;
+            Losses(lord, plan, out int lost, out int strength);
+            Verse.Log.Message("[HSK Tactical AI] raid " + (plan.faction?.Name ?? "?") + " withdraws: " + (why ?? "leaving") + " (" + plan.mode + ", " + plan.phase
+                + ", force " + (plan.forceRatio >= 0f ? plan.forceRatio.ToString("0.00") + "/" + plan.requiredRatio.ToString("0.00") : "-/-")
+                + ", casualties " + lost + "/" + strength + ", " + (Find.TickManager.TicksGame - plan.createdTick) + " ticks since plan)");
+        }
 
         /// <summary>Siege (HSK's siege AI brings artillery) or withdrawal, done outside the lord's own update.</summary>
-        private static void Convert(Lord lord, AssaultPlan plan, LordJob job)
+        private static void Convert(Lord lord, AssaultPlan plan, LordJob job, string why = null)
         {
+            if (job is LordJob_ExitMapBest) LogLeaving(lord, plan, why);
             var pawns = lord.ownedPawns.ToList();
             foreach (var p in pawns) lord.RemovePawn(p);
             Lord nl = LordMaker.MakeNewLord(lord.faction, job, lord.Map, pawns);
@@ -1866,6 +1881,10 @@ namespace HSKTacticalAI
                 if (!Plans.TryGetValue(lord.loadID, out var plan)) continue;
                 var alive = lord.ownedPawns.Where(p => p.Spawned && !p.Downed).ToList();
                 if (alive.Count == 0) continue;
+                // a vanilla trigger took the lord out of its assault (give-up timer, "satisfied", panic, steal or kidnap): say so once
+                if (!plan.leaveLogged && plan.phase != PlanPhase.Converted && lord.CurLordToil != null
+                    && !(lord.CurLordToil is LordToil_AssaultColony) && !(lord.CurLordToil is LordToil_AssaultColonyBreaching))
+                    LogLeaving(lord, plan, "vanilla trigger -> " + lord.CurLordToil.GetType().Name);
                 Competence.CheckCommand(lord, plan, alive, now);
                 int ox = 0, oz = 0;
                 foreach (var p in alive) { ox += p.Position.x; oz += p.Position.z; }
@@ -1956,7 +1975,7 @@ namespace HSKTacticalAI
                 }
                 if (plan.mode == PlanMode.Standoff)
                 {
-                    if (now - (plan.standoffTick >= 0 ? plan.standoffTick : plan.createdTick) > s.standoffTicks) Convert(lord, plan, new LordJob_ExitMapBest(LocomotionUrgency.Jog, false, true));
+                    if (now - (plan.standoffTick >= 0 ? plan.standoffTick : plan.createdTick) > s.standoffTicks) Convert(lord, plan, new LordJob_ExitMapBest(LocomotionUrgency.Jog, false, true), "stood off " + s.standoffTicks + " ticks");
                     continue;
                 }
                 string adapted = Adapt(map, lord, plan, alive, now);
@@ -1996,7 +2015,7 @@ namespace HSKTacticalAI
                     {
                         plan.capability += "; at H-hour force " + plan.forceRatio.ToString("0.00") + " < " + (plan.requiredRatio * s.commitRatioTolerance).ToString("0.00") + " -> withdraw";
                         if (Competence.PlannedWithdrawal(plan)) { Withdrawal.Begin(map, lord, plan, alive, "too weak at H-hour"); Log(plan); lord.CurLordToil?.UpdateAllDuties(); }
-                        else Convert(lord, plan, new LordJob_ExitMapBest(LocomotionUrgency.Jog, false, true));
+                        else Convert(lord, plan, new LordJob_ExitMapBest(LocomotionUrgency.Jog, false, true), "too weak at H-hour");
                         continue;
                     }
                 }
@@ -2156,7 +2175,7 @@ namespace HSKTacticalAI
                 // every breach team gone with the walls still standing: nobody else can do it -> withdraw
                 plan.capability += "; all breach teams lost";
                 if (Competence.PlannedWithdrawal(plan)) { Withdrawal.Begin(map, lord, plan, alive, "all breach teams lost"); Log(plan); lord.CurLordToil?.UpdateAllDuties(); }
-                else Convert(lord, plan, new LordJob_ExitMapBest(LocomotionUrgency.Jog, false, true));
+                else Convert(lord, plan, new LordJob_ExitMapBest(LocomotionUrgency.Jog, false, true), "all breach teams lost");
                 return false;
             }
 
@@ -2243,6 +2262,8 @@ namespace HSKTacticalAI
         [HarmonyPriority(Priority.High)]
         public static bool Prefix(LordToil_AssaultColonyBreaching __instance) => !Take(__instance.lord);
 
+        internal static readonly HashSet<int> failedLords = new HashSet<int>();
+
         public static bool Take(Lord lord)
         {
             if (!AssaultPlanner.Applies(lord)) return false;
@@ -2253,7 +2274,10 @@ namespace HSKTacticalAI
             }
             catch (Exception e)
             {
-                Verse.Log.ErrorOnce("[HSK Tactical AI] assault planner failed, using vanilla: " + e, 0x48534B33);
+                // once per raid, in every game (0.4.1; it was one error per session, so a later raid with "the AI off" said nothing)
+                if (failedLords.Add(lord.loadID))
+                    Verse.Log.Warning("[HSK Tactical AI] raid " + (lord.faction?.Name ?? "?") + " (lord " + lord.loadID + "): the assault planner failed, this raid uses vanilla duties: "
+                                      + e.GetType().Name + ": " + e.Message + "\n" + e.StackTrace);
                 return false;
             }
         }

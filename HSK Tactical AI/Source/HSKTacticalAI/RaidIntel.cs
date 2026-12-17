@@ -141,7 +141,7 @@ namespace HSKTacticalAI
                 Captives++;
                 plan.hHourReason = "slaving: captive taken";
                 if (Competence.PlannedWithdrawal(plan)) Withdrawal.Begin(map, lord, plan, alive, "got a captive");
-                else AssaultPlanner.ExitMap(lord, plan);
+                else AssaultPlanner.ExitMap(lord, plan, "got a captive");
                 lord.CurLordToil?.UpdateAllDuties();
                 return;
             }
@@ -155,7 +155,7 @@ namespace HSKTacticalAI
                 {
                     PunitiveExits++;
                     plan.hHourReason = done ? "punitive: nobody left standing" : "punitive: a day has passed";
-                    AssaultPlanner.ExitMap(lord, plan);
+                    AssaultPlanner.ExitMap(lord, plan, done ? "punitive raid done: no defender left standing" : "punitive raid: a day has passed");
                 }
             }
         }

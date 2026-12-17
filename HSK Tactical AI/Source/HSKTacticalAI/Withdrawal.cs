@@ -79,6 +79,7 @@ namespace HSKTacticalAI
         public static void Begin(Map map, Lord lord, AssaultPlan plan, List<Pawn> alive, string why)
         {
             var s = TacticalAIMod.Settings;
+            AssaultPlanner.LogLeaving(lord, plan, why);   // before the phase changes: the line names the phase it left from
             plan.phase = PlanPhase.Withdraw;
             plan.withdrawTick = Find.TickManager.TicksGame;
             plan.hHourReason = "withdraw: " + why;

@@ -204,7 +204,7 @@ namespace HSKTacticalAI
             int lastActive = Mathf.Max(Mathf.Max(plan.lastPlunderJobTick, plan.plunderStartTick), Mathf.Max(plan.lastShotTick, plan.lastHarmTick));
             if (now - lastActive <= s.plunderIdleWithdrawTicks) return false;
             string why = plan.lastPlunderJobTick >= 0 ? "plundered, defenders holed up" : "nothing to take, defenders holed up";
-            if (!Competence.PlannedWithdrawal(plan)) { AssaultPlanner.ExitMap(lord, plan); return true; }
+            if (!Competence.PlannedWithdrawal(plan)) { AssaultPlanner.ExitMap(lord, plan, why); return true; }
             Withdrawal.Begin(map, lord, plan, alive, why);
             Withdrawals++;
             lord.CurLordToil?.UpdateAllDuties();

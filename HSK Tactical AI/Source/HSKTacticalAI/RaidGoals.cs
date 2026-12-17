@@ -209,7 +209,7 @@ namespace HSKTacticalAI
                 Withdrawal.Begin(map, lord, plan, alive, plan.mode.ToString().ToLowerInvariant() + " done: " + why);
                 lord.CurLordToil?.UpdateAllDuties();
             }
-            else AssaultPlanner.ExitMap(lord, plan);
+            else AssaultPlanner.ExitMap(lord, plan, plan.mode.ToString().ToLowerInvariant() + " done: " + why);
             if (Prefs.DevMode) Log.Message("[HSK Tactical AI] " + plan.mode + " raid leaves: " + why);
         }
     }

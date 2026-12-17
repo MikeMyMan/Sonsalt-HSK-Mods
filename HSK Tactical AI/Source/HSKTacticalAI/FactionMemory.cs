@@ -147,6 +147,7 @@ namespace HSKTacticalAI
         {
             AssaultPlanner.Plans.Clear(); AssaultPlanner.creating.Clear(); AssaultPlanner.podWaitSince.Clear(); AssaultPlanner.LastPlan = null;
             AssaultPlanner.siegeSince.Clear(); AssaultPlanner.rebuildMaps.Clear();
+            Patch_Breaching_AssaultPlan.failedLords.Clear();
             JobGiver_HSKTAI_Breach.lastLauncherOrder.Clear(); JobGiver_HSKTAI_Breach.firingPos.Clear();
             Competence.ResetForNewGame();
             BreachKit.equippedLords.Clear(); BreachKit.meansChecked.Clear(); BreachKit.gearOf.Clear();
