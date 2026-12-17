@@ -133,6 +133,9 @@ namespace HSKTacticalAI
 
         // own casualty count (the vanilla lord counter also counts pain-fleeing raiders) and the exchange
         public readonly HashSet<Pawn> members = new HashSet<Pawn>();
+        // real casualties (0.4.1, AssaultPlanner.Losses): losses before a load (a rebuilt plan only knows the survivors), losses
+        // at H-hour, and breachers who left their team without being hit
+        public int lostBefore, lostAtHHour, breachersDetached;
         public readonly Dictionary<Pawn, ThrowOrder> throwOrders = new Dictionary<Pawn, ThrowOrder>();
         public readonly HashSet<int> fragOutDone = new HashSet<int>();   // breach indices already cleared with grenades
         public int lastThrowTick = -1;                                   // last frag thrown (the rush waits for it to go off)
@@ -1170,6 +1173,17 @@ namespace HSKTacticalAI
             Log(plan);
         }
 
+        /// <summary>The plan steps aside for good (0.4.1): the lord keeps its pawns and gets vanilla duties again - vanilla
+        /// breaching, if the lord is in its breaching toil. The plan stays as a marker so the raid isn't planned again.</summary>
+        private static void HandBackToVanilla(Lord lord, AssaultPlan plan)
+        {
+            plan.phase = PlanPhase.Converted;
+            plan.pendingConvert = false;
+            plan.hHourReason = "handed back to vanilla";
+            Log(plan);
+            lord.CurLordToil?.UpdateAllDuties();
+        }
+
         private struct Cand { public IntVec3 cell; public float score, bearing, exposure; public List<IntVec3> route; }
 
         private static void ChooseAxes(Map map, AssaultPlan plan, int raiders, TraverseParms walk)
@@ -1557,6 +1571,51 @@ namespace HSKTacticalAI
             return c.IsValid ? c : bp.staging;
         }
 
+        // ---------------- real casualties (0.4.1) ----------------
+        // The planner used to count the pawns still in the lord. Vanilla takes more than the dead out of a lord: looters gone
+        // with their loot, the hammer-and-anvil group, raiders Enemy Self Preservation sends running at 25 % pain. All of
+        // them read as casualties and tripped "casualties", "too weak", the re-plan and the loss of command.
+
+        /// <summary>A real loss: dead, downed or taken prisoner.</summary>
+        public static bool Casualty(AssaultPlan plan, Pawn p) =>
+            p == null || p.Dead || p.Downed || p.IsPrisoner || (plan.faction != null && p.Faction != plan.faction);
+
+        /// <summary>Out of the fight without being a loss: off the map, on the way out with loot or a captive, or under another
+        /// lord (Enemy Self Preservation takes a raider in pain out of his lord). Neither a loss nor part of the strength.</summary>
+        public static bool Detached(Lord lord, AssaultPlan plan, Pawn p)
+        {
+            if (Casualty(plan, p)) return false;
+            if (!p.Spawned || p.Map != plan.map) return true;
+            if (lord != null && p.GetLord() != lord) return true;
+            JobDef job = p.CurJobDef;
+            return job == JobDefOf.Steal || job == JobDefOf.Kidnap;
+        }
+
+        /// <summary>Members dead or downed, out of the members who are (or were, when hit) in the fight.</summary>
+        public static void Losses(Lord lord, AssaultPlan plan, out int lost, out int strength)
+        {
+            lost = strength = plan.lostBefore;
+            foreach (Pawn p in plan.members)
+            {
+                if (Casualty(plan, p)) { lost++; strength++; }
+                else if (!Detached(lord, plan, p)) strength++;
+            }
+        }
+
+        /// <summary>Real losses since H-hour at or above this share of those who went in.</summary>
+        public static bool LostSinceHHour(Lord lord, AssaultPlan plan, float share)
+        {
+            Losses(lord, plan, out int lost, out int strength);
+            int since = lost - plan.lostAtHHour, wentIn = strength - plan.lostAtHHour;
+            return since > 0 && wentIn > 0 && since >= wentIn * share;
+        }
+
+        public static float LostShare(Lord lord, AssaultPlan plan)
+        {
+            Losses(lord, plan, out int lost, out int strength);
+            return strength > 0 ? lost / (float)strength : 0f;
+        }
+
         public static AssaultPlan PlanOf(Pawn p)
         {
             Lord lord = p.GetLord();
@@ -1690,7 +1749,7 @@ namespace HSKTacticalAI
 
                 // walk-mode assault bleeding out (e.g. in a killbox entrance): pull back and make new entrances
                 if (plan.phase == PlanPhase.Assault && plan.mode == PlanMode.Walk && !plan.replanned && s.avoidFunnels && Competence.Knows(plan, Doctrine.AvoidFunnels)
-                    && alive.Count <= plan.aliveAtHHour * (1f - s.replanLossFraction))
+                    && LostSinceHHour(lord, plan, s.replanLossFraction))
                 {
                     plan.replanned = true;
                     int gx = 0, gz = 0;
@@ -1765,7 +1824,7 @@ namespace HSKTacticalAI
                 else if (adapted != null && plan.mode == PlanMode.Walk) reason = adapted;
                 // a crossing decision in progress (smoke, flank group, attrition): the crossing logic decides when to go
                 else if (plan.mode == PlanMode.Walk && plan.crossing != CrossingMode.None && plan.crossing != CrossingMode.Covered && plan.crossing != CrossingMode.Mass && plan.crossing != CrossingMode.Bound) reason = "crossing";
-                else if (alive.Count < plan.startCount * 0.75f) reason = "casualties";
+                else if (LostShare(lord, plan) > 0.25f) reason = "casualties";   // dead or downed, not "no longer in the lord"
                 else if (now - plan.createdTick > Competence.SyncTimeout(plan, s.syncTimeoutTicks)) reason = "timeout";
                 else
                 {
@@ -1825,6 +1884,7 @@ namespace HSKTacticalAI
                 plan.hHourTick = now;
                 plan.hHourReason = reason;
                 plan.aliveAtHHour = alive.Count;
+                Losses(lord, plan, out plan.lostAtHHour, out _);
                 if (plan.mode == PlanMode.Breach) FragOut(map, plan, alive);
                 if (plan.mode == PlanMode.Walk) PlanAssaultRoutes(map, plan);
                 if (plan.mode == PlanMode.Breach)
@@ -1882,9 +1942,10 @@ namespace HSKTacticalAI
             foreach (var bp in plan.breaches)
             {
                 if (bp.abandoned || bp.WallsGone) continue;
-                foreach (var gone in bp.team.Where(p => p.Dead || p.Destroyed || p.GetLord() != lord).ToList())
+                foreach (var gone in bp.team.Where(p => Casualty(plan, p) || Detached(lord, plan, p)).ToList())
                 {
-                    plan.capability += "; breacher " + gone.LabelShort + " out (" + (gone.Dead ? "dead" : gone.Destroyed ? "destroyed" : "left: lord=" + (gone.GetLord()?.LordJob?.GetType().Name ?? "none") + " mental=" + (gone.MentalStateDef?.defName ?? "-") + " job=" + (gone.CurJobDef?.defName ?? "-") + " spawned=" + gone.Spawned) + ")";
+                    if (gone != null && !Casualty(plan, gone)) plan.breachersDetached++;   // left (loot, pain), not hit
+                    plan.capability += "; breacher " + gone.LabelShort + " out (" + (gone.Dead ? "dead" : gone.Downed ? "downed" : gone.Destroyed ? "destroyed" : "left: lord=" + (gone.GetLord()?.LordJob?.GetType().Name ?? "none") + " mental=" + (gone.MentalStateDef?.defName ?? "-") + " job=" + (gone.CurJobDef?.defName ?? "-") + " spawned=" + gone.Spawned) + ")";
                     bp.team.Remove(gone);
                 }
                 // ff2 (full modlist): a one-shot launcher spent on the first wall left breach #1 with a living team and
@@ -1940,6 +2001,14 @@ namespace HSKTacticalAI
             var active = plan.breaches.Where(b => !b.abandoned).ToList();
             if (active.Count == 0)
             {
+                // breachers who walked off (loot, Enemy Self Preservation) are no defeat (0.4.1): the raid is still there, and
+                // the vanilla breaching duties take over with whoever can break a wall
+                if (plan.breachersDetached > 0)
+                {
+                    plan.capability += "; breach teams left (" + plan.breachersDetached + " not casualties) -> vanilla breaching";
+                    HandBackToVanilla(lord, plan);
+                    return false;
+                }
                 // every breach team gone with the walls still standing: nobody else can do it -> withdraw
                 plan.capability += "; all breach teams lost";
                 if (Competence.PlannedWithdrawal(plan)) { Withdrawal.Begin(map, lord, plan, alive, "all breach teams lost"); Log(plan); lord.CurLordToil?.UpdateAllDuties(); }

@@ -60,7 +60,7 @@ namespace HSKTacticalAI
                 int alive = 0;
                 foreach (var m in plan.members) if (m.Spawned && !m.Dead && !m.Downed) alive++;
                 plan.satWinning = alive >= defs * 3 && now - plan.satProgressTick <= s.satisfiedStallTicks;
-                if (plan.aliveAtHHour > 0 && !plan.satWinning && alive < plan.aliveAtHHour * (1f - s.satisfiedLossShare)) return Release(plan, "losses " + (plan.aliveAtHHour - alive) + "/" + plan.aliveAtHHour);
+                if (plan.aliveAtHHour > 0 && !plan.satWinning && AssaultPlanner.LostSinceHHour(lord, plan, s.satisfiedLossShare)) return Release(plan, "losses since H-hour (" + alive + " of " + plan.aliveAtHHour + " standing)");
             }
             if (now - plan.satProgressTick > s.satisfiedStallTicks) return Release(plan, "stalled " + s.satisfiedStallTicks + " ticks");
             return true;

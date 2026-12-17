@@ -158,7 +158,7 @@ namespace HSKTacticalAI
                 bool atPost = alive.Any(p => plan.spotOf.TryGetValue(p, out var c) && p.Position.DistanceTo(c) <= 3f);
                 if (seeing) plan.observedTicks += 60;
                 else if (atPost && now % 180 < 60) plan.observedTicks += 60;
-                if (alive.Count < plan.startCount) { Leave(map, lord, plan, alive, "lost a man"); return; }
+                if (AssaultPlanner.LostShare(lord, plan) > 0f) { Leave(map, lord, plan, alive, "lost a man"); return; }
                 if (harmed) { Leave(map, lord, plan, alive, "seen - breaking contact"); return; }
                 if (plan.observedTicks >= s.scoutObserveTicks) { Leave(map, lord, plan, alive, "seen enough (" + plan.observedTicks + " ticks)"); return; }
                 if (now > plan.goalEndTick) Leave(map, lord, plan, alive, "out of time");
@@ -171,7 +171,7 @@ namespace HSKTacticalAI
             foreach (var p in alive) { cx += p.Position.x; cz += p.Position.z; }
             var centre = new IntVec3(cx / alive.Count, 0, cz / alive.Count);
             int near = Suppression.Defenders(map, centre, 25f).Count;
-            if (alive.Count < plan.startCount * 0.75f) { Leave(map, lord, plan, alive, "losses"); return; }
+            if (AssaultPlanner.LostShare(lord, plan) > 0.25f) { Leave(map, lord, plan, alive, "losses"); return; }
             if (plan.ambushTarget == null && near >= Mathf.Max(2, alive.Count / 2)) { Leave(map, lord, plan, alive, "your defence turned out (" + near + ")"); return; }
             if (now > plan.goalEndTick) { Leave(map, lord, plan, alive, "out of time"); return; }
             bool arsonBusy = plan.arsonSites.Any(a => !a.done);

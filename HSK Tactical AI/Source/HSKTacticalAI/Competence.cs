@@ -194,7 +194,9 @@ namespace HSKTacticalAI
             var s = TacticalAIMod.Settings;
             if (!Enabled || !s.competenceLossOfCommand || plan.commandLost) return;
             Pawn l = plan.competenceLeader;
-            if (l == null || !(l.Dead || l.Downed || l.Destroyed || !l.Spawned || l.GetLord() != lord)) return;
+            // dead, downed or captured (0.4.1): a leader who left the lord another way (carrying loot off, Enemy Self
+            // Preservation, the hammer group) is no loss of command
+            if (l == null || !AssaultPlanner.Casualty(plan, l)) return;
             plan.commandLost = true;
             CommandLosses++;
             Pawn next = alive.Where(p => p != l && p.RaceProps.Humanlike)

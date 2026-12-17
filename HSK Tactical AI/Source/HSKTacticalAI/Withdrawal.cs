@@ -42,7 +42,7 @@ namespace HSKTacticalAI
             // a dull command doesn't plan a withdrawal: vanilla's panic run (Patch_NoPanicWhilePlanned lets it through)
             if (!Competence.PlannedWithdrawal(plan) || plan.members.Count == 0) return false;
             if (plan.intent == RaidIntent.Punitive) return false;   // revenge doesn't break off (RaidIntel)
-            float lost = plan.members.Count(p => p.Dead || p.Downed || p.Destroyed) / (float)plan.members.Count;
+            float lost = AssaultPlanner.LostShare(lord, plan);   // dead or downed; looters gone with their loot are no loss (0.4.1)
             int defNow = Suppression.Defenders(lord.Map, plan.objective, 40f).Count;
             float defLost = plan.defendersAtStart > 0 ? 1f - defNow / (float)plan.defendersAtStart : 0f;
             bool leaderDown = plan.leader != null && (plan.leader.Dead || plan.leader.Downed);
