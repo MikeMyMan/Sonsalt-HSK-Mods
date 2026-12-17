@@ -218,7 +218,7 @@ namespace HSKTacticalAI
         public int rifleShortBurst = 3;              // rifles on burst without a burst mode
         public float suppressionScale = 2.5f;        // suppression of the player's side x this (CE thresholds: about 65 to pin, 650 to hunker); 0.4.1: of everyone
         public bool ammoWithdraw = true;             // withdraw when most gunners are nearly out of ammunition
-        public float ammoWithdrawShare = 0.5f;
+        public float ammoWithdrawShare = 0.75f;      // ... this share of them (0.4.1: 0.5)
         public bool flankManeuver = true;            // out of range: the maneuver element flanks by a covered approach while the base of fire pins
         public int flankTicks = 2400;                // go after this long even if the flank group is not all in position
         public bool breachFallback = true;
@@ -312,6 +312,8 @@ namespace HSKTacticalAI
         public int standoffReassessTicks = 2500;     // a standing-off raid weighs the odds again this often (0.4.1: never)
         public float standoffCommitRatio = 1f;       // ... and plans its assault at this share of the required odds
         public float raiderSuppressionScale = 1f;    // suppression of everyone else: 1 = Combat Extended's own calculation and decay; other values = this mod's model x that (0.4.1: 2.5)
+        public float ammoWithdrawMagFraction = 0.5f; // ammunition: "nearly out" is under this share of one magazine, loaded and carried (0.4.1: 1)
+        public float ammoWithdrawNearObjective = 15f; // ... and not while a third of the raid is within this many cells of the objective (0.4.1: no such condition)
         public int scoutMaxRaid = 6;                 // raid goals: only raids of at most this many scout (0.4.1: any size, x0.3 above 12)
         public int sabotageMaxRaid = 10;             // ... and only raids of at most this many come for sabotage (0.4.1: any size)
         public float goalWeakFactor = 1.5f;          // ... a raid under 1:1 is this much likelier to scout or sabotage (0.4.1: scout x2, sabotage x3)
@@ -442,7 +444,7 @@ namespace HSKTacticalAI
             Scribe_Values.Look(ref rifleShortBurst, "rifleShortBurst", 3);
             Scribe_Values.Look(ref suppressionScale, "suppressionScale", 2.5f);
             Scribe_Values.Look(ref ammoWithdraw, "ammoWithdraw", true);
-            Scribe_Values.Look(ref ammoWithdrawShare, "ammoWithdrawShare", 0.5f);
+            Scribe_Values.Look(ref ammoWithdrawShare, "ammoWithdrawShare", 0.75f);
             Scribe_Values.Look(ref flankManeuver, "flankManeuver", true);
             Scribe_Values.Look(ref flankTicks, "flankTicks", 2400);
             Scribe_Values.Look(ref breachFallback, "breachFallback", true);
@@ -528,6 +530,8 @@ namespace HSKTacticalAI
             Scribe_Values.Look(ref standoffCommitRatio, "standoffCommitRatio", 1f);
             Scribe_Values.Look(ref latentFire, "latentFire", true);
             Scribe_Values.Look(ref raiderSuppressionScale, "raiderSuppressionScale", 1f);
+            Scribe_Values.Look(ref ammoWithdrawMagFraction, "ammoWithdrawMagFraction", 0.5f);
+            Scribe_Values.Look(ref ammoWithdrawNearObjective, "ammoWithdrawNearObjective", 15f);
             Scribe_Values.Look(ref scoutMaxRaid, "scoutMaxRaid", 6);
             Scribe_Values.Look(ref sabotageMaxRaid, "sabotageMaxRaid", 10);
             Scribe_Values.Look(ref goalWeakFactor, "goalWeakFactor", 1.5f);

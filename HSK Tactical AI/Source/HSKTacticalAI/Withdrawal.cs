@@ -50,20 +50,27 @@ namespace HSKTacticalAI
             // competence: sharp commanders cut their losses in time, middling ones keep going longer
             float threshold = leaderDown ? Competence.WithdrawLoss(plan, s.withdrawLossFractionLeaderDown, 0.65f) : Competence.WithdrawLoss(plan, s.withdrawLossFraction, 0.75f);
             float hardLoss = Competence.WithdrawLoss(plan, s.withdrawHardLoss, 0.9f);
-            // running dry (playtest: "Also when they run low on ammunition"): most gunners down to under a magazine
-            if (s.ammoWithdraw)
+            // running dry (playtest: "Also when they run low on ammunition"). 0.5.0: only once the assault is on (the base of
+            // fire and the attrition before H-hour burn ammunition by design), at ammoWithdrawShare (0.75, was 0.5) of the
+            // gunners under ammoWithdrawMagFraction (half, was one) of a magazine, and neither while the raid is winning the
+            // exchange nor while it is in among the defenders (a third of it within ammoWithdrawNearObjective cells).
+            if (s.ammoWithdraw && plan.phase == PlanPhase.Assault)
             {
-                int gunners = 0, dry = 0;
+                int gunners = 0, dry = 0, standing = 0, close = 0;
                 foreach (var p in plan.members)
                 {
-                    if (p.Dead || p.Downed || !p.Spawned || p.equipment?.Primary == null || !p.equipment.Primary.def.IsRangedWeapon) continue;
+                    if (p == null || p.Dead || p.Downed || !p.Spawned) continue;
+                    standing++;
+                    if (p.Position.DistanceTo(plan.objective) <= s.ammoWithdrawNearObjective) close++;
+                    if (p.equipment?.Primary == null || !p.equipment.Primary.def.IsRangedWeapon) continue;
                     if (!FireDoctrine.AmmoLeft(p, out int rounds, out int mag)) continue;
                     gunners++;
-                    if (rounds < mag) dry++;
+                    if (rounds < mag * s.ammoWithdrawMagFraction) dry++;
                 }
-                if (gunners >= 2 && dry >= gunners * s.ammoWithdrawShare)
+                if (gunners >= 2 && dry >= gunners * s.ammoWithdrawShare
+                    && close * 3 < standing && !AssaultPlanner.Winning(lord, plan))
                 {
-                    why = "low on ammunition (" + dry + "/" + gunners + " gunners under a magazine)";
+                    why = "low on ammunition (" + dry + "/" + gunners + " gunners under " + s.ammoWithdrawMagFraction.ToString("0.##") + " of a magazine)";
                     AmmoWithdrawals++;
                     return true;
                 }
