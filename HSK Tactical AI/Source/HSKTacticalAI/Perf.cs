@@ -84,6 +84,10 @@ namespace HSKTacticalAI
 
         public static void Prefix(out long __state) { __state = Perf.Start(); }
 
-        public static void Postfix(object __instance, long __state) { Perf.Stop("giver." + __instance.GetType().Name.Replace("JobGiver_HSKTAI_", ""), __state); }
+        public static void Postfix(object __instance, long __state)
+        {
+            if (__state == 0L) return;   // profiling off: no string is built (0.4.1; this runs on every job-giver call)
+            Perf.Stop("giver." + __instance.GetType().Name.Replace("JobGiver_HSKTAI_", ""), __state);
+        }
     }
 }
