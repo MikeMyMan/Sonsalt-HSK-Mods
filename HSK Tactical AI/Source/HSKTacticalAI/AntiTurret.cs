@@ -64,6 +64,17 @@ namespace HSKTacticalAI
             && (proj.projectile.damageDef?.harmsHealth ?? false) && !Launchers.IsGasProjectile(proj);   // not gas, smoke, EMP or stun rounds
 
         public static int GrenadeOrders, CrewOrders, BreacherShots, SmokeOrders, BurnOrders;
+        /// <summary>Lab diagnostics: why smoke / fire orders were not given (carrier busy, no target in reach, no throw position).</summary>
+        public static int SmokeNoTarget, SmokeNoPos, BurnNoTarget, BurnNoPos;
+
+        /// <summary>A covered throw position, else - when the thrower already stands within throw range - his own cell.</summary>
+        private static bool OrderThrow(Pawn pawn, AssaultPlan plan, Thing item, IntVec3 aim, bool smoke)
+        {
+            if (Grenades.TryOrderCoveredThrow(pawn, plan, item, aim, aim, smoke)) return true;
+            if (pawn.Position.DistanceTo(aim) > Grenades.Range(item)) return false;
+            plan.throwOrders[pawn] = new ThrowOrder { item = item, cell = aim, from = pawn.Position, smoke = smoke, issuedTick = Find.TickManager.TicksGame };
+            return true;
+        }
         private static readonly Dictionary<Thing, int> smokedTick = new Dictionary<Thing, int>();
 
         /// <summary>An auto turret (no gunner needed): blind in blinding smoke - vanilla and CE scan with LOSBlockableByGas
@@ -88,8 +99,8 @@ namespace HSKTacticalAI
             Building_Turret target = Threats(pawn.Map, plan)
                 .Where(t => AutoTurret(t) && t.Position.DistanceTo(pawn.Position) <= 35f && (!smokedTick.TryGetValue(t, out int last) || now - last >= 900))
                 .OrderBy(t => t.Position.DistanceToSquared(pawn.Position)).FirstOrDefault();
-            if (target == null) return;
-            if (!Grenades.TryOrderCoveredThrow(pawn, plan, smoke, target.Position, target.Position, true)) return;
+            if (target == null) { SmokeNoTarget++; return; }
+            if (!OrderThrow(pawn, plan, smoke, target.Position, true)) { SmokeNoPos++; return; }
             smokedTick[target] = now;
             plan.turretSmokeTick = now;
             SmokeOrders++;
@@ -123,8 +134,8 @@ namespace HSKTacticalAI
                     if (d < bd && d <= 35f * 35f) { bd = d; best = piece; }
                 }
             }
-            if (best == null) return;
-            if (!Grenades.TryOrderCoveredThrow(pawn, plan, fire, best.Position, best.Position, false)) return;
+            if (best == null) { BurnNoTarget++; return; }
+            if (!OrderThrow(pawn, plan, fire, best.Position, false)) { BurnNoPos++; return; }
             plan.turretBurnTick = now;
             BurnOrders++;
         }

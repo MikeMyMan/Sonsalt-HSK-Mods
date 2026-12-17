@@ -170,7 +170,7 @@ namespace HSKTacticalAI
         public static float FragRange(Pawn p) { Thing f = CarriedFrag(p); return f != null ? Range(f) : 0f; }
 
         /// <summary>Range of the thrown item (90 %, for a safe cast).</summary>
-        private static float Range(Thing item) => (item.def.Verbs.Where(v => !v.IsMeleeAttack).Select(v => v.range).DefaultIfEmpty(10f).Max()) * 0.9f;
+        internal static float Range(Thing item) => (item.def.Verbs.Where(v => !v.IsMeleeAttack).Select(v => v.range).DefaultIfEmpty(10f).Max()) * 0.9f;
 
         /// <summary>Blast radius of the thrown item (frag ~2, smoke ~6.5).</summary>
         private static float Blast(Thing item) =>
