@@ -118,7 +118,7 @@ namespace HSKTacticalAI
         public int stagingDistance = 12;             // cells back from the breach point where the rest of the raid waits
         public float chargeWallDamageEstimate = 800f; // wall HP one breach charge removes (planning estimate)
         public float toolHpBudget = 2500f;           // wall HP one raider with a breach tool can take down in reasonable time
-        public int standoffTicks = 6000;             // a raid that can't break in holds this long, then withdraws
+        public int standoffTicks = 15000;            // a raid that can't break in holds this long, then withdraws (0.4.1: 6000)
         public float safeFire = 0.05f;               // threat-map value counted as "dead ground" (out of the defenders' fire)
         public float routeCostPerFire = 400f;        // extra path cost per unit of defender fire on a route cell (wide arcs)
         public int routeBaseCostInFire = 60;         // extra path cost for any cell the defenders can shoot
@@ -309,6 +309,8 @@ namespace HSKTacticalAI
         public float forceTurretNearCells = 45f;     // ... "far" is beyond this many cells
         public float forceArmourK = 6f;              // ... armour term 1 + a/(a+k), a in mm under CE (0.4.1: 1 + Clamp01(natural armour))
         public float hHourHysteresis = 0.6f;         // at H-hour, withdraw only below this share of the planning threshold (0.4.1: 1)
+        public int standoffReassessTicks = 2500;     // a standing-off raid weighs the odds again this often (0.4.1: never)
+        public float standoffCommitRatio = 1f;       // ... and plans its assault at this share of the required odds
 
         public override void ExposeData()
         {
@@ -337,7 +339,7 @@ namespace HSKTacticalAI
             Scribe_Values.Look(ref stagingDistance, "stagingDistance", 12);
             Scribe_Values.Look(ref chargeWallDamageEstimate, "chargeWallDamageEstimate", 800f);
             Scribe_Values.Look(ref toolHpBudget, "toolHpBudget", 2500f);
-            Scribe_Values.Look(ref standoffTicks, "standoffTicks", 6000);
+            Scribe_Values.Look(ref standoffTicks, "standoffTicks", 15000);
             Scribe_Values.Look(ref safeFire, "safeFire", 0.05f);
             Scribe_Values.Look(ref routeCostPerFire, "routeCostPerFire", 400f);
             Scribe_Values.Look(ref routeBaseCostInFire, "routeBaseCostInFire", 60);
@@ -516,6 +518,8 @@ namespace HSKTacticalAI
             Scribe_Values.Look(ref forceTurretNearCells, "forceTurretNearCells", 45f);
             Scribe_Values.Look(ref forceArmourK, "forceArmourK", 6f);
             Scribe_Values.Look(ref hHourHysteresis, "hHourHysteresis", 0.6f);
+            Scribe_Values.Look(ref standoffReassessTicks, "standoffReassessTicks", 2500);
+            Scribe_Values.Look(ref standoffCommitRatio, "standoffCommitRatio", 1f);
         }
 
         public void DoWindow(Rect inRect) => SettingsWindow.Draw(this, inRect);

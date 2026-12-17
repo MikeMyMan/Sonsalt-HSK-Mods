@@ -29,6 +29,9 @@ namespace HSKTacticalAI
         public float routeExposure;
         public int createdTick, hHourTick = -1, startCount;
         public int standoffTick = -1;   // when the raid went to Standoff (0.4.1: its clock ran from createdTick, so a late standoff ended at once)
+        public int standoffCheckTick = -1;   // standoff: the force ratio was last weighed again (0.5.0)
+        public int approachTick = -1;        // a standoff that turned into an assault: its approach started here (else createdTick)
+        public int ApproachStart => approachTick >= 0 ? approachTick : createdTick;
         public string hHourReason = "";
         public bool leaveLogged;   // the one log line on why the raid left is written
 
@@ -360,15 +363,51 @@ namespace HSKTacticalAI
                 Log(plan);
                 return plan;
             }
+            // raids bring their breaching gear; whether they use it is the plan's decision
+            BreachKit.EquipOnce(lord, force: true);
+            Grenades.EquipOnce(lord, plan, pawns);
+            PlanWayIn(lord, plan, pawns, map, remembered, memWhy);
+            foreach (var p in pawns) plan.members.Add(p);
+            plan.defendersAtStart = Suppression.Defenders(map, plan.objective, 40f).Count;
+            RaidRoles.Assign(plan, pawns);
+            FactionMemory.AdaptLoadouts(lord, plan, pawns);   // after the roles: medics and breachers keep their kit
+            ShieldWall.Assign(plan, pawns);
+            CrewWeapons.Plan(lord, plan, pawns);   // after the roles: gunner and bearers from the riflemen and base of fire
+            if (plan.saved == null) Operations.Plan(lord, plan, pawns);    // after the gun teams: hammer and anvil, armoured spearhead (not a second time after a load: the hammer group split off then)
+            Grenades.EquipOnce(lord, plan, pawns);
+            GasRaid.Plan(lord, plan, pawns);
+            JobGiver_HSKTAI_RaidingParty.Assign(plan, pawns);
+            if (plan.saved == null) CheckForceRatioAtPlanning(lord, plan, pawns);
+            // the faction remembers a breach that failed: siege (factions that can)
+            if (remembered == PlanMode.Siege && (plan.mode == PlanMode.Breach || plan.mode == PlanMode.Walk) && MaySiege(lord))
+            {
+                ClearBreaches(plan);
+                plan.axes.Clear(); plan.axisOf.Clear(); plan.spotOf.Clear(); plan.waypoints.Clear(); plan.waypointIndex.Clear();
+                plan.mode = PlanMode.Siege;
+                plan.pendingConvert = true;
+                plan.capability += "; " + memWhy;
+                FactionMemory.ApproachChanges++;
+            }
+            if (plan.mode == PlanMode.Breach || plan.mode == PlanMode.Walk || plan.mode == PlanMode.Standoff) Arson.Plan(map, plan, pawns);
+            Log(plan);
+            return plan;
+        }
+
+        /// <summary>
+        /// The way in: on foot where a path exists (but a breach instead when the faction remembers walking in and failing,
+        /// or the one way in is a covered funnel - the entrance of a killbox), a breach where none does. Leaves the plan in
+        /// Walk or Breach mode, or in Siege / Standoff when there is no way in it would take. Used at planning and when a
+        /// standoff weighs an assault again (0.5.0: this was inline in Build).
+        /// </summary>
+        private static void PlanWayIn(Lord lord, AssaultPlan plan, List<Pawn> pawns, Map map, PlanMode? remembered, string memWhy)
+        {
+            var s0 = TacticalAIMod.Settings;
             bool avoidFunnels = s0.avoidFunnels && Competence.Knows(plan, Doctrine.AvoidFunnels);
 
             var walk = TraverseParms.For(TraverseMode.NoPassClosedDoors, Danger.Deadly);
             bool canWalk;
             using (PawnPath direct = map.pathFinder.FindPathNow(plan.gather, plan.objective, walk, null, PathEndMode.Touch))
                 canWalk = direct != null && direct.Found;
-            // raids bring their breaching gear; whether they use it is the plan's decision
-            BreachKit.EquipOnce(lord, force: true);
-            Grenades.EquipOnce(lord, plan, pawns);
             if (!canWalk)
             {
                 PlanBreach(lord, plan, pawns);
@@ -413,30 +452,6 @@ namespace HSKTacticalAI
                     Assign(plan, pawns);
                 }
             }
-            foreach (var p in pawns) plan.members.Add(p);
-            plan.defendersAtStart = Suppression.Defenders(map, plan.objective, 40f).Count;
-            RaidRoles.Assign(plan, pawns);
-            FactionMemory.AdaptLoadouts(lord, plan, pawns);   // after the roles: medics and breachers keep their kit
-            ShieldWall.Assign(plan, pawns);
-            CrewWeapons.Plan(lord, plan, pawns);   // after the roles: gunner and bearers from the riflemen and base of fire
-            if (plan.saved == null) Operations.Plan(lord, plan, pawns);    // after the gun teams: hammer and anvil, armoured spearhead (not a second time after a load: the hammer group split off then)
-            Grenades.EquipOnce(lord, plan, pawns);
-            GasRaid.Plan(lord, plan, pawns);
-            JobGiver_HSKTAI_RaidingParty.Assign(plan, pawns);
-            if (plan.saved == null) CheckForceRatioAtPlanning(lord, plan, pawns);
-            // the faction remembers a breach that failed: siege (factions that can)
-            if (remembered == PlanMode.Siege && (plan.mode == PlanMode.Breach || plan.mode == PlanMode.Walk) && MaySiege(lord))
-            {
-                ClearBreaches(plan);
-                plan.axes.Clear(); plan.axisOf.Clear(); plan.spotOf.Clear(); plan.waypoints.Clear(); plan.waypointIndex.Clear();
-                plan.mode = PlanMode.Siege;
-                plan.pendingConvert = true;
-                plan.capability += "; " + memWhy;
-                FactionMemory.ApproachChanges++;
-            }
-            if (plan.mode == PlanMode.Breach || plan.mode == PlanMode.Walk || plan.mode == PlanMode.Standoff) Arson.Plan(map, plan, pawns);
-            Log(plan);
-            return plan;
         }
 
         private static void Log(AssaultPlan plan)
@@ -1313,6 +1328,78 @@ namespace HSKTacticalAI
             if (plan.standoffTick < 0) plan.standoffTick = Find.TickManager.TicksGame;
         }
 
+        public static int StandoffCommits, StandoffReassessed;
+
+        /// <summary>
+        /// A standing-off raid weighs the odds again (0.5.0). At standoffCommitRatio (1.0) x the required odds it plans a way
+        /// in from where it stands: on foot, or a breach - through PlanWayIn, so a killbox entrance it cannot get round is
+        /// still refused and the raid goes on standing off. True: the raid is in its approach again.
+        /// </summary>
+        private static bool StandoffCommit(Map map, Lord lord, AssaultPlan plan, List<Pawn> alive, int now)
+        {
+            var s = TacticalAIMod.Settings;
+            plan.standoffCheckTick = now;
+            StandoffReassessed++;
+            if (alive.Count == 0) return false;
+            float ratio = ForceRatio(map, plan, alive, 1, out float required);
+            required *= Competence.OddsFactor(plan);
+            plan.forceRatio = ratio;
+            plan.requiredRatio = required;
+            if (ratio < required * s.standoffCommitRatio)
+            {
+                if (Prefs.DevMode) Verse.Log.Message("[HSK Tactical AI] standoff: force " + ratio.ToString("0.00") + " < " + (required * s.standoffCommitRatio).ToString("0.00") + ", holding");
+                return false;
+            }
+            // the standoff as it is, should no way in be found
+            var keepAxes = plan.axes.ToList();
+            var keepWps = plan.waypoints.Select(w => w.ToList()).ToList();
+            var keepAxisOf = plan.axisOf.ToDictionary(kv => kv.Key, kv => kv.Value);
+            var keepSpots = plan.spotOf.ToDictionary(kv => kv.Key, kv => kv.Value);
+            var keepWpIndex = plan.waypointIndex.ToDictionary(kv => kv.Key, kv => kv.Value);
+            IntVec3 keepGather = plan.gather;
+            string keepCapability = plan.capability;
+            IntVec3 centre = Centre(alive);
+            if (centre.IsValid && centre.Standable(map)) plan.gather = centre;
+            plan.axes.Clear(); plan.axisOf.Clear(); plan.spotOf.Clear(); plan.waypoints.Clear(); plan.waypointIndex.Clear();
+            plan.mode = PlanMode.Walk;
+            try { PlanWayIn(lord, plan, alive, map, null, null); }
+            catch (Exception e)
+            {
+                Verse.Log.ErrorOnce("[HSK Tactical AI] planning an assault out of a standoff failed: " + e.Message, 0x4A15 + plan.lordId);
+                plan.mode = PlanMode.Standoff;
+            }
+            if (plan.mode == PlanMode.Walk || plan.mode == PlanMode.Breach)
+            {
+                plan.phase = PlanPhase.Approach;
+                plan.pendingConvert = false;
+                plan.standoffTick = -1;
+                plan.standoffCheckTick = -1;
+                plan.approachTick = now;   // the approach clocks (sync timeout, satisfied-hold preparation) start again
+                plan.suppressStartTick = -1;
+                plan.goTick = plan.firstReadyTick = plan.firstThroughTick = -1;
+                plan.crossing = CrossingMode.None;
+                plan.capability += "; standoff -> assault (force " + ratio.ToString("0.00") + " >= " + (required * s.standoffCommitRatio).ToString("0.00") + ")";
+                plan.hHourReason = "standoff ended: strong enough now";
+                StandoffCommits++;
+                Log(plan);
+                lord.CurLordToil?.UpdateAllDuties();
+                return true;
+            }
+            // no way in it would take (a killbox it cannot get round, nothing to breach): the standoff as it was. A siege is
+            // not started this late.
+            ClearBreaches(plan);
+            plan.mode = PlanMode.Standoff;
+            plan.pendingConvert = false;
+            plan.gather = keepGather;
+            plan.capability = keepCapability + "; standoff: strong enough (" + ratio.ToString("0.00") + ") but no way in";
+            plan.axes.Clear(); plan.axes.AddRange(keepAxes);
+            plan.waypoints.Clear(); plan.waypoints.AddRange(keepWps);
+            plan.axisOf.Clear(); foreach (var kv in keepAxisOf) plan.axisOf[kv.Key] = kv.Value;
+            plan.spotOf.Clear(); foreach (var kv in keepSpots) plan.spotOf[kv.Key] = kv.Value;
+            plan.waypointIndex.Clear(); foreach (var kv in keepWpIndex) plan.waypointIndex[kv.Key] = kv.Value;
+            return false;
+        }
+
         /// <summary>Leave the vanilla way (no planned withdrawal).</summary>
         public static void ExitMap(Lord lord, AssaultPlan plan, string why = null) => Convert(lord, plan, new LordJob_ExitMapBest(LocomotionUrgency.Jog, false, true), why);
 
@@ -1992,7 +2079,13 @@ namespace HSKTacticalAI
                 }
                 if (plan.mode == PlanMode.Standoff)
                 {
-                    if (now - (plan.standoffTick >= 0 ? plan.standoffTick : plan.createdTick) > s.standoffTicks) Convert(lord, plan, new LordJob_ExitMapBest(LocomotionUrgency.Jog, false, true), "stood off " + s.standoffTicks + " ticks");
+                    // its own clock (0.4.1), and no longer a one-way street (0.5.0): every standoffReassessTicks the odds are
+                    // weighed again - colonists went down to the sniping, turrets lost power, the defence walked off - and at
+                    // standoffCommitRatio x the required odds the raid plans its way in. Only after the full time does it leave.
+                    int since = plan.standoffTick >= 0 ? plan.standoffTick : plan.createdTick;
+                    if (plan.standoffCheckTick < 0) plan.standoffCheckTick = since;
+                    if (s.standoffReassessTicks > 0 && now - plan.standoffCheckTick >= s.standoffReassessTicks && StandoffCommit(map, lord, plan, alive, now)) continue;
+                    if (now - since > s.standoffTicks) Convert(lord, plan, new LordJob_ExitMapBest(LocomotionUrgency.Jog, false, true), "stood off " + s.standoffTicks + " ticks");
                     continue;
                 }
                 string adapted = Adapt(map, lord, plan, alive, now);
@@ -2005,7 +2098,7 @@ namespace HSKTacticalAI
                 // a crossing decision in progress (smoke, flank group, attrition): the crossing logic decides when to go
                 else if (plan.mode == PlanMode.Walk && plan.crossing != CrossingMode.None && plan.crossing != CrossingMode.Covered && plan.crossing != CrossingMode.Mass && plan.crossing != CrossingMode.Bound) reason = "crossing";
                 else if (LostShare(lord, plan) > 0.25f) reason = "casualties";   // dead or downed, not "no longer in the lord"
-                else if (now - plan.createdTick > Competence.SyncTimeout(plan, s.syncTimeoutTicks)) reason = "timeout";
+                else if (now - plan.ApproachStart > Competence.SyncTimeout(plan, s.syncTimeoutTicks)) reason = "timeout";
                 else
                 {
                     bool allReady = plan.axes.Count > 0;
@@ -2212,7 +2305,7 @@ namespace HSKTacticalAI
                 if (anyReady && plan.firstReadyTick < 0) plan.firstReadyTick = now;
                 // nobody reached a stack point at all (s3_comp_off: the stack point was on the defended face and every
                 // breacher held in cover out of its fire - the raid waited 6000 ticks): go anyway, from where they are
-                bool neverReady = plan.firstReadyTick < 0 && now - plan.createdTick > 2 * Competence.SyncTimeout(plan, s.syncTimeoutTicks);
+                bool neverReady = plan.firstReadyTick < 0 && now - plan.ApproachStart > 2 * Competence.SyncTimeout(plan, s.syncTimeoutTicks);
                 if (allReady || neverReady || (plan.firstReadyTick >= 0 && now - plan.firstReadyTick > s.breachSyncTicks))
                 {
                     plan.goTick = now;

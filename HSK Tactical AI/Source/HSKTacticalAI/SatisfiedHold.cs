@@ -39,7 +39,7 @@ namespace HSKTacticalAI
         {
             var s = TacticalAIMod.Settings;
             if (!s.satisfiedHold || (plan.mode != PlanMode.Breach && plan.mode != PlanMode.Walk)) return false;
-            if (plan.phase == PlanPhase.Approach) return now - plan.createdTick <= s.satisfiedPrepMaxTicks || Release(plan, "prep took too long");
+            if (plan.phase == PlanPhase.Approach) return now - plan.ApproachStart <= s.satisfiedPrepMaxTicks || Release(plan, "prep took too long");
             if (plan.phase != PlanPhase.Assault || plan.hHourTick < 0) return false;
             if (plan.satReleased) return false;
             // the clock and the losses release a raid only while it is not winning (cp5 village: 6 raiders against the last
