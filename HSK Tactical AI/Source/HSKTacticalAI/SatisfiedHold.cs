@@ -14,22 +14,35 @@ namespace HSKTacticalAI
     ///   its assault while it makes progress;
     /// - released: the assault has run satisfiedAssaultTicks; it stalls (no defender down and no breach opened for
     ///   satisfiedStallTicks, or satisfiedLossShare of the raiders at H-hour lost); no defender left standing; withdrawal.
-    /// - our own walls-and-doors damage never counts (the breach is the means, not the goal); plunder, arson and wrecking do,
-    ///   so once released a raid that did enough damage leaves at once.
+    /// - our own walls-and-doors damage never counts (the breach is the means, not the goal). Up to 0.4.1 plunder, arson
+    ///   and wrecking did, so a raid that had burnt and wrecked its fill left the moment the hold was released. 0.5.0
+    ///   (satisfiedCreditAll): while the hold is on, all damage to the colony is kept out of the count, so "satisfied"
+    ///   measures what the raid does after the hold has let go.
+    /// 0.5.0 also holds two more vanilla exits of the assault while a plan is in its approach or assault and a defender
+    /// still stands (VanillaExitHold): "valuables nearby, start stealing" and "a kidnap victim is nearby". Both fire when
+    /// no raider was harmed for 300 ticks - a raid waiting in dead ground for its breach qualifies - and take the lord out
+    /// of its assault toil for good. Trigger_TicksPassed (the vanilla give-up timer) is not touched.
     /// </summary>
     public static class SatisfiedHold
     {
         public static int HeldTicks, Releases;
         public static string LastRelease = "";
 
-        /// <summary>Damage to a player's wall or door during a planned assault on this map: credited to the plan.</summary>
+        /// <summary>
+        /// Damage to the colony during a planned assault on this map, credited to the plan (and so kept out of vanilla's
+        /// "satisfied" count): walls and doors always; anything else of the player's while the hold is on (0.5.0).
+        /// </summary>
         public static void WallDamage(Thing t, float amount)
         {
             if (amount <= 0f || t?.Map == null || t.Faction != Faction.OfPlayer) return;
-            if (!(t is Building b) || !(b.def == ThingDefOf.Wall || b.def.IsDoor || (b.def.passability == Traversability.Impassable && b.def.building != null && !b.def.building.isNaturalRock))) return;
+            if (AssaultPlanner.Plans.Count == 0) return;
+            bool wall = t is Building b && (b.def == ThingDefOf.Wall || b.def.IsDoor || (b.def.passability == Traversability.Impassable && b.def.building != null && !b.def.building.isNaturalRock));
+            var s = TacticalAIMod.Settings;
+            if (!wall && (s == null || !s.satisfiedCreditAll || !s.satisfiedHold)) return;
             foreach (var plan in AssaultPlanner.Plans.Values)
             {
                 if ((plan.mode != PlanMode.Breach && plan.mode != PlanMode.Walk) || plan.phase == PlanPhase.Withdraw) continue;
+                if (!wall && ((plan.phase != PlanPhase.Approach && plan.phase != PlanPhase.Assault) || plan.satReleased)) continue;
                 foreach (var m in plan.members) { if (m.MapHeld == t.Map) plan.wallDamage += amount; break; }
             }
         }
@@ -98,6 +111,43 @@ namespace HSKTacticalAI
             __result = false;
             return false;
         }
+    }
+
+    /// <summary>
+    /// Vanilla's "start stealing" and "start kidnapping" transitions of the assault (LordJob_AssaultColony) wait while a
+    /// plan is in its approach or assault and a defender still stands (0.5.0). A raid with nobody left to fight is let go:
+    /// it has won, and stealing and kidnapping is how it leaves.
+    /// </summary>
+    public static class VanillaExitHold
+    {
+        public static int Held;
+
+        /// <summary>Harmony prefix body: false (and __result false) = the trigger does not fire this tick.</summary>
+        public static bool Prefix(Lord lord, TriggerSignal signal, ref bool __result)
+        {
+            // the vanilla triggers only look every 120 ticks; the rest of the time they answer false themselves
+            if (signal.type != TriggerSignalType.Tick || Find.TickManager.TicksGame % 120 != 0 || lord?.Map == null) return true;
+            var s = TacticalAIMod.Settings;
+            if (s == null || !s.holdVanillaExits) return true;
+            if (!AssaultPlanner.Plans.TryGetValue(lord.loadID, out var plan)) return true;
+            if (plan.phase != PlanPhase.Approach && plan.phase != PlanPhase.Assault) return true;
+            if (Suppression.Defenders(lord.Map, plan.objective, 999f).Count == 0) return true;   // nobody left to fight
+            Held++;
+            __result = false;
+            return false;
+        }
+    }
+
+    [HarmonyPatch(typeof(Trigger_HighValueThingsAround), nameof(Trigger_HighValueThingsAround.ActivateOn))]
+    public static class Patch_HoldStealTrigger
+    {
+        public static bool Prefix(Lord lord, TriggerSignal signal, ref bool __result) => VanillaExitHold.Prefix(lord, signal, ref __result);
+    }
+
+    [HarmonyPatch(typeof(Trigger_KidnapVictimPresent), nameof(Trigger_KidnapVictimPresent.ActivateOn))]
+    public static class Patch_HoldKidnapTrigger
+    {
+        public static bool Prefix(Lord lord, TriggerSignal signal, ref bool __result) => VanillaExitHold.Prefix(lord, signal, ref __result);
     }
 
     [HarmonyPatch(typeof(DamageWatcher), "Notify_DamageTaken")]
