@@ -196,6 +196,18 @@ namespace HSKTacticalAI
             Check("holdVanillaExits", "assaultPlanner");
             Check("satisfiedCreditAll", "assaultPlanner", "satisfiedHold");
             Num("memoryFailWeight", 0f, 1f, 2, "", 1f, "raidMemory");
+            // targets of opportunity (Momentum): a raid that meets little or no resistance presses on
+            Check("pressOn", "assaultPlanner");
+            Num("pressOnDefendersDown", 10f, 100f, 0, "%", 0.01f, "assaultPlanner", "pressOn");
+            Num("pressOnQuietTicks", 5f, 120f, 0, " s", 60f, "assaultPlanner", "pressOn");
+            Num("pressOnBaseCells", 5f, 60f, 0, "", 1f, "assaultPlanner", "pressOn");
+            Num("pressOnForceFactor", 0f, 5f, 1, " x", 1f, "assaultPlanner", "pressOn", "forceRatioCheck");
+            Num("pressOnEscalateRatio", 50f, 200f, 0, "%", 0.01f, "assaultPlanner", "pressOn");
+            Num("pressOnCheckTicks", 1f, 20f, 0, " s", 60f, "assaultPlanner", "pressOn");
+            Num("pressOnLoseTicks", 0f, 60f, 0, " s", 60f, "assaultPlanner", "pressOn");
+            Num("pressOnMaxTicks", 30f, 1000f, 0, " s", 60f, "assaultPlanner", "pressOn");
+            Num("pressOnCaptiveFactor", 1f, 5f, 1, " x", 1f, "assaultPlanner", "pressOn", "raidIntents");
+            Num("pressOnReach", 10f, 120f, 0, "", 1f, "assaultPlanner", "pressOn", "plunder");
 
             foreach (var s in list)
                 foreach (var r in s.rows)

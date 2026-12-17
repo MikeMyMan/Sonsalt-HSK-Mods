@@ -247,5 +247,24 @@
   <HSKTAI_S_satisfiedCreditAll_Tip>While "Finish the assault before leaving satisfied" holds a raid, nothing it burns or wrecks counts towards vanilla's "damaged enough, leaving". Off: only its own breach damage is left out (0.4.1).</HSKTAI_S_satisfiedCreditAll_Tip>
   <HSKTAI_S_memoryFailWeight>A beaten raid teaches its faction this much</HSKTAI_S_memoryFailWeight>
   <HSKTAI_S_memoryFailWeight_Tip>How strongly one raid beaten in combat marks its way in (walking in, breaching) as failed. At 0.5 the faction changes its approach. Default 0.35: two beatings. Raids that left with loot or captives, ran out of ammunition or found no way in do not count.</HSKTAI_S_memoryFailWeight_Tip>
+  <HSKTAI_S_pressOn>Targets of opportunity: press on when it goes well</HSKTAI_S_pressOn>
+  <HSKTAI_S_pressOn_Tip>A raid that meets little or no resistance does not go home with what it has. It stays and takes what is there: your downed and fleeing colonists and your animals, then the defenders holed up in rooms (it goes in after them, or breaks the door), then your valuable buildings, and loot last. A standoff, a scouting party, saboteurs or a siege turn into an assault when they are strong enough. Raiders still keep out of the fire of turrets and positions that are intact, and a raid that starts losing withdraws as before.\n\nResistance counts as low when the raid is not losing the exchange and one of the three conditions below holds. Off: raids leave on their usual clocks.</HSKTAI_S_pressOn_Tip>
+  <HSKTAI_S_pressOnDefendersDown>... when this share of your defenders is down</HSKTAI_S_pressOnDefendersDown>
+  <HSKTAI_S_pressOnDefendersDown_Tip>Of the colonists who could fight when the raid planned: dead, downed, carried off or gone over. Also met when none of those still standing holds a weapon and nobody of the raid was hit lately.</HSKTAI_S_pressOnDefendersDown_Tip>
+  <HSKTAI_S_pressOnQuietTicks>... or no raider was hit or suppressed for</HSKTAI_S_pressOnQuietTicks>
+  <HSKTAI_S_pressOnQuietTicks_Tip>Counted while the raid is at or inside your base. For a standoff, scouts and saboteurs: since they arrived.</HSKTAI_S_pressOnQuietTicks_Tip>
+  <HSKTAI_S_pressOnBaseCells>... "at the base": a third of the raid this close to its objective (cells)</HSKTAI_S_pressOnBaseCells>
+  <HSKTAI_S_pressOnForceFactor>... or the raid has this many times the odds an assault needs (0 = not asked)</HSKTAI_S_pressOnForceFactor>
+  <HSKTAI_S_pressOnForceFactor_Tip>Weighed during the assault with the strength check's numbers, as they are now. Not while the raid has lost more than half of what makes it withdraw.</HSKTAI_S_pressOnForceFactor_Tip>
+  <HSKTAI_S_pressOnEscalateRatio>A smaller raid pressing on attacks at this share of the odds needed</HSKTAI_S_pressOnEscalateRatio>
+  <HSKTAI_S_pressOnEscalateRatio_Tip>Standoff, scouting party, saboteurs, siege: with low resistance and at least this share of the odds an assault needs, they plan a way in and attack. A killbox entrance they cannot get round still keeps them out.</HSKTAI_S_pressOnEscalateRatio_Tip>
+  <HSKTAI_S_pressOnCheckTicks>Resistance is weighed again every</HSKTAI_S_pressOnCheckTicks>
+  <HSKTAI_S_pressOnLoseTicks>Pressing on ends when resistance has been back for</HSKTAI_S_pressOnLoseTicks>
+  <HSKTAI_S_pressOnLoseTicks_Tip>So that one shot does not end it and one quiet moment does not start it again. It ends at once when the raid starts losing the exchange.</HSKTAI_S_pressOnLoseTicks_Tip>
+  <HSKTAI_S_pressOnMaxTicks>A raid presses on for at most</HSKTAI_S_pressOnMaxTicks>
+  <HSKTAI_S_pressOnMaxTicks_Tip>In all, over the whole raid. After that it leaves on its usual clocks.</HSKTAI_S_pressOnMaxTicks_Tip>
+  <HSKTAI_S_pressOnCaptiveFactor>Slavers pressing on stay for this many times their captives</HSKTAI_S_pressOnCaptiveFactor>
+  <HSKTAI_S_pressOnReach>Targets of opportunity: people and animals within (cells)</HSKTAI_S_pressOnReach>
+  <HSKTAI_S_pressOnReach_Tip>How far a raider with nothing to shoot at goes for a downed or fleeing colonist or an animal. Targets in the fire of your turrets or positions are left alone.</HSKTAI_S_pressOnReach_Tip>
 
 </LanguageData>
