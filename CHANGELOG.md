@@ -62,6 +62,53 @@ default; a value you set yourself is kept.
   the raid, and the defence can collapse mid-raid (`defenderCollapseTick`) to measure pressing on; see the comment at
   the top of AILab.cs for the JSON fields.
 
+**Second half (tested in the AI Lab against realistic bases).** New section in the mod settings: "Advanced: turrets,
+power and roles".
+
+- **Raids deal with your turrets.** Before the assault, raiders go after the turrets that cover their way in:
+  - launchers, rockets and grenade weapons fire at them from cover;
+  - frags are thrown at them;
+  - crew-served guns (AGS, TOW, Javelin, heavy MGs) are turned on them;
+  - two raiders follow a turret's power line back to its battery or generator and break the part they can reach
+    without walking into your fire.
+
+  The attack waits for this for a short time only, and only while it is actually going on.
+- **Turrets count for more in the strength check**, and more again behind sandbags, walls or embrasures. Against a
+  turret-heavy base a raid is more likely to lay siege or hold at range than to walk into the turrets' fire.
+- **A raid that arrives before you have drafted anybody** no longer counts your armed colonists as half a fighter:
+  for the first ~40 seconds after it plans they count in full. Raids had been attacking far stronger colonies than
+  they believed.
+- **Hopeless raids:** a raid with less than half the strength it needs takes what lies outside your fire (animals,
+  fields, outbuildings, loot) with half its men, then leaves after 6000 ticks instead of standing in front of your
+  base for 15000.
+- **Standing off safely:** a raid that holds at range now walks there on a route out of your fire. It used to walk
+  the straight way past your turrets and lose men before it stood anywhere.
+- **No blind attack when the breach plan fails:** if all its breaches failed, a raid falls back to the game's own
+  breaching only if it is not losing. Otherwise it withdraws.
+- **Raiders avoid the spots where their comrades just fell**, for about 30 seconds, so they stop feeding the same
+  doorway.
+- **Roles:**
+  - raiders with SMGs, machine pistols and shotguns are the entry team at a breach;
+  - the raid leader fights from the support positions instead of in the first wave;
+  - a raid has one medic per 8 raiders;
+  - medics keep carrying and tending the wounded during a withdrawal.
+- **HSK Chemical Warfare:** its grenades, 40x46mm rounds and mortar shells are now recognised as gas. The mod used to
+  take them for smoke, so it never held them back in the open and never threw them in a gas raid. With "Extra
+  equipment for raiders" on, a gas raid hands out deathbreath and barbsmoke grenades.
+- **"Pressing on" while quiet at your base** now counts only once the assault has started, not while the raid is
+  still lining up.
+- **Fixes:**
+  - the "best-armoured" spearhead and the raid memory's armour reading now see worn armour (under Combat Extended
+    they saw only natural armour, the same for everybody);
+  - a standoff that is never shot at no longer counts as "pressing on" unless it is strong enough to attack.
+- **AI Lab (dev):**
+  - castle scenario (double wall, ring corridor, outworks);
+  - colonists at work with a delayed alert;
+  - raid from any edge;
+  - batteries in a roofed power room with conduits;
+  - solar and wind generators;
+  - HSK turret mixes (early, industrial, spacer, fallout) and 2x2 / 3x3 turrets;
+  - `raidRecord`, for the same raid in every variant of an A/B test.
 ## 1.10.1 (2026-12-17): HSK Tactical AI 0.4.1
 
 **HSK Tactical AI 0.4.1** (bug-fix release): raids that left too early or stood still. No balance values changed.

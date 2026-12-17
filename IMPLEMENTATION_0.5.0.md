@@ -485,3 +485,107 @@ Made-up numbers and names; the wording and field order are the code's.
   block; should the second fail, setting Debug logs one exception line and the job lines stay off.
 - The debug action's appearance in the menu, the settings row's layout and the clipboard copy.
 - The 13-line budget against real raids: a raid with many re-plans or momentum swings will hit the cap.
+
+---
+
+# Second half (2026-12-17 evening): tested in the AI Lab, fixes and new behaviour
+
+Branch `feature/tai-0.5.0` (worktree `D:\HSK-Build\release\wt-tai-050`). Unlike sections 1-26, everything below was
+run in the AI Lab. Reports: `D:\HSK-Build\ailab\t050_comparison.md`, `base_archetypes.md`,
+`verification_and_plan_draft.md` and `plan_tai_0.6.md` (sections 3-7 and the final one).
+
+## 27. Fixes found in the Lab
+
+| Commit | Fix | Evidence |
+|---|---|---|
+| `8102cec` | Spearhead pick and memory armour use `ForceEstimate.SharpArmour` | Human `ArmorRating_Sharp` is 0 in the merged defs |
+| `a8e9418` | Standoff cells need a route out of fire; Standoff follows waypoints | c050 -> c051: 20 -> 4 of 55 raiders lost |
+| `58c2cef` | Momentum (b) for a Standoff only when it could escalate | c050: 5/5 false gains -> 0/5 |
+| `e27a383` | `forceUndraftedGraceTicks` 2500: undrafted armed colonists count in full right after planning | colony, colonists at work: planned at 4.59 instead of ~2.5, 7/11 lost -> 2.93, 1/11 lost |
+| `8fc0dd3` | `handBackGuard`: no vanilla breaching hand-back while losing | castle s3: 16/30 -> withdrew at 30 % |
+| `90da232` | Momentum (b) for Walk/Breach only in the Assault phase | 8 of 18 gains came with no defender down |
+| `cf3864c` | Gas = a projectile that spawns a gas releaser (HSK Chemical Warfare); gas raids hand out its grenades; no gas at turrets | the mod's gas weapons were taken for smoke |
+
+## 28. Anti-turret (`AntiTurret.cs`, `Outworks.cs`)
+
+**Which turrets.** Threats are player turrets that can fire and lie within their range + 4 of the plan's cells: stack
+points, breach routes, axes and waypoints (`Outworks.PlanCells`).
+
+**During the approach:**
+
+- **Explosive weapons** (not gas, not overhead) shoot them. Only a round that harms health counts, judged by
+  `Launchers.CurrentProjectile`.
+- **Frags:** one covered throw order per 300 ticks.
+- **Crew guns** are given `OrderAttack`.
+- **Breach launchers:** `antiTurretBreacherShots`, default **0**. In A/B ab050 the breach came too late with them.
+- **Power:** up to 2 cutters follow the line from the turret's `connectParent`, breadth-first over the net's
+  transmitter cells, to a battery or generator. They break the reachable piece that is out of fire.
+
+**The wait.** The go signal / H-hour waits at most `antiTurretHoldTicks` (2000), and only while this work is under
+way (`Outworks.Holding`).
+
+**Outworks first** (rifles on outside turrets) is off (`outworksFirst` false): o050 showed rifle rounds hit the
+sandbags.
+
+**Results:**
+
+- Round 1 (explosives, cuts): castle seeds 1-2 lost 11/25 and 3/23, against 17/25 and 11/23 before. Not a clean A/B.
+- Round 2 (frags, crew guns, breach launchers): no clear gain over 3 seeds. Frags and crew guns never triggered.
+- The A/B with identical raids (`raidRecord`) is in `plan_tai_0.6.md`.
+
+## 29. Strength check: turrets
+
+`TurretScore` is multiplied by `forceTurretWeight` (1.5), then by 1 + `forceTurretCoverBonus` (0.5) x cover.
+Cover = number of the eight neighbouring cells with fillPercent >= 0.4, divided by 3, capped at 1.
+
+Reason: in every mini-turret castle run the four turrets downed 16-20 raiders and no defender fell, while the raids
+had attacked at 1.3-1.6.
+
+## 30. Roles (`Roles.cs`, `Medics.cs`, `AssaultPlanner.AssignDuties`)
+
+- **Assault role for close guns:** `CE_AI_AssaultWeapon` / `ShortShots` / range <= 20 means Assault (SMG, machine
+  pistol, shotgun), and Assault is out of overwatch (`IsRangedFighter`).
+- **Medics:** one per `medicsPer` (8). They also work in the withdraw duty (`medicsInWithdrawal`).
+- **Leader:** gets the Support duty in approach and assault (`leaderStaysBack`).
+
+## 31. Danger map (`ThreatMap.NoteDeath`, `ThreatCustomizer`)
+
+`FactionMemory.RecordCasualty` marks the spot where a raider goes down. Route pricing adds `deathRouteCost` (600),
+fading over 3 cells and `deathMemoryTicks` (1800).
+
+## 32. Hopeless raid (`Periphery.cs`)
+
+`plan.hopeless` = Standoff with force < `hopelessRatio` (0.5) x required. It is set at planning and at each standoff
+reassessment.
+
+- Up to half the raid plunders with `Plunder.TryPlunder` around the objective (70 cells; every target passes
+  `Exposed`).
+- The standoff ends after `hopelessStandoffTicks` (6000).
+
+## 33. Settings window
+
+Section "Advanced: turrets, power and roles", 19 rows. A script checked field, scribe, label and tooltip for each
+row.
+
+## 34. AI Lab
+
+All of these are JSON fields; see the header of AILab.cs.
+
+| Field | What it does |
+|---|---|
+| `scenario: castle` | castle scenario |
+| `defenderStart: work`, `alertDelayTicks` | colonists start at work, drafted after a delay |
+| `raidEdge` | the raid's entry edge |
+| `power: room` (default) | power room with conduits |
+| `generator: solar / wind / solarwind` | real generators |
+| `batteryTopUp` | battery refill stand-in (off when a generator is set) |
+| `turretDef` | a list or a preset: early / industrial / spacer / fallout |
+| `raidRecord` | record and replay raiders and colonists: traits, skills, kit, CE magazine |
+
+**New result fields:** turretStates, outworks*, powerCut*, explosiveTurretJobs, turretGrenadeOrders,
+turretCrewOrders, turretBreacherShots, generators, generatorOutputW, gasKit, gasHeld, periphery*, hopeless.
+
+**Not replayed by `raidRecord`:** health (old injuries, implants).
+
+**Untouched:** HSK's fueled power plants need SK's fuel container and an operating temperature; the Lab does not set
+them up.
