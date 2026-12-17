@@ -84,8 +84,6 @@ namespace HSKTacticalAI
             Num("routeCostPerFire", 0f, 2000f, 0, "", 1f, "assaultPlanner");
             Check("syncedAssault", "assaultPlanner");
             Check("forceRatioCheck", "assaultPlanner");
-            Num("assaultOdds", 1f, 5f, 1, " : 1", 1f, "assaultPlanner", "forceRatioCheck");
-            Num("standoffTicks", 20f, 500f, 0, " s", 60f, "assaultPlanner");
             Check("avoidFunnels", "assaultPlanner");
             Check("openCrossing", "assaultPlanner");
             Check("flanking", "assaultPlanner");
@@ -151,13 +149,53 @@ namespace HSKTacticalAI
             Check("arrivalChoice", "raidMemory");
             Check("raidLetters");
             Check("raidGoals", "assaultPlanner");
-            Num("scoutShare", 0f, 1f, 2, "", 1f, "assaultPlanner", "raidGoals");
-            Num("sabotageShare", 0f, 1f, 2, "", 1f, "assaultPlanner", "raidGoals");
             Check("raidIntents", "assaultPlanner");
             Num("slavingShare", 0f, 1f, 2, "", 1f, "assaultPlanner", "raidIntents");
             Num("punitiveShare", 0f, 2f, 2, "", 1f, "assaultPlanner", "raidIntents");
             Check("operations", "assaultPlanner");
             Num("operationChance", 0f, 100f, 0, "%", 0.01f, "assaultPlanner", "operations");
+
+            // 0.5.0: when a raid commits, and when it gives up. assaultOdds, standoffTicks and the scout / sabotage weights
+            // moved here from "Raid planning" and "Memory".
+            Sec("Commitment");
+            Num("assaultOdds", 0.5f, 5f, 1, " : 1", 1f, "assaultPlanner", "forceRatioCheck");
+            Num("commitRatioTolerance", 50f, 100f, 0, "%", 0.01f, "assaultPlanner", "forceRatioCheck");
+            Num("hHourHysteresis", 30f, 100f, 0, "%", 0.01f, "assaultPlanner", "forceRatioCheck");
+            Num("forceUndraftedWeight", 0f, 100f, 0, "%", 0.01f, "assaultPlanner", "forceRatioCheck");
+            Num("forceUnarmedWeight", 0f, 100f, 0, "%", 0.01f, "assaultPlanner", "forceRatioCheck");
+            Num("forceTurretFarWeight", 0f, 100f, 0, "%", 0.01f, "assaultPlanner", "forceRatioCheck");
+            Num("forceTurretNearCells", 10f, 120f, 0, "", 1f, "assaultPlanner", "forceRatioCheck");
+            Num("forceArmourK", 1f, 20f, 1, "", 1f, "assaultPlanner", "forceRatioCheck");
+            Num("boundOdds", 0.5f, 3f, 1, " : 1", 1f, "assaultPlanner", "openCrossing");
+            Num("standoffTicks", 20f, 1000f, 0, " s", 60f, "assaultPlanner");
+            Num("standoffReassessTicks", 0f, 300f, 0, " s", 60f, "assaultPlanner");
+            Num("standoffCommitRatio", 50f, 200f, 0, "%", 0.01f, "assaultPlanner");
+            Num("funnelHoldTicks", 0f, 120f, 0, " s", 60f, "assaultPlanner", "funnelCaution");
+            Check("latentFire", "enableThreatMap");
+            Num("suppressionScale", 0.5f, 4f, 1, " x", 1f, "realSuppression");
+            Num("raiderSuppressionScale", 0.5f, 4f, 1, " x", 1f, "realSuppression");
+            Num("withdrawLossFraction", 20f, 100f, 0, "%", 0.01f, "assaultPlanner", "plannedWithdrawal");
+            Num("withdrawLossFractionLeaderDown", 20f, 100f, 0, "%", 0.01f, "assaultPlanner", "plannedWithdrawal");
+            Num("withdrawExchangeRatio", 0f, 2f, 2, "", 1f, "assaultPlanner", "plannedWithdrawal");
+            Num("withdrawHardLoss", 30f, 100f, 0, "%", 0.01f, "assaultPlanner", "plannedWithdrawal");
+            Check("ammoWithdraw", "assaultPlanner", "plannedWithdrawal");
+            Num("ammoWithdrawShare", 10f, 100f, 0, "%", 0.01f, "assaultPlanner", "plannedWithdrawal", "ammoWithdraw");
+            Num("ammoWithdrawMagFraction", 0.1f, 2f, 2, "", 1f, "assaultPlanner", "plannedWithdrawal", "ammoWithdraw");
+            Num("ammoWithdrawNearObjective", 0f, 40f, 0, "", 1f, "assaultPlanner", "plannedWithdrawal", "ammoWithdraw");
+            Num("plunderIdleWithdrawTicks", 10f, 600f, 0, " s", 60f, "assaultPlanner", "plunder");
+            Check("lootOnlyWhenWinning", "assaultPlanner", "plunder");
+            Num("plunderLooterLifetimeShare", 0f, 100f, 0, "%", 0.01f, "assaultPlanner", "plunder");
+            Num("slavingCaptiveDivisor", 1f, 20f, 0, "", 1f, "assaultPlanner", "raidIntents");
+            Num("slavingCaptiveWaitTicks", 10f, 300f, 0, " s", 60f, "assaultPlanner", "raidIntents");
+            Num("scoutShare", 0f, 1f, 2, "", 1f, "assaultPlanner", "raidGoals");
+            Num("sabotageShare", 0f, 1f, 2, "", 1f, "assaultPlanner", "raidGoals");
+            Num("scoutMaxRaid", 0f, 30f, 0, "", 1f, "assaultPlanner", "raidGoals");
+            Num("sabotageMaxRaid", 0f, 40f, 0, "", 1f, "assaultPlanner", "raidGoals");
+            Num("goalWeakFactor", 1f, 3f, 1, " x", 1f, "assaultPlanner", "raidGoals");
+            Num("goalUnknownFactor", 1f, 3f, 1, " x", 1f, "assaultPlanner", "raidGoals");
+            Check("holdVanillaExits", "assaultPlanner");
+            Check("satisfiedCreditAll", "assaultPlanner", "satisfiedHold");
+            Num("memoryFailWeight", 0f, 1f, 2, "", 1f, "raidMemory");
 
             foreach (var s in list)
                 foreach (var r in s.rows)

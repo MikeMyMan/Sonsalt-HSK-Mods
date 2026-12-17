@@ -20,6 +20,7 @@
   <HSKTAI_Sec_Combat>Combat</HSKTAI_Sec_Combat>
   <HSKTAI_Sec_Sieges>Sieges</HSKTAI_Sec_Sieges>
   <HSKTAI_Sec_Memory>Memory, intents and operations</HSKTAI_Sec_Memory>
+  <HSKTAI_Sec_Commitment>Advanced: raid commitment</HSKTAI_Sec_Commitment>
 
   <!-- ===== General ===== -->
   <HSKTAI_S_enabled>Tactical AI on</HSKTAI_S_enabled>
@@ -50,6 +51,7 @@
   <HSKTAI_S_cycleTicksPeace>Update interval in peace (ticks)</HSKTAI_S_cycleTicksPeace>
   <HSKTAI_S_weightDrafted>Weight of a drafted shooter</HSKTAI_S_weightDrafted>
   <HSKTAI_S_weightUndrafted>Weight of an undrafted colonist with a gun</HSKTAI_S_weightUndrafted>
+  <HSKTAI_S_weightUndrafted_Tip>How much a colonist who is not drafted counts when raids plan routes and look for killboxes. He is not counted as someone shooting ("Only those who can fire count as fire" under "Advanced: raid commitment").</HSKTAI_S_weightUndrafted_Tip>
   <HSKTAI_S_weightTurret>Weight of a turret</HSKTAI_S_weightTurret>
 
   <!-- ===== Planning ===== -->
@@ -63,10 +65,7 @@
   <HSKTAI_S_syncedAssault>Coordinated assault</HSKTAI_S_syncedAssault>
   <HSKTAI_S_syncedAssault_Tip>Walk-in assaults from several directions arrive together (groups on shorter routes start later), and inside each group half moves while the other half stops and fires.</HSKTAI_S_syncedAssault_Tip>
   <HSKTAI_S_forceRatioCheck>Strength check before the assault</HSKTAI_S_forceRatioCheck>
-  <HSKTAI_S_forceRatioCheck_Tip>Raids compare their strength with your defenders (weapons, skill, armour, health, turrets). Too weak for an assault: they besiege you (factions that can), snipe from out of range, plunder, or hold back and leave.</HSKTAI_S_forceRatioCheck_Tip>
-  <HSKTAI_S_assaultOdds>Odds needed to assault (classic 3 : 1)</HSKTAI_S_assaultOdds>
-  <HSKTAI_S_standoffTicks>A raid that can't get in holds at range for</HSKTAI_S_standoffTicks>
-  <HSKTAI_S_standoffTicks_Tip>A raid that can neither walk nor breach in (deep water, walls it can't break) holds out of reach and shoots what it can see, then leaves. Factions that can siege besiege you instead.</HSKTAI_S_standoffTicks_Tip>
+  <HSKTAI_S_forceRatioCheck_Tip>Raids compare their strength with the defenders who can fight them: armed colonists (half weight while not drafted), turrets that are powered and manned (half weight when far from the attack), by weapon, skill, armour and health. Too weak for an assault: they besiege you (factions that can), or hold at range, snipe and plunder - and attack after all if the odds turn. The numbers are under "Advanced: raid commitment".</HSKTAI_S_forceRatioCheck_Tip>
   <HSKTAI_S_avoidFunnels>Avoid killbox entrances</HSKTAI_S_avoidFunnels>
   <HSKTAI_S_avoidFunnels_Tip>If the only way in on foot is a narrow entrance covered by your fire, raids that can break walls make their own entrance elsewhere. A raid bleeding out in an entrance pulls back and does the same.</HSKTAI_S_avoidFunnels_Tip>
   <HSKTAI_S_openCrossing>Don't cross open ground into fire</HSKTAI_S_openCrossing>
@@ -146,7 +145,7 @@
   <HSKTAI_S_fireDoctrine>Fire discipline (Combat Extended)</HSKTAI_S_fireDoctrine>
   <HSKTAI_S_fireDoctrine_Tip>Raiders choose aimed or snap shots and single, burst or full-auto fire by range and situation.</HSKTAI_S_fireDoctrine_Tip>
   <HSKTAI_S_realSuppression>Realistic suppression (Combat Extended)</HSKTAI_S_realSuppression>
-  <HSKTAI_S_realSuppression_Tip>Changes CE's suppression for everyone: body armour no longer cancels the scare of a near miss, machine guns and explosions count more, arrows less. Heads stay down longer.</HSKTAI_S_realSuppression_Tip>
+  <HSKTAI_S_realSuppression_Tip>Changes CE's suppression of your colonists: body armour no longer cancels the scare of a near miss, machine guns and explosions count more, arrows less. Heads stay down longer. Raiders are suppressed the way Combat Extended does it, unless you change "Suppression of raiders" under "Advanced: raid commitment".</HSKTAI_S_realSuppression_Tip>
   <HSKTAI_S_posture>Go prone under fire</HSKTAI_S_posture>
   <HSKTAI_S_posture_Tip>Suppressed raiders without cover drop flat: a smaller target, crawling, still shooting.</HSKTAI_S_posture_Tip>
   <HSKTAI_S_proneVisual>Draw prone raiders lying down</HSKTAI_S_proneVisual>
@@ -178,8 +177,6 @@
   <HSKTAI_S_raidLetters_Tip>The raid letter adds a line on how the faction's last raid here went and what it does about it.</HSKTAI_S_raidLetters_Tip>
   <HSKTAI_S_raidGoals>Scouting and sabotage raids</HSKTAI_S_raidGoals>
   <HSKTAI_S_raidGoals_Tip>Some raids don't come to take the colony. Scouts watch from cover and leave; saboteurs set fires, kill livestock and jump colonists who are alone outside.</HSKTAI_S_raidGoals_Tip>
-  <HSKTAI_S_scoutShare>Scouting raids (weight vs 1 for an assault)</HSKTAI_S_scoutShare>
-  <HSKTAI_S_sabotageShare>Sabotage raids (weight vs 1 for an assault)</HSKTAI_S_sabotageShare>
   <HSKTAI_S_raidIntents>Slaving and punitive raids</HSKTAI_S_raidIntents>
   <HSKTAI_S_raidIntents_Tip>An assault comes for goods, for people or for revenge. Slavers loot and burn nothing, grab a downed colonist and leave. A punitive raid only comes after a bad beating: it takes nothing and does not break off until nobody of yours is left standing.</HSKTAI_S_raidIntents_Tip>
   <HSKTAI_S_slavingShare>Slaving raids (weight vs 1 for plunder)</HSKTAI_S_slavingShare>
@@ -187,5 +184,68 @@
   <HSKTAI_S_operations>Coordinated operations</HSKTAI_S_operations>
   <HSKTAI_S_operations_Tip>Now and then a sharp command runs an operation: hammer and anvil (part of the raid digs in and shells you, the rest goes in after) or an armoured spearhead (the best-armoured go first).</HSKTAI_S_operations_Tip>
   <HSKTAI_S_operationChance>Chance per raid (twice after a failed raid)</HSKTAI_S_operationChance>
+
+  <!-- ===== Advanced: raid commitment (0.5.0) ===== -->
+  <HSKTAI_S_assaultOdds>Odds needed to assault</HSKTAI_S_assaultOdds>
+  <HSKTAI_S_assaultOdds_Tip>Raid strength against the strength of your defenders who can fight. Below this a sharp command does not storm the base. Default 1.6 (up to 0.4.1: 3, against every colonist and turret on the map). Dull commanders ask for less.</HSKTAI_S_assaultOdds_Tip>
+  <HSKTAI_S_commitRatioTolerance>"About" those odds: plan the assault from</HSKTAI_S_commitRatioTolerance>
+  <HSKTAI_S_commitRatioTolerance_Tip>Share of the odds needed at which a raid still plans its assault. Default 80 %.</HSKTAI_S_commitRatioTolerance_Tip>
+  <HSKTAI_S_hHourHysteresis>Turn back just before the attack only below</HSKTAI_S_hHourHysteresis>
+  <HSKTAI_S_hHourHysteresis_Tip>A raid that planned its assault looks at the odds once more before it goes in. It turns back only if they fell below this share of what it needed to plan. Default 60 % (up to 0.4.1: 100 %, so one man lost on the approach could send it home). 100 % = the old behaviour.</HSKTAI_S_hHourHysteresis_Tip>
+  <HSKTAI_S_forceUndraftedWeight>Strength of an armed colonist who is not drafted</HSKTAI_S_forceUndraftedWeight>
+  <HSKTAI_S_forceUndraftedWeight_Tip>Default 50 %. Not 0: undrafting everyone as the raid arrives would otherwise make it attack a base it cannot take.</HSKTAI_S_forceUndraftedWeight_Tip>
+  <HSKTAI_S_forceUnarmedWeight>Strength of a colonist without a weapon</HSKTAI_S_forceUnarmedWeight>
+  <HSKTAI_S_forceTurretFarWeight>Strength of a turret far from the attack</HSKTAI_S_forceTurretFarWeight>
+  <HSKTAI_S_forceTurretFarWeight_Tip>Turrets without power or without their gunner do not count at all. One that is far from the raid's target and from its way there counts this much. Default 50 %.</HSKTAI_S_forceTurretFarWeight_Tip>
+  <HSKTAI_S_forceTurretNearCells>... "far" is beyond (cells)</HSKTAI_S_forceTurretNearCells>
+  <HSKTAI_S_forceArmourK>Armour that adds half as much strength again</HSKTAI_S_forceArmourK>
+  <HSKTAI_S_forceArmourK_Tip>Worn sharp armour, weighted by the body it covers, at which a fighter counts 1.5 times. With Combat Extended in mm of steel (default 6: a flak vest and trousers are about 4); without CE a tenth of this number is used.</HSKTAI_S_forceArmourK_Tip>
+  <HSKTAI_S_boundOdds>Odds to cross open ground by fire and movement</HSKTAI_S_boundOdds>
+  <HSKTAI_S_boundOdds_Tip>A raid that shot it out across open ground and found no covered way goes in by bounds at these odds. Below them it gives up.</HSKTAI_S_boundOdds_Tip>
+  <HSKTAI_S_standoffTicks>A raid that holds at range stays for</HSKTAI_S_standoffTicks>
+  <HSKTAI_S_standoffTicks_Tip>A raid that is too weak to storm the base, or can neither walk nor breach in, holds out of reach and shoots what it can see. After this time it leaves. Default 250 s (up to 0.4.1: 100 s). Factions that can siege besiege you instead.</HSKTAI_S_standoffTicks_Tip>
+  <HSKTAI_S_standoffReassessTicks>... and looks at the odds again every (0 = never)</HSKTAI_S_standoffReassessTicks>
+  <HSKTAI_S_standoffReassessTicks_Tip>If the odds have turned - colonists down, turrets out, the defence gone elsewhere - the raid plans its way in and attacks. A killbox entrance it cannot get round still keeps it out.</HSKTAI_S_standoffReassessTicks_Tip>
+  <HSKTAI_S_standoffCommitRatio>... and attacks at this share of the odds needed</HSKTAI_S_standoffCommitRatio>
+  <HSKTAI_S_funnelHoldTicks>Hold at a corridor's mouth before going in</HSKTAI_S_funnelHoldTicks>
+  <HSKTAI_S_funnelHoldTicks_Tip>Raiders who will not follow your colonists into a narrow corridor hold beside its mouth this long. Then the raid looks for a wall to breach round it; with nothing to breach with it goes in, smoke first. Up to 0.4.1 they waited without limit and the raid went home.</HSKTAI_S_funnelHoldTicks_Tip>
+  <HSKTAI_S_latentFire>Only those who can fire count as fire</HSKTAI_S_latentFire>
+  <HSKTAI_S_latentFire_Tip>Colonists who are not drafted and turrets without power or gunner no longer put ground "under fire" for the raiders. They still count when a raid plans its routes and looks for killboxes. Off: the 0.4.1 behaviour (raids gave up crossings nobody was covering).</HSKTAI_S_latentFire_Tip>
+  <HSKTAI_S_suppressionScale>Suppression of your colonists</HSKTAI_S_suppressionScale>
+  <HSKTAI_S_suppressionScale_Tip>Multiplier on the realistic suppression your colonists take. Default 2.5.</HSKTAI_S_suppressionScale_Tip>
+  <HSKTAI_S_raiderSuppressionScale>Suppression of raiders</HSKTAI_S_raiderSuppressionScale>
+  <HSKTAI_S_raiderSuppressionScale_Tip>1.0 (default): raiders are suppressed exactly as Combat Extended does it. Any other value: the mod's realistic suppression, times that value, for raiders too (2.5 = up to 0.4.1, which kept raiders pinned for much of a raid).</HSKTAI_S_raiderSuppressionScale_Tip>
+  <HSKTAI_S_withdrawLossFraction>Withdraw at this share lost, if the fight goes badly</HSKTAI_S_withdrawLossFraction>
+  <HSKTAI_S_withdrawLossFraction_Tip>For a sharp command; dull ones hold on longer. Only raiders who are dead or downed count. "Goes badly": see the exchange below.</HSKTAI_S_withdrawLossFraction_Tip>
+  <HSKTAI_S_withdrawLossFractionLeaderDown>... with the leader down</HSKTAI_S_withdrawLossFractionLeaderDown>
+  <HSKTAI_S_withdrawExchangeRatio>The fight goes badly below this exchange</HSKTAI_S_withdrawExchangeRatio>
+  <HSKTAI_S_withdrawExchangeRatio_Tip>Share of your fighters down divided by the share of raiders lost. Your fighters are the colonists who could fight when the raid made its plan; dead or downed counts.</HSKTAI_S_withdrawExchangeRatio_Tip>
+  <HSKTAI_S_withdrawHardLoss>Withdraw at this share lost whatever the exchange</HSKTAI_S_withdrawHardLoss>
+  <HSKTAI_S_ammoWithdraw>Withdraw when out of ammunition</HSKTAI_S_ammoWithdraw>
+  <HSKTAI_S_ammoWithdraw_Tip>Combat Extended ammunition. Only once the assault has started, not while the raid is winning, and not while it is in among your defenders.</HSKTAI_S_ammoWithdraw_Tip>
+  <HSKTAI_S_ammoWithdrawShare>... when this share of the gunners is nearly out</HSKTAI_S_ammoWithdrawShare>
+  <HSKTAI_S_ammoWithdrawMagFraction>... "nearly out" is under this many magazines</HSKTAI_S_ammoWithdrawMagFraction>
+  <HSKTAI_S_ammoWithdrawNearObjective>... not with a third of the raid this close to its target (cells)</HSKTAI_S_ammoWithdrawNearObjective>
+  <HSKTAI_S_plunderIdleWithdrawTicks>Leave when there is nothing to take or fight for</HSKTAI_S_plunderIdleWithdrawTicks>
+  <HSKTAI_S_plunderIdleWithdrawTicks_Tip>The whole raid has looted nothing, fired nothing and been hit by nothing for this long, and raiders report nothing to take: it leaves with what it has.</HSKTAI_S_plunderIdleWithdrawTicks_Tip>
+  <HSKTAI_S_lootOnlyWhenWinning>Carry loot off only when winning</HSKTAI_S_lootOnlyWhenWinning>
+  <HSKTAI_S_lootOnlyWhenWinning_Tip>A raider who carries loot off the map is gone for good. While the fight is undecided nobody does; raiders still wreck, burn and kill livestock.</HSKTAI_S_lootOnlyWhenWinning_Tip>
+  <HSKTAI_S_plunderLooterLifetimeShare>Raiders who may carry loot off, over the whole raid</HSKTAI_S_plunderLooterLifetimeShare>
+  <HSKTAI_S_slavingCaptiveDivisor>Slavers leave with one captive per this many raiders</HSKTAI_S_slavingCaptiveDivisor>
+  <HSKTAI_S_slavingCaptiveDivisor_Tip>At least one. Default 8: a raid of 24 stays for three. Up to 0.4.1 the whole raid left with the first.</HSKTAI_S_slavingCaptiveDivisor_Tip>
+  <HSKTAI_S_slavingCaptiveWaitTicks>... or with what they have when no other was taken for</HSKTAI_S_slavingCaptiveWaitTicks>
+  <HSKTAI_S_scoutShare>Scouting raids (weight vs 1 for an assault)</HSKTAI_S_scoutShare>
+  <HSKTAI_S_sabotageShare>Sabotage raids (weight vs 1 for an assault)</HSKTAI_S_sabotageShare>
+  <HSKTAI_S_scoutMaxRaid>Largest raid that comes to scout</HSKTAI_S_scoutMaxRaid>
+  <HSKTAI_S_sabotageMaxRaid>Largest raid that comes for sabotage</HSKTAI_S_sabotageMaxRaid>
+  <HSKTAI_S_sabotageMaxRaid_Tip>Bigger raids always come to fight. Up to 0.4.1 a raid of any size could come for sabotage and leave within two minutes.</HSKTAI_S_sabotageMaxRaid_Tip>
+  <HSKTAI_S_goalWeakFactor>A raid weaker than you scouts or sabotages more often</HSKTAI_S_goalWeakFactor>
+  <HSKTAI_S_goalUnknownFactor>A faction that knows little of you scouts more often</HSKTAI_S_goalUnknownFactor>
+  <HSKTAI_S_holdVanillaExits>No stealing or kidnapping exit while the attack runs</HSKTAI_S_holdVanillaExits>
+  <HSKTAI_S_holdVanillaExits_Tip>Vanilla lets a raid that was not hit for five seconds switch to stealing or kidnapping, which ends its attack. That waits while a planned raid is approaching or attacking and one of your colonists still stands. The vanilla give-up timer is not changed.</HSKTAI_S_holdVanillaExits_Tip>
+  <HSKTAI_S_satisfiedCreditAll>"Satisfied" counts only damage done after the attack</HSKTAI_S_satisfiedCreditAll>
+  <HSKTAI_S_satisfiedCreditAll_Tip>While "Finish the assault before leaving satisfied" holds a raid, nothing it burns or wrecks counts towards vanilla's "damaged enough, leaving". Off: only its own breach damage is left out (0.4.1).</HSKTAI_S_satisfiedCreditAll_Tip>
+  <HSKTAI_S_memoryFailWeight>A beaten raid teaches its faction this much</HSKTAI_S_memoryFailWeight>
+  <HSKTAI_S_memoryFailWeight_Tip>How strongly one raid beaten in combat marks its way in (walking in, breaching) as failed. At 0.5 the faction changes its approach. Default 0.35: two beatings. Raids that left with loot or captives, ran out of ammunition or found no way in do not count.</HSKTAI_S_memoryFailWeight_Tip>
 
 </LanguageData>
