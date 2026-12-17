@@ -17,6 +17,7 @@ namespace HSKTacticalAI
             Settings = GetSettings<TacticalAISettings>();
             Harmony = new Harmony("sonsalt.hsk.tacticalai");
             if (Settings.enabled) PatchEachFeature();
+            if (Settings.enabled) CEBindings.SelfTest();   // one line: which Combat Extended names this build still has
             Log.Message("[HSK Tactical AI] " + Version + " loaded" + (AILab.Active ? " - AI Lab run: " + AILab.Config.runId : "")
                         + (Settings.enabled ? "" : " - switched off in the mod settings, nothing patched"));
         }
@@ -39,7 +40,8 @@ namespace HSKTacticalAI
 
         /// <summary>Patch classes that failed to apply (target renamed or removed, e.g. after an HSK alpha update): shown in the settings.</summary>
         public static readonly System.Collections.Generic.List<string> FailedPatches = new System.Collections.Generic.List<string>();
-        /// <summary>Patch classes whose Prepare() said no (the optional mod they hook isn't loaded).</summary>
+        /// <summary>Patch classes whose Prepare() said no: the type or method they hook was not found (its optional mod isn't
+        /// loaded, or the mod renamed it).</summary>
         public static readonly System.Collections.Generic.List<string> SkippedPatches = new System.Collections.Generic.List<string>();
         public static int AppliedPatches;
 
@@ -68,11 +70,11 @@ namespace HSKTacticalAI
                                 + " (probably renamed in an HSK, CE or RimWorld update; the rest of the mod keeps working)");
                     continue;
                 }
-                if (done == null || done.Count == 0) SkippedPatches.Add(PatchName(t));   // Prepare() said no: its mod isn't loaded
+                if (done == null || done.Count == 0) SkippedPatches.Add(PatchName(t));   // Prepare() said no: its target wasn't found
                 else AppliedPatches++;
             }
             if (SkippedPatches.Count > 0)
-                Log.Message("[HSK Tactical AI] optional mod not loaded, skipped: " + string.Join(", ", SkippedPatches));
+                Log.Message("[HSK Tactical AI] target type or method not found, patch skipped (its optional mod is not loaded, or the mod renamed it): " + string.Join(", ", SkippedPatches));
             if (FailedPatches.Count > 0)
                 Log.Warning("[HSK Tactical AI] " + FailedPatches.Count + " of " + (AppliedPatches + FailedPatches.Count) + " patches could not be applied: " + string.Join(", ", FailedPatches));
         }

@@ -102,7 +102,7 @@ namespace HSKTacticalAI
         private static System.Type ammoUserType;
         private static System.Reflection.PropertyInfo pCurrentAmmo, pSelectedAmmo, pProps;
         private static System.Reflection.FieldInfo fAmmoSet, fAmmoTypes, fLinkAmmo, fLinkProj;
-        private static System.Reflection.MethodInfo mUnload, mMakeReload, mReduce;
+        private static System.Reflection.MethodInfo mUnload, mMakeReload, mReduce, mShotFired;
         private static System.Reflection.PropertyInfo pCurMag;
         public static int AmmoSwitches;
 
@@ -118,6 +118,7 @@ namespace HSKTacticalAI
             mUnload = AccessTools.Method(ammoUserType, "TryUnload", new[] { typeof(bool) });
             mMakeReload = AccessTools.Method(ammoUserType, "TryMakeReloadJob");
             mReduce = AccessTools.Method(ammoUserType, "TryReduceAmmoCount");
+            mShotFired = AccessTools.Method(ammoUserType, "Notify_ShotFired", new[] { typeof(int) });   // CE 1.7: no TryReduceAmmoCount
             pCurMag = AccessTools.Property(ammoUserType, "CurMagCount");
             fAmmoSet = AccessTools.Field(AccessTools.TypeByName("CombatExtended.CompProperties_AmmoUser"), "ammoSet");
             fAmmoTypes = AccessTools.Field(AccessTools.TypeByName("CombatExtended.AmmoSetDef"), "ammoTypes");
@@ -292,6 +293,9 @@ namespace HSKTacticalAI
             try
             {
                 if (mReduce != null) { var ps = mReduce.GetParameters(); object r = mReduce.Invoke(comp, ps.Length == 0 ? null : new object[] { 1 }); return !(r is bool b) || b; }
+                // CE 1.7 (0.4.1): Notify_ShotFired takes the round out of the magazine, as a shot does (it logs an error on an
+                // empty magazine, so that is checked first)
+                if (mShotFired != null && pCurMag != null) { int n = (int)pCurMag.GetValue(comp); if (n <= 0) return false; mShotFired.Invoke(comp, new object[] { 1 }); return true; }
                 if (pCurMag != null && pCurMag.CanWrite) { int n = (int)pCurMag.GetValue(comp); if (n <= 0) return false; pCurMag.SetValue(comp, n - 1); return true; }
             }
             catch { }

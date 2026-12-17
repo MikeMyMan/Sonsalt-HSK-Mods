@@ -306,10 +306,14 @@ namespace HSKTacticalAI
     [HarmonyPatch]
     public static class Patch_FireDoctrine_Optimize
     {
-        public static bool Prepare() => AccessTools.TypeByName("CombatExtended.CompFireSelection") != null;
+        // CE 1.7 has the comp in CombatExtended.AI (0.4.1: only the old name was looked up, so the patch was skipped and CE
+        // chose the fire mode again after every burst); older CE builds have it in CombatExtended
+        private static Type FireSelection() =>
+            AccessTools.TypeByName("CombatExtended.AI.CompFireSelection") ?? AccessTools.TypeByName("CombatExtended.CompFireSelection");
 
-        public static MethodBase TargetMethod() =>
-            AccessTools.Method(AccessTools.TypeByName("CombatExtended.CompFireSelection"), "OptimizeModes");
+        public static bool Prepare() => FireSelection() != null && AccessTools.Method(FireSelection(), "OptimizeModes") != null;
+
+        public static MethodBase TargetMethod() => AccessTools.Method(FireSelection(), "OptimizeModes");
 
         public static bool Prefix(Verb verb)
         {
@@ -339,6 +343,104 @@ namespace HSKTacticalAI
             Pawn p = __instance?.CasterPawn;
             if (p == null || Convert.ToInt32(mode) != FireDoctrine.Auto || !FireDoctrine.burstCap.TryGetValue(p, out int cap) || cap <= 0) return;
             if (__result > cap) { __result = cap; FireDoctrine.CappedBursts++; }
+        }
+    }
+
+    /// <summary>
+    /// Start-up self-test (0.4.1). Most of the Combat Extended members this mod uses are looked up by name the first time
+    /// they are needed; one that CE renamed gives null and its feature switches itself off without a word (ammunition
+    /// withdrawal, launcher rounds, reading suppression). With CE loaded, every such name is resolved once at start-up
+    /// and the log gets one line: "CE bindings: N/M resolved", and the missing names as a warning.
+    /// "A|B" = either name will do (old and new CE).
+    /// </summary>
+    public static class CEBindings
+    {
+        public static int Resolved, Total;
+        public static readonly List<string> Missing = new List<string>();
+
+        private static readonly string[] Names =
+        {
+            // FireDoctrine: fire modes, ammunition left, pellets, burst length
+            "CompFireModes.AvailableAimModes", "CompFireModes.AvailableFireModes", "CompFireModes.CurrentAimMode", "CompFireModes.CurrentFireMode",
+            "AimMode", "FireMode",
+            "CompAmmoUser.CurMagCount", "CompAmmoUser.MagsLeftReadOnly|CompAmmoUser.MagsLeft", "CompAmmoUser.MagSize",
+            "ProjectilePropertiesCE.pelletCount",
+            "AI.CompFireSelection.OptimizeModes|CompFireSelection.OptimizeModes", "Verb_ShootCE.ShotsPerBurstFor",
+            // Launchers and FactionMemory: the loaded round, switching and using up ammunition
+            "Verb_LaunchProjectileCE.Projectile",
+            "CompAmmoUser.CurrentAmmo", "CompAmmoUser.SelectedAmmo", "CompAmmoUser.Props", "CompAmmoUser.TryUnload", "CompAmmoUser.TryMakeReloadJob",
+            "CompAmmoUser.TryReduceAmmoCount|CompAmmoUser.Notify_ShotFired",
+            "CompProperties_AmmoUser.ammoSet", "CompProperties_AmmoUser.magazineSize", "AmmoSetDef.ammoTypes", "AmmoLink.ammo", "AmmoLink.projectile",
+            // Suppressive, Roles, Posture: suppression
+            "ProjectileCE.OriginIV3", "ProjectileCE.equipmentDef", "ProjectileCE.launcher", "ProjectileCE.landed", "ProjectileCE.suppressionAmount",
+            "ProjectileCE.ExactPosition", "ProjectileCE.ApplySuppression",
+            "ProjectilePropertiesCE.suppressionFactor", "ProjectilePropertiesCE.airborneSuppressionFactor", "ProjectilePropertiesCE.armorPenetrationSharp",
+            "CompProperties_ExplosiveCE.explosiveRadius", "CompProperties_ExplosiveCE.damageAmountBase",
+            "CompSuppressable.IgnoreSuppresion", "CompSuppressable.AddSuppression", "CompSuppressable.CompTickInterval",
+            "CompSuppressable.ticksUntilDecay", "CompSuppressable.currentSuppression", "CompSuppressable.isSuppressed", "CompSuppressable.IsHunkering",
+            "CE_Utility.GetCollisionBodyFactors",
+            // Evasion: incoming shells
+            "ProjectileCE.Destination", "ProjectileCE.startingTicksToImpact", "ProjectileCE.Launch", "CompExplosiveCE",
+            // SiegeGuard: siege guns
+            "Building_TurretGunCE.TryFindNewTarget",
+        };
+
+        private static readonly List<Assembly> ceAssemblies = new List<Assembly>();
+
+        public static bool CELoaded()
+        {
+            ceAssemblies.Clear();
+            foreach (var a in AppDomain.CurrentDomain.GetAssemblies())
+                if (a.GetName().Name == "CombatExtended") ceAssemblies.Add(a);
+            return ceAssemblies.Count > 0;
+        }
+
+        // CE's own assembly first (a search by name over every loaded mod is slow in a big mod list), then anywhere
+        private static Type CEType(string name, bool anywhere)
+        {
+            foreach (var a in ceAssemblies) { Type t = a.GetType("CombatExtended." + name, false); if (t != null) return t; }
+            return anywhere ? AccessTools.TypeByName("CombatExtended." + name) : null;
+        }
+
+        public static void SelfTest()
+        {
+            Resolved = Total = 0;
+            Missing.Clear();
+            try
+            {
+                if (!CELoaded()) return;
+                foreach (string entry in Names)
+                {
+                    Total++;
+                    bool ok = false;
+                    foreach (string name in entry.Split('|'))
+                    {
+                        try { if (Exists(name)) { ok = true; break; } }
+                        catch { }   // a type that cannot be loaded counts as missing
+                    }
+                    if (ok) Resolved++; else Missing.Add(entry);
+                }
+                Log.Message("[HSK Tactical AI] CE bindings: " + Resolved + "/" + Total + " resolved");
+                if (Missing.Count > 0)
+                    Log.Warning("[HSK Tactical AI] CE bindings not found (renamed or removed in this Combat Extended build; the features that use them are off): "
+                                + string.Join(", ", Missing));
+            }
+            catch (Exception e) { Log.Warning("[HSK Tactical AI] CE bindings self-test failed: " + e.Message); }
+        }
+
+        /// <summary>"Type" or "Type.member" in the CombatExtended namespace; members of any kind, declared on the type or a base type.</summary>
+        private static bool Exists(string name)
+        {
+            int dot = name.LastIndexOf('.');
+            Type t = CEType(name, dot < 0);
+            if (t != null) return true;
+            if (dot < 0) return false;
+            t = CEType(name.Substring(0, dot), true);
+            string member = name.Substring(dot + 1);
+            const BindingFlags flags = BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Instance | BindingFlags.Static | BindingFlags.DeclaredOnly;
+            for (; t != null; t = t.BaseType)
+                if (t.GetMember(member, flags).Length > 0) return true;
+            return false;
         }
     }
 }
