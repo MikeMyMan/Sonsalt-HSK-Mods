@@ -35,9 +35,21 @@ default; a value you set yourself is kept.
 - **Looting waits for the win.** During the approach and the assault nobody carries loot away unless the raid is
   winning, and over the whole raid at most 15 % of the raiders leave with loot. Slavers no longer all leave with the
   first captive: a raid of 24 stays for three.
+- **Targets of opportunity.** A raid that goes well presses on. When half of your defenders are down, when none of
+  those still standing holds a weapon, when nobody has shot at the raiders for 1500 ticks while they stand at your
+  base, or when the raid is far stronger than it needs to be, it no longer goes home with what it has. It takes what
+  is there, in this order: your downed colonists (carried off) and those who run or stand unarmed, and your animals;
+  then the defenders holed up in rooms (it goes in after them, or breaks the door); then your valuable buildings;
+  loot last. A raid holding at range, a scouting party, saboteurs or a siege turn into an assault when they are
+  strong enough, and slavers stay for twice as many captives. Raiders still keep out of the fire of turrets and
+  positions that are intact, a killbox entrance still keeps them out, and a raid that starts losing withdraws as
+  before. A raid presses on for at most 20000 ticks. A raid that pressed on to the end and was not beaten counts as a
+  success for its faction. The log says when a raid starts and stops pressing on, and why. (Setting "Targets of
+  opportunity: press on when it goes well", on by default; the thresholds are below it.)
 - **Settings:** new section "Advanced: raid commitment" with all the values above and the withdrawal thresholds.
 - **AI Lab (dev):** defenders can be sized like a colony (8 colonists, 4 turrets, gear tier) instead of a third of
-  the raid; see the comment at the top of AILab.cs for the JSON fields.
+  the raid, and the defence can collapse mid-raid (`defenderCollapseTick`) to measure pressing on; see the comment at
+  the top of AILab.cs for the JSON fields.
 
 ## 1.10.1 (2026-12-17): HSK Tactical AI 0.4.1
 

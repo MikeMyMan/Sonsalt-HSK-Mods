@@ -61,6 +61,10 @@ Raiders plan their attack instead of walking into your guns:
   riflemen cover comrades who carry the wounded out of your fire, and raiders react when you step into sight;
 - under realistic suppression they go prone (drawn lying down, labelled "prone");
 - they plunder instead of chasing you through your corridors, and withdraw when the attack fails;
+- targets of opportunity: a raid that meets little or no resistance presses on instead of leaving. It carries off or
+  attacks colonists who are down, running or unarmed, kills your animals, goes after defenders holed up in rooms,
+  wrecks your valuable buildings and loots last; a raid that came to hold at range, scout, sabotage or besiege attacks
+  when it is strong enough. It still stays out of the fire of intact turrets and positions;
 - factions remember earlier raids (through survivors and prisoners who got away) and adapt their approach, loadout and
   arrival (the quiet side, drop pods for spacers); beaten factions come back bigger, sometimes for revenge, and the raid
   letter says why;
