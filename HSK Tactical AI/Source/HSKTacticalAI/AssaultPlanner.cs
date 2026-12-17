@@ -1356,28 +1356,56 @@ namespace HSKTacticalAI
             return best;
         }
 
-        /// <summary>Stand off: positions out of the defenders' fire, as close as that allows.</summary>
+        /// <summary>
+        /// Stand off: positions out of the defenders' fire, as close as that allows, reached by a route out of their fire.
+        /// 0.5.0 fix (Lab c050, colony sizing): only the cell was checked, and the raid walked the straight way to it - round
+        /// the flank of the turret line it had just judged too strong - and lost up to 8 of 11 men to the turrets before it
+        /// stood anywhere. Now each candidate needs a threat-priced route from the gather point whose cells are all under
+        /// safeFire; the route is the axis' waypoints (Standoff uses them like Walk). Rings go out to 62 cells. Nothing
+        /// found: the raid stands at its gather point (as before).
+        /// </summary>
         private static void ChooseStandoff(Map map, AssaultPlan plan, List<Pawn> pawns)
         {
+            var s = TacticalAIMod.Settings;
             var tm = MapComponent_TacticalAI.For(map)?.Threat;
+            bool haveThreat = tm != null && tm.CompletedCycles > 0;
             var walk = TraverseParms.For(TraverseMode.NoPassClosedDoors, Danger.Deadly);
+            // a raid that turns to standing off keeps no axis of the plan it gave up (the killbox path used to keep its walk axes)
+            plan.axes.Clear(); plan.axisOf.Clear(); plan.spotOf.Clear(); plan.waypoints.Clear(); plan.waypointIndex.Clear();
             var cells = new List<IntVec3>();
-            foreach (int r in new[] { 30, 38, 46 })
+            var routes = new List<List<IntVec3>>();
+            using (var customizer = haveThreat ? new ThreatCustomizer(map, tm, s.routeCostPerFire, s.routeBaseCostInFire) : null)
             {
-                for (int a = 0; a < 360; a += 30)
+                foreach (int r in new[] { 30, 38, 46, 54, 62 })
                 {
-                    float rad = a * Mathf.Deg2Rad;
-                    var c = new IntVec3(plan.objective.x + Mathf.RoundToInt(Mathf.Cos(rad) * r), 0, plan.objective.z + Mathf.RoundToInt(Mathf.Sin(rad) * r));
-                    if (!c.InBounds(map)) continue;
-                    c = CellFinder.StandableCellNear(c, map, 3f);
-                    if (!c.IsValid || (tm != null && tm.PlanFireAt(c) > 0.05f)) continue;
-                    if (!map.reachability.CanReach(plan.gather, c, PathEndMode.OnCell, walk)) continue;
-                    cells.Add(c);
+                    for (int a = 0; a < 360; a += 30)
+                    {
+                        float rad = a * Mathf.Deg2Rad;
+                        var c = new IntVec3(plan.objective.x + Mathf.RoundToInt(Mathf.Cos(rad) * r), 0, plan.objective.z + Mathf.RoundToInt(Mathf.Sin(rad) * r));
+                        if (!c.InBounds(map)) continue;
+                        c = CellFinder.StandableCellNear(c, map, 3f);
+                        if (!c.IsValid || (haveThreat && tm.PlanFireAt(c) > s.safeFire)) continue;
+                        if (!map.reachability.CanReach(plan.gather, c, PathEndMode.OnCell, walk)) continue;
+                        List<IntVec3> nodes = null;
+                        if (haveThreat)
+                        {
+                            if (!ThreatPathing.TryFindRoute(map, plan.gather, c, customizer, out nodes, out _)) continue;
+                            bool hot = false;
+                            foreach (var n in nodes) if (tm.PlanFireAt(n) > s.safeFire) { hot = true; break; }
+                            if (hot) continue;
+                        }
+                        cells.Add(c);
+                        routes.Add(nodes);
+                    }
+                    if (cells.Count >= 2) break;
                 }
-                if (cells.Count >= 2) break;
             }
-            if (cells.Count == 0) cells.Add(plan.gather);
-            foreach (var c in cells.OrderBy(c => c.DistanceToSquared(plan.gather)).Take(2)) plan.axes.Add(c);
+            if (cells.Count == 0) { cells.Add(plan.gather); routes.Add(null); }
+            foreach (int i in Enumerable.Range(0, cells.Count).OrderBy(i => cells[i].DistanceToSquared(plan.gather)).Take(2))
+            {
+                plan.axes.Add(cells[i]);
+                plan.waypoints.Add(routes[i] != null ? ThreatPathing.Waypoints(routes[i], s.waypointSpacing) : new List<IntVec3>());
+            }
             Assign(plan, pawns);
             if (plan.standoffTick < 0) plan.standoffTick = Find.TickManager.TicksGame;
         }
@@ -2763,7 +2791,7 @@ namespace HSKTacticalAI
             }
             else if (plan.mode == PlanMode.Walk && plan.phase == PlanPhase.Assault && plan.axisOf.TryGetValue(pawn, out int aaxis) && aaxis < plan.assaultRoutes.Count)
                 wps = plan.assaultRoutes[aaxis];
-            else if (plan.mode == PlanMode.Walk && plan.axisOf.TryGetValue(pawn, out int axis) && axis < plan.waypoints.Count)
+            else if ((plan.mode == PlanMode.Walk || plan.mode == PlanMode.Standoff) && plan.axisOf.TryGetValue(pawn, out int axis) && axis < plan.waypoints.Count)
                 wps = plan.waypoints[axis];
             if (wps == null || wps.Count == 0) return spot;
             if (!plan.waypointIndex.TryGetValue(pawn, out int i))
