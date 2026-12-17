@@ -981,7 +981,7 @@ namespace HSKTacticalAI
                     // the battery: not east of the turret (not in its field of fire)
                     if (!SpawnTurret(td, battery, cell, Rot4.East, taken, b => b.x <= cell.x)) notes += "turretNoBattery(row " + row + ") ";
                 }
-                notes += "turrets=" + turretsPlaced + "x" + td.defName + (battery != null ? "+" + battery.defName : needsPower ? "+noBatteryDef" : "") + " ";
+                notes += "turrets=" + turretsPlaced + "x" + turretDefUsed + (battery != null ? "+" + battery.defName : needsPower ? "+noBatteryDef" : "") + " ";
             }
             catch (Exception e) { notes += "turretFail=" + e.GetType().Name + ":" + e.Message + " "; }
         }
@@ -993,7 +993,17 @@ namespace HSKTacticalAI
         private bool ResolveTurretDefs(LabConfig cfg, out ThingDef td, out ThingDef battery, out bool needsPower)
         {
             battery = null; needsPower = false;
-            td = string.IsNullOrEmpty(cfg.turretDef) ? null : DefDatabase<ThingDef>.GetNamedSilentFail(cfg.turretDef);
+            // turretDef: one def, a list ("A,B,C" - the turrets take them in turn) or a preset (TurretPresets)
+            turretMix.Clear();
+            string spec = (cfg.turretDef ?? "").Trim();
+            string[] names = TurretPresets.TryGetValue(spec, out var preset) ? preset : spec.Split(new[] { ',', ';', ' ', '+' }, StringSplitOptions.RemoveEmptyEntries);
+            foreach (string n in names)
+            {
+                ThingDef d = DefDatabase<ThingDef>.GetNamedSilentFail(n);
+                if (d?.building?.turretGunDef != null) turretMix.Add(d);
+                else notes += "turretDef?" + n + " ";
+            }
+            td = turretMix.FirstOrDefault();
             if (td == null) td = DefDatabase<ThingDef>.GetNamedSilentFail("Turret_MiniTurret");
             if (td == null)
                 td = DefDatabase<ThingDef>.AllDefs
@@ -1001,8 +1011,9 @@ namespace HSKTacticalAI
                                 && d.size.x == 1 && d.size.z == 1 && (d.comps == null || !d.comps.Any(c => c.compClass == typeof(CompMannable))))
                     .OrderBy(d => d.BaseMarketValue).ThenBy(d => d.defName).FirstOrDefault();
             if (td == null) { notes += "turrets=noDef "; return false; }
-            turretDefUsed = td.defName;
-            needsPower = td.comps != null && td.comps.Any(c => c.compClass != null && typeof(CompPowerTrader).IsAssignableFrom(c.compClass));
+            if (turretMix.Count == 0) turretMix.Add(td);
+            turretDefUsed = string.Join("+", turretMix.Select(d => d.defName));
+            needsPower = turretMix.Any(d => d.comps != null && d.comps.Any(c => c.compClass != null && typeof(CompPowerTrader).IsAssignableFrom(c.compClass)));
             battery = !needsPower ? null
                 : DefDatabase<ThingDef>.GetNamedSilentFail("Battery")
                   ?? DefDatabase<ThingDef>.AllDefs.Where(d => d.comps != null && d.comps.Any(c => c.compClass == typeof(CompPowerBattery)))
@@ -1010,20 +1021,51 @@ namespace HSKTacticalAI
             return true;
         }
 
+        // HSK auto turrets (Unified.xml, 2026-12-17): unmanned, by research tier. "early": sentry light turret and sandbag MG nest
+        // (GunTurrets); "industrial": + sentry heavy turret (autocannon, D2) and sentry rocket launcher (D3, min range 30);
+        // "spacer": heavy, laserbeam, charge blaster (E1), naval (D3); "fallout": the Vault-Tec turrets.
+        private static readonly Dictionary<string, string[]> TurretPresets = new Dictionary<string, string[]>(StringComparer.OrdinalIgnoreCase)
+        {
+            ["early"] = new[] { "Turret_MiniTurret", "FT_Turret_BunkerF" },
+            ["industrial"] = new[] { "Turret_MiniTurret", "FT_Turret_BunkerF", "Turret_Autocannon", "Turret_SentryRocketLauncher" },
+            ["spacer"] = new[] { "Turret_Autocannon", "Turret_Sniper", "Turret_Blaster", "NavalGunTurretGun" },
+            ["fallout"] = new[] { "Fallout_Turret_Turret", "Fallout_Turret_HeavyTurret", "Fallout_laser_Turret" },
+        };
+        private readonly List<ThingDef> turretMix = new List<ThingDef>();
+        private int turretMixNext;
+
+        /// <summary>A cell near `cell` where the def's whole footprint is free (2x2 and 3x3 turrets), or invalid.</summary>
+        private IntVec3 FitFootprint(ThingDef def, IntVec3 cell, Rot4 rot, HashSet<IntVec3> taken)
+        {
+            foreach (IntVec3 c in GenRadial.RadialCellsAround(cell, 4.5f, true))
+            {
+                if (!c.InBounds(map)) continue;
+                CellRect r = GenAdj.OccupiedRect(c, rot, def.size);
+                if (r.Cells.All(f => f.InBounds(map) && FreeCell(map, f) && !taken.Contains(f))) return c;
+            }
+            return IntVec3.Invalid;
+        }
+
         /// <summary>
-        /// One turret at `cell` (CE magazine filled) and, if it needs power, a charged battery on the nearest free footprint
-        /// within 3 cells that `batteryOk` allows (it connects by itself: within 6 cells). False: no room for the battery.
+        /// One turret near `cell` (the next of a mix; moved until its whole footprint is free; CE magazine filled) and, if it
+        /// needs power and the power is local, a charged battery on the nearest free footprint that `batteryOk` allows (it
+        /// connects by itself: within 6 cells). With the power room the batteries and conduits come later. False: not placed,
+        /// or no room for a local battery.
         /// </summary>
         private bool SpawnTurret(ThingDef td, ThingDef battery, IntVec3 cell, Rot4 rot, HashSet<IntVec3> taken, Func<IntVec3, bool> batteryOk)
         {
-            taken.Add(cell);
+            if (turretMix.Count > 0) td = turretMix[turretMixNext++ % turretMix.Count];   // a mix: in turn
+            IntVec3 at = FitFootprint(td, cell, rot, taken);
+            if (!at.IsValid) { notes += "turretNoFit(" + td.defName + " " + cell + ") "; return false; }
+            cell = at;
+            foreach (IntVec3 f in GenAdj.OccupiedRect(cell, rot, td.size)) taken.Add(f);
             if (RoomPower(AILab.Config) && battery != null) { roomBatteryDef = battery; battery = null; }   // power room: batteries and conduits come later (BuildPowerRoom)
             // the battery first (verification run v050, 2026-12-17: spawned after its turret, every turret had already
             // connected to the first battery placed - one 1000 Wd battery for four 700 W turrets, flat after ~21k ticks,
             // the other batteries idle). A turret spawned next to its own battery connects to it, the nearest transmitter.
             bool powered = battery == null;
             if (battery != null)
-                foreach (IntVec3 b in GenRadial.RadialCellsAround(cell, 3f, false))
+                foreach (IntVec3 b in GenRadial.RadialCellsAround(cell, 3f + Math.Max(td.size.x, td.size.z) / 2f, false))
                 {
                     if (batteryOk != null && !batteryOk(b)) continue;
                     CellRect foot = GenAdj.OccupiedRect(b, Rot4.North, battery.size);
@@ -1206,15 +1248,18 @@ namespace HSKTacticalAI
                         IntVec3 dir = diag[i];
                         IntVec3 cell = CellFinder.StandableCellNear(center + new IntVec3(dir.x * 27, 0, dir.z * 27), map, 2f);   // 5 cells beyond the outer corner
                         if (!cell.IsValid || !FreeCell(map, cell)) { notes += "outworkNoCell(" + i + ") "; continue; }
-                        // sandbags on the outward three sides, battery on the inward side
-                        if (sandbags != null)
-                            foreach (IntVec3 o in GenAdj.AdjacentCells)
-                            {
-                                IntVec3 s = cell + o;
-                                bool outward = o.x == dir.x || o.z == dir.z;
-                                if (outward && FreeCell(map, s)) { Place(sandbags, s); taken.Add(s); }
-                            }
+                        // the turret (any size), then sandbags on the outward sides of its footprint; a local battery on the inward side
+                        int before = labTurrets.Count;
                         SpawnTurret(td, battery, cell, Rot4.East, taken, b => (b.x - cell.x) * dir.x <= 0 && (b.z - cell.z) * dir.z <= 0);
+                        if (labTurrets.Count == before) continue;
+                        CellRect tr = labTurrets[labTurrets.Count - 1].OccupiedRect();
+                        IntVec3 tc = tr.CenterCell;
+                        if (sandbags != null)
+                            foreach (IntVec3 s in tr.ExpandedBy(1).EdgeCells)
+                            {
+                                bool outward = (s.x - tc.x) * dir.x > 0 || (s.z - tc.z) * dir.z > 0;
+                                if (outward && FreeCell(map, s) && !taken.Contains(s)) { Place(sandbags, s); taken.Add(s); }
+                            }
                         outworks++;
                     }
                     else
@@ -1225,7 +1270,7 @@ namespace HSKTacticalAI
                         SpawnTurret(td, battery, cell, Rot4.East, taken, b => inner.ContractedBy(1).Contains(b));
                     }
                 }
-                notes += "turrets=" + turretsPlaced + "x" + td.defName + (battery != null ? "+" + battery.defName : needsPower ? "+noBatteryDef" : "") + " ";
+                notes += "turrets=" + turretsPlaced + "x" + turretDefUsed + (battery != null ? "+" + battery.defName : needsPower ? "+noBatteryDef" : "") + " ";
             }
             killZone = CellRect.Empty;
             notes += "castle outworks=" + outworks + " ";
