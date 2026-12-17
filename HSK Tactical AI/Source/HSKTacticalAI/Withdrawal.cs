@@ -21,8 +21,8 @@ namespace HSKTacticalAI
         /// <summary>
         /// Withdraw when the attack is failing, not merely when it hurts: our own casualties (members downed or dead -
         /// the vanilla lord counter also counts raiders who flee in pain) at the threshold AND a poor exchange (the
-        /// defenders' share down below exchangeRatio x ours); or at the hard limit regardless. A downed leader lowers
-        /// the threshold.
+        /// defenders' share down - of the colonists remembered at planning, 0.5.0 - below exchangeRatio x ours); or at the
+        /// hard limit regardless. A downed leader lowers the threshold.
         /// </summary>
         public static int AmmoWithdrawals;
 
@@ -43,8 +43,8 @@ namespace HSKTacticalAI
             if (!Competence.PlannedWithdrawal(plan) || plan.members.Count == 0) return false;
             if (plan.intent == RaidIntent.Punitive) return false;   // revenge doesn't break off (RaidIntel)
             float lost = AssaultPlanner.LostShare(lord, plan);   // dead or downed; looters gone with their loot are no loss (0.4.1)
-            int defNow = Suppression.Defenders(lord.Map, plan.objective, 40f).Count;
-            float defLost = plan.defendersAtStart > 0 ? 1f - defNow / (float)plan.defendersAtStart : 0f;
+            // the exchange (0.5.0): over the defenders remembered at planning, dead or downed - not a head count near the objective
+            float defLost = AssaultPlanner.DefendersDownShare(plan);
             bool leaderDown = plan.leader != null && (plan.leader.Dead || plan.leader.Downed);
             bool failing = defLost < lost * s.withdrawExchangeRatio;
             // competence: sharp commanders cut their losses in time, middling ones keep going longer

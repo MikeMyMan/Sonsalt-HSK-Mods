@@ -104,6 +104,7 @@ namespace HSKTacticalAI
     public class RaidRecord : IExposable
     {
         public int createdTick, startCount, lost, goal, intent, hHourTick = -1, standoffTick = -1, withdrawTick = -1;
+        public int defendersDown;   // 0.5.0: defenders already dead or downed (a plan made again only remembers the standing)
         public bool handedBack;
 
         public void ExposeData()
@@ -115,6 +116,7 @@ namespace HSKTacticalAI
             Scribe_Values.Look(ref intent, "intent");
             Scribe_Values.Look(ref hHourTick, "hHourTick", -1);
             Scribe_Values.Look(ref standoffTick, "standoffTick", -1);
+            Scribe_Values.Look(ref defendersDown, "defendersDown", 0);
             Scribe_Values.Look(ref withdrawTick, "withdrawTick", -1);
             Scribe_Values.Look(ref handedBack, "handedBack");
         }
@@ -216,8 +218,10 @@ namespace HSKTacticalAI
                 {
                     if (!lords.TryGetValue(plan.lordId, out var lord) || lord.ownedPawns.Count == 0) { raids.Remove(plan.lordId); continue; }
                     AssaultPlanner.Losses(lord, plan, out int lost, out _);
+                    AssaultPlanner.DefenderLosses(plan, out int defDown, out _);
                     raids[plan.lordId] = new RaidRecord
                     {
+                        defendersDown = defDown,
                         createdTick = plan.createdTick, startCount = plan.startCount, lost = lost, goal = (int)plan.goal, intent = (int)plan.intent,
                         hHourTick = plan.phase == PlanPhase.Assault ? plan.hHourTick : -1,
                         standoffTick = plan.mode == PlanMode.Standoff ? plan.standoffTick : -1,
@@ -278,8 +282,7 @@ namespace HSKTacticalAI
             int n = plan.members.Count;
             int escaped = plan.members.Count(m => !m.Dead && m.Faction == plan.faction && !m.IsPrisoner && m.MapHeld != plan.map);
             int lost = plan.members.Count(m => m.Dead || m.IsPrisoner || m.Faction != plan.faction || (m.Downed && m.MapHeld == plan.map));
-            int defNow = Suppression.Defenders(plan.map, plan.objective, 40f).Count;   // same radius as defendersAtStart
-            float defDown = plan.defendersAtStart > 0 ? Mathf.Clamp01(1f - defNow / (float)plan.defendersAtStart) : 0f;
+            float defDown = AssaultPlanner.DefendersDownShare(plan);   // 0.5.0: of the defenders remembered at planning (was a head count within 40 cells)
             bool success = defDown >= 0.5f;
             bool failed = !success && (lost >= n * 0.4f || plan.phase == PlanPhase.Withdraw);
             mem.raids++;

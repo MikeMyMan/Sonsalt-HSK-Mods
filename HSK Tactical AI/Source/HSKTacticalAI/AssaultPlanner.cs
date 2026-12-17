@@ -150,6 +150,11 @@ namespace HSKTacticalAI
         public int lastThrowTick = -1;                                   // last frag thrown (the rush waits for it to go off)
         public readonly List<(IntVec3 cell, float radius, int until)> dangerZones = new List<(IntVec3, float, int)>();   // fresh blasts: keep out
         public int defendersAtStart;
+        // the exchange (0.5.0): the colonists who could fight when the plan was made, by reference - how many of them are
+        // dead or downed is the defenders' loss. (0.4.1 compared head counts within 40 cells of the objective: a colony
+        // that fell back out of the circle read as beaten, one that reinforced as winning.)
+        public readonly List<Pawn> defenders = new List<Pawn>();
+        public int defendersDownBefore;   // made again after a load: those already down then (the new list holds only the standing)
 
         public IEnumerable<BreachPoint> ActiveBreaches => breaches.Where(b => !b.abandoned);
 
@@ -360,6 +365,7 @@ namespace HSKTacticalAI
                 RaidGoals.Plan(lord, plan, pawns, map);
                 if (plan.saved != null && plan.goalEndTick >= 0) plan.goalEndTick -= Find.TickManager.TicksGame - plan.createdTick;   // its time ran on before the load
                 plan.defendersAtStart = Suppression.Defenders(map, plan.objective, 40f).Count;
+                RememberDefenders(plan, map);
                 RaidRoles.Assign(plan, pawns);
                 Log(plan);
                 return plan;
@@ -370,6 +376,7 @@ namespace HSKTacticalAI
             PlanWayIn(lord, plan, pawns, map, remembered, memWhy);
             foreach (var p in pawns) plan.members.Add(p);
             plan.defendersAtStart = Suppression.Defenders(map, plan.objective, 40f).Count;
+            RememberDefenders(plan, map);
             RaidRoles.Assign(plan, pawns);
             FactionMemory.AdaptLoadouts(lord, plan, pawns);   // after the roles: medics and breachers keep their kit
             ShieldWall.Assign(plan, pawns);
@@ -1873,6 +1880,63 @@ namespace HSKTacticalAI
         {
             Losses(lord, plan, out int lost, out int strength);
             return strength > 0 ? lost / (float)strength : 0f;
+        }
+
+        // ---------------- the defenders' losses (0.5.0) ----------------
+
+        /// <summary>The colonists who can fight, wherever they are on the map, when the plan is made.</summary>
+        private static void RememberDefenders(AssaultPlan plan, Map map)
+        {
+            plan.defenders.Clear();
+            foreach (Pawn p in map.mapPawns.SpawnedPawnsInFaction(Faction.OfPlayer))
+            {
+                if (p == null || p.Dead || p.Downed || !p.RaceProps.Humanlike || p.IsPrisoner) continue;
+                if (p.WorkTagIsDisabled(WorkTags.Violent)) continue;
+                plan.defenders.Add(p);
+            }
+            plan.defendersDownBefore = plan.saved != null ? Mathf.Max(0, plan.saved.defendersDown) : 0;
+        }
+
+        /// <summary>
+        /// Of the remembered defenders: how many are dead, downed, kidnapped or no longer the player's, out of those still
+        /// accounted for. One who left the map on his own (caravan, pod) counts on neither side.
+        /// </summary>
+        public static void DefenderLosses(AssaultPlan plan, out int down, out int total)
+        {
+            down = total = plan.defendersDownBefore;
+            for (int i = 0; i < plan.defenders.Count; i++)
+            {
+                Pawn d = plan.defenders[i];
+                if (d == null) continue;
+                if (d.Dead || d.Destroyed || d.Downed || d.Faction != Faction.OfPlayer || d.IsPrisoner || d.IsKidnapped()) { down++; total++; }
+                else if (d.Spawned && d.Map == plan.map) total++;
+            }
+        }
+
+        /// <summary>Share of the remembered defenders who are out of the fight (0 when there were none).</summary>
+        public static float DefendersDownShare(AssaultPlan plan)
+        {
+            DefenderLosses(plan, out int down, out int total);
+            return total > 0 ? down / (float)total : 0f;
+        }
+
+        /// <summary>No remembered defender is left standing (or none was there to begin with).</summary>
+        public static bool NoDefenderStanding(AssaultPlan plan)
+        {
+            DefenderLosses(plan, out int down, out int total);
+            return down >= total;
+        }
+
+        /// <summary>
+        /// The raid is winning the exchange: the defenders' share down is at least the raid's own share lost. With
+        /// `needProgress` it must also have put a defender down (or there is none left) - "nobody hurt yet" is not winning.
+        /// </summary>
+        public static bool Winning(Lord lord, AssaultPlan plan, bool needProgress = false)
+        {
+            DefenderLosses(plan, out int down, out int total);
+            if (down >= total) return true;
+            if (needProgress && down <= 0) return false;
+            return down / (float)total >= LostShare(lord, plan);
         }
 
         public static AssaultPlan PlanOf(Pawn p)
