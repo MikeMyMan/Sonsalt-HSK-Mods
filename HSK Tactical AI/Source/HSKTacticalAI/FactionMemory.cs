@@ -102,9 +102,51 @@ namespace HSKTacticalAI
         private List<int> keys;
         private List<FactionRaidMemory> vals;
 
-        public GameComponent_RaidMemory(Game game) { }
+        public GameComponent_RaidMemory(Game game) { ResetStaticState(); }
 
         public static GameComponent_RaidMemory Instance => Current.Game?.GetComponent<GameComponent_RaidMemory>();
+
+        /// <summary>New game and load alike (before StartedNewGame / LoadedGame): nothing of the last game is left.</summary>
+        public override void FinalizeInit() => ResetStaticState();
+
+        /// <summary>
+        /// Everything static that belongs to one game (0.4.1): the plans, the per-lord notes and the per-pawn / per-map caches.
+        /// They were never cleared: a new game or a load in the same session met the old game's plans under reused lord ids
+        /// (a fresh raid sent home on arrival; "already equipped" and so without breach kit), and the caches kept destroyed
+        /// pawns and maps alive. Lab counters are left alone.
+        /// </summary>
+        public static void ResetStaticState()
+        {
+            AssaultPlanner.Plans.Clear(); AssaultPlanner.creating.Clear(); AssaultPlanner.podWaitSince.Clear(); AssaultPlanner.LastPlan = null;
+            JobGiver_HSKTAI_Breach.lastLauncherOrder.Clear(); JobGiver_HSKTAI_Breach.firingPos.Clear();
+            Competence.ResetForNewGame();
+            BreachKit.equippedLords.Clear(); BreachKit.meansChecked.Clear(); BreachKit.gearOf.Clear();
+            Grenades.equippedLords.Clear(); Grenades.shieldKitted.Clear(); Grenades.lastThrow.Clear();
+            GasRaid.kitted.Clear();
+            RaidIntel.pending.Clear(); RaidIntel.scaled.Clear(); RaidIntel.byLord.Clear(); RaidIntel.noDefendersSince.Clear();
+            Operations.chosen.Clear(); Operations.split.Clear();
+            FactionMemory.adapted.Clear();
+            Contact.seen.Clear();
+            CornerFire.postsOf.Clear(); CornerFire.postOf.Clear(); CornerFire.hotCache.Clear(); BreachWaves.went.Clear();
+            CoverCarry.carrierOf.Clear();
+            JobGiver_HSKTAI_CSW.coverOf.Clear();
+            Evasion.incoming.Clear();
+            FireDoctrine.burstCap.Clear(); FireDoctrine.pending.Clear();
+            Funnels.cache.Clear();
+            IndirectFire.nextLob.Clear(); IndirectFire.impacts.Clear();
+            Launchers.lastOrder.Clear(); Launchers.swapped.Clear();
+            JobGiver_HSKTAI_Medic.smoked.Clear();
+            Plunder.targets.Clear();
+            Posture.lastSuppressed.Clear(); Posture.prone.Clear();
+            JobGiver_HSKTAI_Support.supportPosCache.Clear();
+            LoadoutFix.done.Clear();
+            SiegeCaravan.pending.Clear();
+            SiegeGuards.posts.Clear(); SiegeGuards.threatOf.Clear(); SiegeGuards.spotterOf.Clear(); SiegeGuards.lastMortarTarget.Clear();
+            Patch_SiegeGunStructureTarget.logged.Clear(); Patch_SiegeGunStructureTarget.last.Clear();
+            Patch_RealSuppression.armourCache.Clear();
+            JobGiver_HSKTAI_Advance.routes.Clear();
+            Adaptive.Reset();
+        }
 
         public FactionRaidMemory For(Faction f, bool create)
         {
@@ -125,7 +167,7 @@ namespace HSKTacticalAI
     {
         public static int Learned, NothingLearned, ApproachChanges, WeaponSwaps, AmmoSwaps, GrenadeSwaps;
         public static string SwapDebug = "";
-        private static readonly Dictionary<int, (string threat, List<string> changes)> adapted = new Dictionary<int, (string, List<string>)>();
+        internal static readonly Dictionary<int, (string threat, List<string> changes)> adapted = new Dictionary<int, (string, List<string>)>();
 
         public static FactionRaidMemory Read(Faction f) => GameComponent_RaidMemory.Instance?.For(f, false);
 

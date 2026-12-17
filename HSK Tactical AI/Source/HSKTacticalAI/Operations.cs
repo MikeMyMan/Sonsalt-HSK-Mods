@@ -23,8 +23,8 @@ namespace HSKTacticalAI
     {
         public static int Hammers, HammerSplits, Vanguards, VanguardReleases, HammerHolds;
         public static string LastWhy = "";
-        private static readonly Dictionary<int, RaidOp> chosen = new Dictionary<int, RaidOp>();
-        private static readonly Dictionary<int, (int lordId, IntVec3 spot)> split = new Dictionary<int, (int, IntVec3)>();
+        internal static readonly Dictionary<int, RaidOp> chosen = new Dictionary<int, RaidOp>();
+        internal static readonly Dictionary<int, (int lordId, IntVec3 spot)> split = new Dictionary<int, (int, IntVec3)>();
 
         private static bool Able(Pawn p) => p != null && p.RaceProps.Humanlike && !p.Downed && !p.Dead && !p.InMentalState;
 

@@ -18,7 +18,7 @@ namespace HSKTacticalAI
     {
         public static int Carries, Tends, Smokes;
         private static JobDef carryDef;
-        private static readonly HashSet<Pawn> smoked = new HashSet<Pawn>();
+        internal static readonly HashSet<Pawn> smoked = new HashSet<Pawn>();
 
         protected override Job TryGiveJob(Pawn pawn)
         {

@@ -237,7 +237,7 @@ namespace HSKTacticalAI
 
         // ---------------- lords without a plan of ours (sieges: converted plans, or HSK's own siege raids) ----------------
 
-        private static readonly Dictionary<int, (float c, float roll)> lordCompetence = new Dictionary<int, (float, float)>();
+        internal static readonly Dictionary<int, (float c, float roll)> lordCompetence = new Dictionary<int, (float, float)>();
 
         /// <summary>A plan handed its raid to another lord (siege, exit): the new lord keeps the plan's competence and roll.</summary>
         public static void RegisterConverted(Lord newLord, AssaultPlan plan)
@@ -368,7 +368,12 @@ namespace HSKTacticalAI
 
         public static bool TryTrapRatio(int lordId, out float r) => trapRatio.TryGetValue(lordId, out r);
 
-        public static void ResetForNewGame() => trapRatio = new Dictionary<int, float>();
+        /// <summary>New game or load (GameComponent_RaidMemory.ResetStaticState): lord ids start again.</summary>
+        public static void ResetForNewGame()
+        {
+            trapRatio = new Dictionary<int, float>();
+            lordCompetence.Clear();
+        }
 
         // ---------------- helpers ----------------
 

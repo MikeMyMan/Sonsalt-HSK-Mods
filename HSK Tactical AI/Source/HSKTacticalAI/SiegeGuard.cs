@@ -43,8 +43,8 @@ namespace HSKTacticalAI
             public float bearing;
         }
 
-        private static readonly Dictionary<Pawn, Post> posts = new Dictionary<Pawn, Post>();
-        private static readonly Dictionary<int, (int tick, float bearing, IntVec3 point)> threatOf = new Dictionary<int, (int, float, IntVec3)>();
+        internal static readonly Dictionary<Pawn, Post> posts = new Dictionary<Pawn, Post>();
+        internal static readonly Dictionary<int, (int tick, float bearing, IntVec3 point)> threatOf = new Dictionary<int, (int, float, IntVec3)>();
 
         public enum Kind { Rifle, Support, Marksman, Grenadier, Melee }
 
@@ -221,8 +221,8 @@ namespace HSKTacticalAI
         // are firing at, in cover, and marks it (as CE's own spotting does); the mark lasts 30 s and is renewed.
 
         public static int Marks, SpotterMoves;
-        private static readonly Dictionary<int, Pawn> spotterOf = new Dictionary<int, Pawn>();
-        private static readonly Dictionary<int, (LocalTargetInfo t, int tick)> lastMortarTarget = new Dictionary<int, (LocalTargetInfo, int)>();
+        internal static readonly Dictionary<int, Pawn> spotterOf = new Dictionary<int, Pawn>();
+        internal static readonly Dictionary<int, (LocalTargetInfo t, int tick)> lastMortarTarget = new Dictionary<int, (LocalTargetInfo, int)>();
         private static ThingDef markerDef;
         private static bool markerResolved;
         private static System.Reflection.FieldInfo fMarkAim, fMarkSights, fMarkCaster;
@@ -540,8 +540,8 @@ namespace HSKTacticalAI
     public static class Patch_SiegeGunStructureTarget
     {
         public static int Picks, AnimalPicks, Asked;
-        private static readonly HashSet<Thing> logged = new HashSet<Thing>();
-        private static readonly Dictionary<Thing, (int tick, LocalTargetInfo t)> last = new Dictionary<Thing, (int, LocalTargetInfo)>();
+        internal static readonly HashSet<Thing> logged = new HashSet<Thing>();
+        internal static readonly Dictionary<Thing, (int tick, LocalTargetInfo t)> last = new Dictionary<Thing, (int, LocalTargetInfo)>();
 
         public static bool Prepare() => AccessTools.TypeByName("CombatExtended.Building_TurretGunCE") != null;
 

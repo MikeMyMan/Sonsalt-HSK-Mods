@@ -254,7 +254,7 @@ namespace HSKTacticalAI
         /// defenders' fire in the open (in their fire only with cover), cover preferred, not far from where it stands.
         /// </summary>
         // performance: the chosen position per gunner is kept for supportPosTicks (the search is the most expensive call)
-        private static readonly Dictionary<Pawn, (IntVec3 cell, int tick)> supportPosCache = new Dictionary<Pawn, (IntVec3, int)>();
+        internal static readonly Dictionary<Pawn, (IntVec3 cell, int tick)> supportPosCache = new Dictionary<Pawn, (IntVec3, int)>();
 
         private static IntVec3 SupportPosition(Pawn pawn, AssaultPlan plan, Verb verb, List<Pawn> defs)
         {

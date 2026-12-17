@@ -72,7 +72,7 @@ namespace HSKTacticalAI
     public class JobGiver_HSKTAI_Advance : ThinkNode_JobGiver
     {
         public static int Advances;
-        private static readonly Dictionary<(int enemy, int gx, int gz), (List<IntVec3> wps, int tick)> routes = new Dictionary<(int, int, int), (List<IntVec3>, int)>();
+        internal static readonly Dictionary<(int enemy, int gx, int gz), (List<IntVec3> wps, int tick)> routes = new Dictionary<(int, int, int), (List<IntVec3>, int)>();
 
         protected override Job TryGiveJob(Pawn pawn)
         {

@@ -21,7 +21,7 @@ namespace HSKTacticalAI
     {
         public static int GasHeld, FunnelDoorShots;
         private static readonly Dictionary<ThingDef, bool> gasCache = new Dictionary<ThingDef, bool>();
-        private static readonly Dictionary<Pawn, int> lastOrder = new Dictionary<Pawn, int>();
+        internal static readonly Dictionary<Pawn, int> lastOrder = new Dictionary<Pawn, int>();
 
         /// <summary>A gas or other non-lethal area weapon by its own projectile (thrown grenades), not smoke.</summary>
         public static bool IsAreaGas(ThingDef d)
@@ -215,7 +215,7 @@ namespace HSKTacticalAI
         /// round of the same ammo set (no extra gear, same budget); a quarter stays gas for an enclosed room. Once per pawn.
         /// </summary>
         public static int GasRoundsSwapped;
-        private static readonly HashSet<Pawn> swapped = new HashSet<Pawn>();
+        internal static readonly HashSet<Pawn> swapped = new HashSet<Pawn>();
 
         public static void SwapGasAmmo(List<Pawn> pawns)
         {

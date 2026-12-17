@@ -58,6 +58,9 @@ namespace HSKTacticalAI
         private static readonly Stopwatch sw = new Stopwatch();
         private static int lastTick = -1;
 
+        /// <summary>New game or load: the tick counter starts elsewhere (0.4.1; a load back in time left the check waiting for the old tick).</summary>
+        internal static void Reset() { lastTick = -1; Load = 1; }
+
         public static void Tick()
         {
             int now = Find.TickManager.TicksGame;

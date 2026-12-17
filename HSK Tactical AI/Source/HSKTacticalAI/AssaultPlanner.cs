@@ -160,7 +160,7 @@ namespace HSKTacticalAI
     public static class AssaultPlanner
     {
         public static readonly Dictionary<int, AssaultPlan> Plans = new Dictionary<int, AssaultPlan>();
-        private static readonly HashSet<int> creating = new HashSet<int>();
+        internal static readonly HashSet<int> creating = new HashSet<int>();
         public static int ReentryBlocked;
         public static AssaultPlan LastPlan;
 
@@ -192,7 +192,7 @@ namespace HSKTacticalAI
             }
         }
 
-        private static readonly Dictionary<int, int> podWaitSince = new Dictionary<int, int>();
+        internal static readonly Dictionary<int, int> podWaitSince = new Dictionary<int, int>();
         public static int PodWaits;
 
         public static AssaultPlan GetOrCreate(Lord lord)
@@ -1618,6 +1618,35 @@ namespace HSKTacticalAI
             return null;
         }
 
+        private static readonly List<int> finishedPlans = new List<int>();
+
+        /// <summary>
+        /// Plans whose raid is over leave the table (0.4.1; they were kept for the whole session, holding their pawns, and
+        /// every per-tick loop walked them): the lord is gone or has no pawns, and no member still stands on the map - a
+        /// raid handed to another lord (exit, siege) keeps its plan until its people are off the map, so the raid memory
+        /// can still count who got away. A plan whose map is gone goes at once.
+        /// </summary>
+        private static void RemoveFinishedPlans(Map map)
+        {
+            finishedPlans.Clear();
+            foreach (var kv in Plans)
+            {
+                AssaultPlan plan = kv.Value;
+                if (plan.map == null || !Find.Maps.Contains(plan.map)) { finishedPlans.Add(kv.Key); continue; }
+                if (plan.map != map) continue;
+                Lord lord = null;
+                foreach (Lord l in map.lordManager.lords) if (l.loadID == kv.Key) { lord = l; break; }
+                if (lord != null && lord.ownedPawns.Count > 0) continue;
+                bool standing = false;
+                foreach (Pawn m in plan.members)
+                    if (m != null && !m.Dead && !m.Downed && m.Spawned && m.Map == map && m.Faction == plan.faction && !m.IsPrisoner) { standing = true; break; }
+                if (standing) continue;
+                FactionMemory.TryFinish(plan);   // what the faction learned, before the plan goes
+                finishedPlans.Add(kv.Key);
+            }
+            foreach (int id in finishedPlans) { Plans.Remove(id); podWaitSince.Remove(id); }
+        }
+
         /// <summary>Every 60 ticks: synchronise the breach teams, and start the assault (H-hour) at the right moment.</summary>
         public static void Tick(Map map)
         {
@@ -1627,6 +1656,8 @@ namespace HSKTacticalAI
             if (podWaitSince.Count > 0)
                 foreach (Lord l in map.lordManager.lords.ToList())
                     if (podWaitSince.ContainsKey(l.loadID) && !Plans.ContainsKey(l.loadID) && Applies(l)) l.CurLordToil?.UpdateAllDuties();
+            if (Plans.Count == 0) return;
+            RemoveFinishedPlans(map);
             if (Plans.Count == 0) return;
             int now = Find.TickManager.TicksGame;
             var s = TacticalAIMod.Settings;
@@ -2244,7 +2275,7 @@ namespace HSKTacticalAI
     public class JobGiver_HSKTAI_Breach : ThinkNode_JobGiver
     {
         private static readonly JobGiver_AIFightEnemies fight = new JobGiver_AIFightEnemies();
-        private static readonly Dictionary<Pawn, int> lastLauncherOrder = new Dictionary<Pawn, int>();
+        internal static readonly Dictionary<Pawn, int> lastLauncherOrder = new Dictionary<Pawn, int>();
 
         protected override Job TryGiveJob(Pawn pawn)
         {
@@ -2402,7 +2433,7 @@ namespace HSKTacticalAI
             return Hold(pawn, staging);
         }
 
-        private static readonly Dictionary<Pawn, (Building wall, IntVec3 cell)> firingPos = new Dictionary<Pawn, (Building, IntVec3)>();
+        internal static readonly Dictionary<Pawn, (Building wall, IntVec3 cell)> firingPos = new Dictionary<Pawn, (Building, IntVec3)>();
 
         /// <summary>
         /// Firing position against a breach wall: within ~85 % of the verb's range (max 30), at least blast radius + 3

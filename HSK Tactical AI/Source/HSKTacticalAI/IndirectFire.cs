@@ -26,8 +26,8 @@ namespace HSKTacticalAI
     public static class IndirectFire
     {
         public static int Lobs, Reloads, NoTarget;
-        private static readonly Dictionary<Pawn, int> nextLob = new Dictionary<Pawn, int>();
-        private static readonly List<(IntVec3 c, int tick)> impacts = new List<(IntVec3, int)>();
+        internal static readonly Dictionary<Pawn, int> nextLob = new Dictionary<Pawn, int>();
+        internal static readonly List<(IntVec3 c, int tick)> impacts = new List<(IntVec3, int)>();
         public static ThingDef LobbedDef => DefDatabase<ThingDef>.GetNamedSilentFail("HSKTAI_LobbedRound");
 
         public static bool Knows(Pawn p, AssaultPlan plan) =>

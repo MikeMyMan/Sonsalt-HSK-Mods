@@ -29,10 +29,10 @@ namespace HSKTacticalAI
         public static int ProneEvents;
         private static HediffDef proneDef;
         public static HediffDef Prone => proneDef ?? (proneDef = DefDatabase<HediffDef>.GetNamedSilentFail("HSKTAI_Prone"));
-        private static readonly Dictionary<Pawn, int> lastSuppressed = new Dictionary<Pawn, int>();
+        internal static readonly Dictionary<Pawn, int> lastSuppressed = new Dictionary<Pawn, int>();
 
         // CE asks for the hit profile on every collision check: a set, not a hediff search
-        private static readonly HashSet<Pawn> prone = new HashSet<Pawn>();
+        internal static readonly HashSet<Pawn> prone = new HashSet<Pawn>();
         public static bool IsProne(Pawn p) => p != null && prone.Contains(p);
 
         /// <summary>Every 30 ticks for the raiders under a plan.</summary>

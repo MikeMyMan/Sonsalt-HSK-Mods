@@ -20,7 +20,7 @@ namespace HSKTacticalAI
     {
         public static int Animals, Deliveries, Unloaded;
         [ThreadStatic] private static LordToil_Siege current;
-        private static readonly List<(Pawn animal, IntVec3 camp)> pending = new List<(Pawn, IntVec3)>();
+        internal static readonly List<(Pawn animal, IntVec3 camp)> pending = new List<(Pawn, IntVec3)>();
 
         public static void Begin(LordToil_Siege toil) => current = toil;
         public static void End() => current = null;

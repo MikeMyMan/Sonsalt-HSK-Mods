@@ -19,8 +19,8 @@ namespace HSKTacticalAI
     public static class CornerFire
     {
         public static int Posts, Shots;
-        private static readonly Dictionary<BreachPoint, List<IntVec3>> postsOf = new Dictionary<BreachPoint, List<IntVec3>>();
-        private static readonly Dictionary<Pawn, IntVec3> postOf = new Dictionary<Pawn, IntVec3>();
+        internal static readonly Dictionary<BreachPoint, List<IntVec3>> postsOf = new Dictionary<BreachPoint, List<IntVec3>>();
+        internal static readonly Dictionary<Pawn, IntVec3> postOf = new Dictionary<Pawn, IntVec3>();
 
         private static IntVec3 Cardinal(IntVec3 from, IntVec3 to)
         {
@@ -63,7 +63,7 @@ namespace HSKTacticalAI
         }
 
         public static int GapHolds;
-        private static readonly Dictionary<(int lord, IntVec3 entry), (int tick, bool hot)> hotCache = new Dictionary<(int, IntVec3), (int, bool)>();
+        internal static readonly Dictionary<(int lord, IntVec3 entry), (int tick, bool hot)> hotCache = new Dictionary<(int, IntVec3), (int, bool)>();
 
         /// <summary>
         /// A defender still covers the gap: standing, not hunkering (CE), within 40 cells of the opening with sight of it. Only
@@ -170,7 +170,7 @@ namespace HSKTacticalAI
     {
         public const int WaveSize = 3, WaveTicks = 240;
         public static int Holds;
-        private static readonly Dictionary<(int lord, IntVec3 entry), List<(int tick, Pawn p)>> went = new Dictionary<(int, IntVec3), List<(int, Pawn)>>();
+        internal static readonly Dictionary<(int lord, IntVec3 entry), List<(int tick, Pawn p)>> went = new Dictionary<(int, IntVec3), List<(int, Pawn)>>();
 
         public static bool MayGo(AssaultPlan plan, IntVec3 entry, Pawn p)
         {

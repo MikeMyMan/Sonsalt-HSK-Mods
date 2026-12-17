@@ -31,7 +31,7 @@ namespace HSKTacticalAI
         }
 
         // performance: shared by raiders standing in the same 8x8 block heading for the same defender, kept 600 ticks
-        private static readonly Dictionary<(int enemy, int gx, int gz), Read> cache = new Dictionary<(int, int, int), Read>();
+        internal static readonly Dictionary<(int enemy, int gx, int gz), Read> cache = new Dictionary<(int, int, int), Read>();
 
         /// <summary>The funnel on the way to the enemy (path analysis, cached 120 ticks per pawn). Null if none.</summary>
         public static Read FunnelTo(Pawn p, Pawn enemy)

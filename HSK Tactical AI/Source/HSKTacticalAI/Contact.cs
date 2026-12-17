@@ -19,8 +19,8 @@ namespace HSKTacticalAI
     public static class Contact
     {
         public static int Contacts, Reactions, RescuesAborted;
-        private class Seen { public Pawn foe; public int since, reactAt = -1; public bool reacted; }
-        private static readonly Dictionary<Pawn, Seen> seen = new Dictionary<Pawn, Seen>();
+        internal class Seen { public Pawn foe; public int since, reactAt = -1; public bool reacted; }
+        internal static readonly Dictionary<Pawn, Seen> seen = new Dictionary<Pawn, Seen>();
 
         private static readonly HashSet<string> interruptible = new HashSet<string>
             { "Goto", "GotoWander", "Wait", "Wait_Wander", "Wait_MaintainPosture", "Ignite", "TakeInventory", "HaulToCell", "Steal",

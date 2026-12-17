@@ -70,7 +70,7 @@ namespace HSKTacticalAI
         public static int Applied;
 
         // the armour stat walks the whole body and gear (the most expensive part of a near miss): cached per pawn for 250 ticks
-        private static readonly System.Collections.Generic.Dictionary<Pawn, (float armour, int tick)> armourCache = new System.Collections.Generic.Dictionary<Pawn, (float, int)>();
+        internal static readonly System.Collections.Generic.Dictionary<Pawn, (float armour, int tick)> armourCache = new System.Collections.Generic.Dictionary<Pawn, (float, int)>();
 
         private static float Armour(Pawn pawn)
         {

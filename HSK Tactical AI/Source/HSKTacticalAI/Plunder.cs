@@ -28,8 +28,8 @@ namespace HSKTacticalAI
         // performance (Lab: a plunder search up to 24 ms on a big colony): the burnable and wreckable things are listed
         // once per map every 250 ticks (stats such as flammability and market value are the expensive part), and each
         // plunderer picks from the lists
-        private class Targets { public int tick = -9999; public List<Thing> burn = new List<Thing>(); public List<(Building b, float value)> wreck = new List<(Building, float)>(); }
-        private static readonly Dictionary<Map, Targets> targets = new Dictionary<Map, Targets>();
+        internal class Targets { public int tick = -9999; public List<Thing> burn = new List<Thing>(); public List<(Building b, float value)> wreck = new List<(Building, float)>(); }
+        internal static readonly Dictionary<Map, Targets> targets = new Dictionary<Map, Targets>();
 
         // performance (pf6: approach.plunder up to 21 ms): flammability once per def and stuff, not a stat per building per rebuild
         private static readonly Dictionary<(ThingDef, ThingDef), bool> flammable = new Dictionary<(ThingDef, ThingDef), bool>();

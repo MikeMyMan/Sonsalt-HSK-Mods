@@ -33,7 +33,7 @@ namespace HSKTacticalAI
     public static class Grenades
     {
         public static int FragsGiven, SmokesGiven, FragOrders, SmokeOrders;
-        private static readonly HashSet<int> equippedLords = new HashSet<int>();
+        internal static readonly HashSet<int> equippedLords = new HashSet<int>();
 
         private static JobDef throwJob;
         public static JobDef ThrowJob => throwJob ?? (throwJob = DefDatabase<JobDef>.GetNamedSilentFail("OpportunisticAttack"));
@@ -106,7 +106,7 @@ namespace HSKTacticalAI
         }
 
         public static int ShieldFragsGiven, ShieldThrows;
-        private static readonly HashSet<Pawn> shieldKitted = new HashSet<Pawn>();
+        internal static readonly HashSet<Pawn> shieldKitted = new HashSet<Pawn>();
 
         /// <summary>The faction's thrown explosive: frag (Industrial+), else stick bomb.</summary>
         public static ThingDef FragFor(TechLevel tech) =>
@@ -241,7 +241,7 @@ namespace HSKTacticalAI
             return best;
         }
 
-        private static readonly Dictionary<Pawn, int> lastThrow = new Dictionary<Pawn, int>();
+        internal static readonly Dictionary<Pawn, int> lastThrow = new Dictionary<Pawn, int>();
 
         /// <summary>
         /// In the fight: a raider with a frag throws it where the blast catches 2+ defenders, or 1 in cover, from where it

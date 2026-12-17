@@ -210,7 +210,7 @@ namespace HSKTacticalAI
         private static readonly int[][] AimFallback = { new[] { Aimed, Snap }, new[] { Suppress, Snap, Aimed }, new[] { Snap, Aimed } };
 
         /// <summary>Decision per pawn for the burst being started; counted only when the cast really starts.</summary>
-        private static readonly Dictionary<Pawn, string> pending = new Dictionary<Pawn, string>();
+        internal static readonly Dictionary<Pawn, string> pending = new Dictionary<Pawn, string>();
 
         public static void CastStarted(Pawn p, bool started)
         {

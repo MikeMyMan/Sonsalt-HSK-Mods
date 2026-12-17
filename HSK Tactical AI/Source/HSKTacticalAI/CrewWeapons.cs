@@ -455,7 +455,7 @@ namespace HSKTacticalAI
         }
 
         public static int CoverPosts;
-        private static readonly Dictionary<Pawn, (IntVec3 anchor, IntVec3 cell)> coverOf = new Dictionary<Pawn, (IntVec3, IntVec3)>();
+        internal static readonly Dictionary<Pawn, (IntVec3 anchor, IntVec3 cell)> coverOf = new Dictionary<Pawn, (IntVec3, IntVec3)>();
 
         /// <summary>A bearer's spot: 3 back and 5 to his side of the gun (or gunner), 3.5-9 cells off, 2.5+ from the crew, in cover.</summary>
         private static IntVec3 CoverPost(Pawn bearer, CswTeam t, IntVec3 anchor, IntVec3 objective, Map map)

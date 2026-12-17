@@ -17,7 +17,7 @@ namespace HSKTacticalAI
     public static class CoverCarry
     {
         public static int Covers, Shots, Moves;
-        private static readonly Dictionary<Pawn, Pawn> carrierOf = new Dictionary<Pawn, Pawn>();   // coverer -> carrier
+        internal static readonly Dictionary<Pawn, Pawn> carrierOf = new Dictionary<Pawn, Pawn>();   // coverer -> carrier
 
         public static bool Carrying(Pawn p) => p != null && p.Spawned && !p.Downed && p.carryTracker?.CarriedThing is Pawn c && c.Downed;
 

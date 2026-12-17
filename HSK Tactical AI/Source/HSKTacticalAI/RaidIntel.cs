@@ -27,8 +27,8 @@ namespace HSKTacticalAI
     {
         public static int Escalated, Letters, Informants, IntentsRolled;
         public static string LastLetterLine = "";
-        private static readonly Dictionary<int, (RaidIntent intent, int tick)> pending = new Dictionary<int, (RaidIntent, int)>();
-        private static readonly HashSet<IncidentParms> scaled = new HashSet<IncidentParms>();
+        internal static readonly Dictionary<int, (RaidIntent intent, int tick)> pending = new Dictionary<int, (RaidIntent, int)>();
+        internal static readonly HashSet<IncidentParms> scaled = new HashSet<IncidentParms>();
 
         private static bool Applies(IncidentParms parms) =>
             parms?.faction != null && parms.target is Map map && map.IsPlayerHome && parms.faction.HostileTo(Faction.OfPlayer)
@@ -83,8 +83,8 @@ namespace HSKTacticalAI
 
         public static RaidIntent PeekIntent(Faction f) => f != null && pending.TryGetValue(f.loadID, out var p) ? p.intent : RaidIntent.Plunder;
 
-        private static readonly Dictionary<int, RaidIntent> byLord = new Dictionary<int, RaidIntent>();
-        private static readonly Dictionary<int, int> noDefendersSince = new Dictionary<int, int>();
+        internal static readonly Dictionary<int, RaidIntent> byLord = new Dictionary<int, RaidIntent>();
+        internal static readonly Dictionary<int, int> noDefendersSince = new Dictionary<int, int>();
         public static int Captives, PunitiveExits, KidnapJobs, PunitiveTransitionsRemoved, SlavingTransitionsRemoved, KidnapNoExit, KidnapNoVictim, KidnapInFire;
 
         /// <summary>The raid's intent, the same on every re-plan of the same lord.</summary>

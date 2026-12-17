@@ -22,7 +22,7 @@ namespace HSKTacticalAI
     public static class GasRaid
     {
         public static int MasksGiven, ToxGiven, FireGiven, GasThrows, FireThrows;
-        private static readonly HashSet<int> kitted = new HashSet<int>();
+        internal static readonly HashSet<int> kitted = new HashSet<int>();
 
         public static bool IsTox(ThingDef d) => d != null && d.defName.Contains("GrenadeTox");
         public static bool IsFire(ThingDef d) => d != null && (d.defName.Contains("Molotov") || d.defName == "Weapon_GrenadeFlame");
