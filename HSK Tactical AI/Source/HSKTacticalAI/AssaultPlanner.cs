@@ -273,6 +273,9 @@ namespace HSKTacticalAI
                 plan.createdTick = plan.saved.createdTick;
                 plan.startCount = Mathf.Max(plan.saved.startCount, pawns.Count);
                 plan.lostBefore = Mathf.Max(0, plan.saved.lost);
+                plan.pressOnTicks = Mathf.Max(0, plan.saved.pressOnTicks);   // momentum: its time limit and the raid memory carry over
+                plan.pressedOn = plan.pressOnTicks > 0;
+                plan.pressOnBroken = plan.saved.pressOnBroken;
                 // it has its kit: the once-per-raid hand-outs and loadout changes are not repeated on every load
                 int id = lord.loadID;
                 BreachKit.equippedLords.Add(id); BreachKit.meansChecked.Add(id); Grenades.equippedLords.Add(id); GasRaid.kitted.Add(id);

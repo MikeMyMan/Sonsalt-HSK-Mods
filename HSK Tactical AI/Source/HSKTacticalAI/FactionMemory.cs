@@ -106,6 +106,8 @@ namespace HSKTacticalAI
         public int createdTick, startCount, lost, goal, intent, hHourTick = -1, standoffTick = -1, withdrawTick = -1;
         public int defendersDown;   // 0.5.0: defenders already dead or downed (a plan made again only remembers the standing)
         public int cause;           // 0.5.0: WithdrawCause of a raid that was leaving
+        public int pressOnTicks;    // 0.5.0: how long the raid has pressed on (Momentum; its time limit and the raid memory)
+        public bool pressOnBroken;  // ... and whether the defence came back and ended it
         public bool handedBack;
 
         public void ExposeData()
@@ -119,6 +121,8 @@ namespace HSKTacticalAI
             Scribe_Values.Look(ref standoffTick, "standoffTick", -1);
             Scribe_Values.Look(ref defendersDown, "defendersDown", 0);
             Scribe_Values.Look(ref cause, "cause", 0);
+            Scribe_Values.Look(ref pressOnTicks, "pressOnTicks", 0);
+            Scribe_Values.Look(ref pressOnBroken, "pressOnBroken", false);
             Scribe_Values.Look(ref withdrawTick, "withdrawTick", -1);
             Scribe_Values.Look(ref handedBack, "handedBack");
         }
@@ -224,6 +228,7 @@ namespace HSKTacticalAI
                     raids[plan.lordId] = new RaidRecord
                     {
                         defendersDown = defDown, cause = (int)plan.withdrawCause,
+                        pressOnTicks = plan.pressOnTicks, pressOnBroken = plan.pressOnBroken,
                         createdTick = plan.createdTick, startCount = plan.startCount, lost = lost, goal = (int)plan.goal, intent = (int)plan.intent,
                         hHourTick = plan.phase == PlanPhase.Assault ? plan.hHourTick : -1,
                         standoffTick = plan.mode == PlanMode.Standoff ? plan.standoffTick : -1,
@@ -286,6 +291,11 @@ namespace HSKTacticalAI
             int lost = plan.members.Count(m => m.Dead || m.IsPrisoner || m.Faction != plan.faction || (m.Downed && m.MapHeld == plan.map));
             float defDown = AssaultPlanner.DefendersDownShare(plan);   // 0.5.0: of the defenders remembered at planning (was a head count within 40 cells)
             bool success = defDown >= 0.5f;
+            // 0.5.0 (Momentum): a raid that met so little resistance that it pressed on, kept that up until it left (the
+            // defence did not come back) and was not beaten has had its way - whatever it left for (loot, captives, the
+            // vanilla timer, ammunition). Without this a quiet walk-over with few defenders down was "inconclusive".
+            bool pressedThrough = plan.pressedOn && !plan.pressOnBroken && !plan.BeatenInCombat && lost < n * 0.4f;
+            if (pressedThrough) success = true;
             // 0.5.0: a withdrawal is a failure only when the raid was beaten (losses, or too weak at H-hour) - it was any
             // planned withdrawal, so a raid that left with its loot or ran out of ammunition taught its faction that the
             // approach had failed
@@ -293,7 +303,8 @@ namespace HSKTacticalAI
             mem.raids++;
             mem.lastRaidTick = Find.TickManager.TicksGame;
             plan.memoryOutcome = (success ? "success" : failed ? "failed" : "inconclusive") + ", " + plan.mode + (plan.withdrawCause != WithdrawCause.None ? ", left: " + plan.withdrawCause : "") + ", lost " + lost + "/" + n + ", escaped " + escaped
-                                 + ", defenders down " + Mathf.RoundToInt(defDown * 100f) + "%";
+                                 + ", defenders down " + Mathf.RoundToInt(defDown * 100f) + "%"
+                                 + (plan.pressedOn ? ", pressed on " + plan.pressOnTicks + " ticks" + (plan.pressOnBroken ? " (stopped)" : "") : "");
             // what the faction knows even with no survivors: how many went, how many didn't come back, and anger (escalation:
             // bigger raids for a while after a beating, relaxing after a raid that went their way - Raid Tactics idea)
             mem.lastStrength = n;
