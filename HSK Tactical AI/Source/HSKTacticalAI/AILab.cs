@@ -1012,30 +1012,35 @@ namespace HSKTacticalAI
         /// </summary>
         private bool SpawnTurret(ThingDef td, ThingDef battery, IntVec3 cell, Rot4 rot, HashSet<IntVec3> taken, Func<IntVec3, bool> batteryOk)
         {
+            taken.Add(cell);
+            // the battery first (verification run v050, 2026-12-17: spawned after its turret, every turret had already
+            // connected to the first battery placed - one 1000 Wd battery for four 700 W turrets, flat after ~21k ticks,
+            // the other batteries idle). A turret spawned next to its own battery connects to it, the nearest transmitter.
+            bool powered = battery == null;
+            if (battery != null)
+                foreach (IntVec3 b in GenRadial.RadialCellsAround(cell, 3f, false))
+                {
+                    if (batteryOk != null && !batteryOk(b)) continue;
+                    CellRect foot = GenAdj.OccupiedRect(b, Rot4.North, battery.size);
+                    bool free = true;
+                    foreach (IntVec3 f in foot) if (!FreeCell(map, f) || taken.Contains(f)) { free = false; break; }
+                    if (!free) continue;
+                    Thing bat = ThingMaker.MakeThing(battery, battery.MadeFromStuff ? GenStuff.DefaultStuffFor(battery) : null);
+                    if (bat.def.CanHaveFaction) bat.SetFaction(Faction.OfPlayer);
+                    GenSpawn.Spawn(bat, b, map, Rot4.North);
+                    bat.TryGetComp<CompPowerBattery>()?.SetStoredEnergyPct(1f);
+                    labBatteries.Add(bat);
+                    foreach (IntVec3 f in foot) taken.Add(f);
+                    powered = true;
+                    break;
+                }
             Thing t = ThingMaker.MakeThing(td, td.MadeFromStuff ? GenStuff.DefaultStuffFor(td) : null);
             if (t.def.CanHaveFaction) t.SetFaction(Faction.OfPlayer);
             GenSpawn.Spawn(t, cell, map, rot);
-            taken.Add(cell);
             if (t is Building_Turret bt) labTurrets.Add(bt);
             turretsPlaced++;
             LoadCETurret(t);
-            if (battery == null) return true;
-            foreach (IntVec3 b in GenRadial.RadialCellsAround(cell, 3f, false))
-            {
-                if (batteryOk != null && !batteryOk(b)) continue;
-                CellRect foot = GenAdj.OccupiedRect(b, Rot4.North, battery.size);
-                bool free = true;
-                foreach (IntVec3 f in foot) if (!FreeCell(map, f) || taken.Contains(f)) { free = false; break; }
-                if (!free) continue;
-                Thing bat = ThingMaker.MakeThing(battery, battery.MadeFromStuff ? GenStuff.DefaultStuffFor(battery) : null);
-                if (bat.def.CanHaveFaction) bat.SetFaction(Faction.OfPlayer);
-                GenSpawn.Spawn(bat, b, map, Rot4.North);
-                bat.TryGetComp<CompPowerBattery>()?.SetStoredEnergyPct(1f);
-                labBatteries.Add(bat);
-                foreach (IntVec3 f in foot) taken.Add(f);
-                return true;
-            }
-            return false;
+            return powered;
         }
 
         /// <summary>`batteryTopUp`: every 2500 ticks the Lab's batteries that still stand are refilled (the colony's generators).</summary>
@@ -2155,6 +2160,10 @@ namespace HSKTacticalAI
                 ["raidEdge"] = entryEdge,
                 ["outworks"] = outworks,
                 ["batteryTopUps"] = batteryTopUps,
+                ["outworksSeen"] = Outworks.Seen,
+                ["outworkJobs"] = Outworks.Jobs,
+                ["outworkHolds"] = Outworks.Holds,
+                ["outworksSilenced"] = Outworks.Silenced,
                 ["turretsReady"] = TurretsReady(),
                 ["turretStates"] = TurretStates(),
                 ["turretDef"] = turretDefUsed,
