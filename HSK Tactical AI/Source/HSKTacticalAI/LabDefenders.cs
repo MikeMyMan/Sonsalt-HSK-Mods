@@ -150,6 +150,9 @@ namespace HSKTacticalAI
             DoorMoves++;
         }
 
+        /// <summary>Drafted, ordered goto (the Lab's work start sends the colonists to their posts with it).</summary>
+        public static void OrderGoto(Pawn d, IntVec3 c) => Order(d, c);
+
         private static void Order(Pawn d, IntVec3 c)
         {
             if (d.drafter != null && !d.drafter.Drafted) d.drafter.Drafted = true;

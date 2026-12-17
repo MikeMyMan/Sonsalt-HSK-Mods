@@ -57,6 +57,19 @@ namespace HSKTacticalAI
     /// last reasons), "pressOnHeldExits" (planner ticks in which a raid would have left and did not),
     /// "opportunityJobs", "captureJobs", "doorJobs", "pressOnChases", "pressOnHotWays", "siegeAssaults", and
     /// "defendersCollapsed" (how many the Lab downed).
+    ///
+    /// Realistic bases (Martin's colony screenshots, 2026-12-17: real bases are large, double-walled, with outworks, and
+    /// their colonists are at work when the raid comes):
+    ///   "scenario": "castle"       a 45x45 compound: outer wall with a door in each side, inner wall 4 cells in with its
+    ///                              doors offset by 8 cells (the ring corridor between the walls is a second killing ground),
+    ///                              a roofed house, stockpile and workshops inside, four outworks just beyond the outer
+    ///                              corners (a turret behind sandbags with a battery). Turrets: `turrets` (-1 = 4 here in
+    ///                              either sizing), in the outworks first, the rest on the inner corners.
+    ///   "defenderStart": "work"    colonists start undrafted at work spots inside the base and are drafted
+    ///                              `alertDelayTicks` (600) into the raid, then run to their posts ("posts" = as before)
+    ///   "raidEdge": "random"       the raid's entry edge: east (as before) | north | south | west | random (by seed)
+    ///   "batteryTopUp": true       the Lab's batteries are refilled every 2500 ticks (stand-in for generators)
+    /// Results gain "defenderStart", "alertTick", "raidEdge", "outworks", "batteryTopUps".
     /// </summary>
     public class LabConfig
     {
@@ -94,6 +107,13 @@ namespace HSKTacticalAI
         public bool stripBreachMeans = false;  // take away the raid's own wall-breaking means before planning (breach kit tests)
         public int defenderCollapseTick = -1;  // this many ticks into the raid the defence collapses: all but defenderCollapseKeep are downed (Momentum tests)
         public int defenderCollapseKeep = 1;   // ... how many stay standing
+        // realistic bases (0.5.0, Martin's colony screenshots 2026-12-17)
+        public string defenderStart = "posts"; // posts: drafted at their firing positions from the start (as before) | work: undrafted at
+                                               // work spots inside the base, drafted alertDelayTicks into the raid, then they run to their posts
+        public int alertDelayTicks = 600;      // work start: ticks from the raid's arrival to the draft
+        public string raidEdge = "east";       // east (as before) | north | south | west | random (by seed): the edge the raid walks in from
+        public bool batteryTopUp = true;       // the Lab's batteries are refilled every 2500 ticks (a stand-in for the colony's generators:
+                                               // a single charged battery ran flat after ~20k ticks and the turrets went dark)
     }
 
     /// <summary>
@@ -326,7 +346,7 @@ namespace HSKTacticalAI
             var cfg = AILab.Config;
             if (ColonySizing(cfg)) cfg.defenders = Math.Max(1, cfg.colonyDefenders);   // the scenario builders place `defenders` positions
             center = FindOpenCenter();
-            var area = CellRect.CenteredOn(center, cfg.scenario == "village" ? 30 : 22).ClipInsideMap(map);
+            var area = CellRect.CenteredOn(center, cfg.scenario == "village" ? 30 : cfg.scenario == "castle" ? 32 : 22).ClipInsideMap(map);
             ClearArea(area);
             ThingDef stuffWall = GenStuff.DefaultStuffFor(ThingDefOf.Wall);
             ThingDef sandbags = DefDatabase<ThingDef>.GetNamedSilentFail("Sandbags");
@@ -717,6 +737,10 @@ namespace HSKTacticalAI
                     }
                 notes += "homestead livestock=" + livestock.Count + " ";
             }
+            else if (cfg.scenario == "castle")
+            {
+                BuildCastle(cfg, positions, stuffWall, sandbags);
+            }
             else if (cfg.scenario == "open")
             {
                 for (int dz = -6; dz <= 6; dz++)
@@ -750,7 +774,7 @@ namespace HSKTacticalAI
             }
             if (ColonySizing(cfg)) FillPositions(positions, cfg.defenders);   // scenarios with fewer firing positions than colonists
             SpawnDefenders(positions);
-            PlaceTurrets(cfg, positions);
+            if (cfg.scenario != "castle") PlaceTurrets(cfg, positions);   // the castle places its own (outworks)
             PlaceTraps(cfg);
             notes += "center=" + center + " start=" + (Find.Scenario?.name ?? "?") + " ";
             TacticalAIMod.Settings.smartBreaching = cfg.aiEnabled;   // A/B switch, this run only (not saved)
@@ -928,20 +952,7 @@ namespace HSKTacticalAI
             if (want <= 0) return;
             try
             {
-                ThingDef td = string.IsNullOrEmpty(cfg.turretDef) ? null : DefDatabase<ThingDef>.GetNamedSilentFail(cfg.turretDef);
-                if (td == null) td = DefDatabase<ThingDef>.GetNamedSilentFail("Turret_MiniTurret");
-                if (td == null)
-                    td = DefDatabase<ThingDef>.AllDefs
-                        .Where(d => d.building != null && d.building.turretGunDef != null && !d.building.IsMortar && d.thingClass != null && typeof(Building_Turret).IsAssignableFrom(d.thingClass)
-                                    && d.size.x == 1 && d.size.z == 1 && (d.comps == null || !d.comps.Any(c => c.compClass == typeof(CompMannable))))
-                        .OrderBy(d => d.BaseMarketValue).ThenBy(d => d.defName).FirstOrDefault();
-                if (td == null) { notes += "turrets=noDef "; return; }
-                turretDefUsed = td.defName;
-                bool needsPower = td.comps != null && td.comps.Any(c => c.compClass != null && typeof(CompPowerTrader).IsAssignableFrom(c.compClass));
-                ThingDef battery = !needsPower ? null
-                    : DefDatabase<ThingDef>.GetNamedSilentFail("Battery")
-                      ?? DefDatabase<ThingDef>.AllDefs.Where(d => d.comps != null && d.comps.Any(c => c.compClass == typeof(CompPowerBattery)))
-                                              .OrderBy(d => d.size.x * d.size.z).ThenBy(d => d.defName).FirstOrDefault();
+                if (!ResolveTurretDefs(cfg, out ThingDef td, out ThingDef battery, out bool needsPower)) return;
                 var taken = new HashSet<IntVec3>(positions);
                 for (int i = 0; i < want; i++)
                 {
@@ -963,36 +974,176 @@ namespace HSKTacticalAI
                         if (FreeCell(map, c) && !taken.Contains(c)) cell = c;
                     }
                     if (!cell.IsValid) { notes += "turretNoCell(row " + row + ") "; continue; }
-                    Thing t = ThingMaker.MakeThing(td, td.MadeFromStuff ? GenStuff.DefaultStuffFor(td) : null);
-                    if (t.def.CanHaveFaction) t.SetFaction(Faction.OfPlayer);
-                    GenSpawn.Spawn(t, cell, map, Rot4.East);
-                    taken.Add(cell);
-                    if (t is Building_Turret bt) labTurrets.Add(bt);
-                    turretsPlaced++;
-                    LoadCETurret(t);
-                    if (battery == null) continue;
-                    // the battery: the nearest free footprint within 3 cells, not east of the turret (not in its field of fire)
-                    bool powered = false;
-                    foreach (IntVec3 b in GenRadial.RadialCellsAround(cell, 3f, false))
-                    {
-                        if (b.x > cell.x) continue;
-                        CellRect foot = GenAdj.OccupiedRect(b, Rot4.North, battery.size);
-                        bool free = true;
-                        foreach (IntVec3 f in foot) if (!FreeCell(map, f) || taken.Contains(f)) { free = false; break; }
-                        if (!free) continue;
-                        Thing bat = ThingMaker.MakeThing(battery, battery.MadeFromStuff ? GenStuff.DefaultStuffFor(battery) : null);
-                        if (bat.def.CanHaveFaction) bat.SetFaction(Faction.OfPlayer);
-                        GenSpawn.Spawn(bat, b, map, Rot4.North);
-                        bat.TryGetComp<CompPowerBattery>()?.SetStoredEnergyPct(1f);
-                        foreach (IntVec3 f in foot) taken.Add(f);
-                        powered = true;
-                        break;
-                    }
-                    if (!powered) notes += "turretNoBattery(row " + row + ") ";
+                    // the battery: not east of the turret (not in its field of fire)
+                    if (!SpawnTurret(td, battery, cell, Rot4.East, taken, b => b.x <= cell.x)) notes += "turretNoBattery(row " + row + ") ";
                 }
                 notes += "turrets=" + turretsPlaced + "x" + td.defName + (battery != null ? "+" + battery.defName : needsPower ? "+noBatteryDef" : "") + " ";
             }
             catch (Exception e) { notes += "turretFail=" + e.GetType().Name + ":" + e.Message + " "; }
+        }
+
+        private readonly List<Thing> labBatteries = new List<Thing>();
+        private int batteryTopUps;
+
+        /// <summary>The turret def (`turretDef`, else the mini-turret, else the cheapest 1x1 unmanned gun turret) and the battery it needs.</summary>
+        private bool ResolveTurretDefs(LabConfig cfg, out ThingDef td, out ThingDef battery, out bool needsPower)
+        {
+            battery = null; needsPower = false;
+            td = string.IsNullOrEmpty(cfg.turretDef) ? null : DefDatabase<ThingDef>.GetNamedSilentFail(cfg.turretDef);
+            if (td == null) td = DefDatabase<ThingDef>.GetNamedSilentFail("Turret_MiniTurret");
+            if (td == null)
+                td = DefDatabase<ThingDef>.AllDefs
+                    .Where(d => d.building != null && d.building.turretGunDef != null && !d.building.IsMortar && d.thingClass != null && typeof(Building_Turret).IsAssignableFrom(d.thingClass)
+                                && d.size.x == 1 && d.size.z == 1 && (d.comps == null || !d.comps.Any(c => c.compClass == typeof(CompMannable))))
+                    .OrderBy(d => d.BaseMarketValue).ThenBy(d => d.defName).FirstOrDefault();
+            if (td == null) { notes += "turrets=noDef "; return false; }
+            turretDefUsed = td.defName;
+            needsPower = td.comps != null && td.comps.Any(c => c.compClass != null && typeof(CompPowerTrader).IsAssignableFrom(c.compClass));
+            battery = !needsPower ? null
+                : DefDatabase<ThingDef>.GetNamedSilentFail("Battery")
+                  ?? DefDatabase<ThingDef>.AllDefs.Where(d => d.comps != null && d.comps.Any(c => c.compClass == typeof(CompPowerBattery)))
+                                          .OrderBy(d => d.size.x * d.size.z).ThenBy(d => d.defName).FirstOrDefault();
+            return true;
+        }
+
+        /// <summary>
+        /// One turret at `cell` (CE magazine filled) and, if it needs power, a charged battery on the nearest free footprint
+        /// within 3 cells that `batteryOk` allows (it connects by itself: within 6 cells). False: no room for the battery.
+        /// </summary>
+        private bool SpawnTurret(ThingDef td, ThingDef battery, IntVec3 cell, Rot4 rot, HashSet<IntVec3> taken, Func<IntVec3, bool> batteryOk)
+        {
+            Thing t = ThingMaker.MakeThing(td, td.MadeFromStuff ? GenStuff.DefaultStuffFor(td) : null);
+            if (t.def.CanHaveFaction) t.SetFaction(Faction.OfPlayer);
+            GenSpawn.Spawn(t, cell, map, rot);
+            taken.Add(cell);
+            if (t is Building_Turret bt) labTurrets.Add(bt);
+            turretsPlaced++;
+            LoadCETurret(t);
+            if (battery == null) return true;
+            foreach (IntVec3 b in GenRadial.RadialCellsAround(cell, 3f, false))
+            {
+                if (batteryOk != null && !batteryOk(b)) continue;
+                CellRect foot = GenAdj.OccupiedRect(b, Rot4.North, battery.size);
+                bool free = true;
+                foreach (IntVec3 f in foot) if (!FreeCell(map, f) || taken.Contains(f)) { free = false; break; }
+                if (!free) continue;
+                Thing bat = ThingMaker.MakeThing(battery, battery.MadeFromStuff ? GenStuff.DefaultStuffFor(battery) : null);
+                if (bat.def.CanHaveFaction) bat.SetFaction(Faction.OfPlayer);
+                GenSpawn.Spawn(bat, b, map, Rot4.North);
+                bat.TryGetComp<CompPowerBattery>()?.SetStoredEnergyPct(1f);
+                labBatteries.Add(bat);
+                foreach (IntVec3 f in foot) taken.Add(f);
+                return true;
+            }
+            return false;
+        }
+
+        /// <summary>`batteryTopUp`: every 2500 ticks the Lab's batteries that still stand are refilled (the colony's generators).</summary>
+        private void TopUpBatteries(int now)
+        {
+            if (!AILab.Config.batteryTopUp || labBatteries.Count == 0 || (now - raidStartTick) % 2500 != 0) return;
+            foreach (Thing b in labBatteries)
+            {
+                if (b == null || b.Destroyed || !b.Spawned) continue;
+                b.TryGetComp<CompPowerBattery>()?.SetStoredEnergyPct(1f);
+            }
+            batteryTopUps++;
+        }
+
+        // ---------------- castle (realistic base, 2026-12-17) ----------------
+
+        private int outworks;
+
+        /// <summary>
+        /// Martin's castle-type colonies: a 45x45 compound, outer wall (doors in the middle of each side), inner wall 4 cells
+        /// in (doors offset 8 cells along the side, so the ring corridor between the walls has to be crossed under the inner
+        /// wall's fire), a roofed house, stockpile and workshops inside, four outworks on the diagonals 28 cells out (turret
+        /// behind sandbags with its battery). Posts: 2 cells inside each inner door behind sandbags, then the inner corners
+        /// of the ring corridor.
+        /// </summary>
+        private void BuildCastle(LabConfig cfg, List<IntVec3> positions, ThingDef stuffWall, ThingDef sandbags)
+        {
+            var outer = CellRect.CenteredOn(center, 22);
+            var inner = CellRect.CenteredOn(center, 18);
+            ThingDef doorStuff = GenStuff.DefaultStuffFor(ThingDefOf.Door);
+            // outer wall: doors in the middle of each side
+            var outerDoors = new HashSet<IntVec3> { new IntVec3(outer.maxX, 0, center.z), new IntVec3(outer.minX, 0, center.z), new IntVec3(center.x, 0, outer.maxZ), new IntVec3(center.x, 0, outer.minZ) };
+            foreach (IntVec3 c in outer.EdgeCells) { if (!outerDoors.Contains(c)) Place(ThingDefOf.Wall, c, stuffWall); }
+            foreach (IntVec3 d in outerDoors) Place(ThingDefOf.Door, d, doorStuff);
+            // inner wall: doors offset 8 cells along each side (east north of centre, west south, north west, south east)
+            var innerDoors = new List<IntVec3> { new IntVec3(inner.maxX, 0, center.z + 8), new IntVec3(inner.minX, 0, center.z - 8), new IntVec3(center.x - 8, 0, inner.maxZ), new IntVec3(center.x + 8, 0, inner.minZ) };
+            var innerDoorSet = new HashSet<IntVec3>(innerDoors);
+            foreach (IntVec3 c in inner.EdgeCells) { if (!innerDoorSet.Contains(c)) Place(ThingDefOf.Wall, c, stuffWall); }
+            foreach (IntVec3 d in innerDoors) Place(ThingDefOf.Door, d, doorStuff);
+            // posts: 2 cells inside each inner door, sandbags 1 cell inside it (not in the doorway)
+            foreach (IntVec3 d in innerDoors)
+            {
+                IntVec3 inward = new IntVec3(Math.Sign(center.x - d.x) * (d.x == inner.maxX || d.x == inner.minX ? 1 : 0), 0, Math.Sign(center.z - d.z) * (d.z == inner.maxZ || d.z == inner.minZ ? 1 : 0));
+                IntVec3 side = new IntVec3(inward.z, 0, inward.x);
+                if (sandbags != null) { Place(sandbags, d + inward * 2 + side); Place(sandbags, d + inward * 2 - side); }
+                if (positions.Count < cfg.defenders) positions.Add(d + inward * 3 + side);
+                if (positions.Count < cfg.defenders) positions.Add(d + inward * 3 - side);
+            }
+            // house (roofed, stone) north-east of the centre; stockpile and workshops south-west; solar generator inside
+            var house = CellRect.CenteredOn(center + new IntVec3(6, 0, 6), 3);
+            foreach (IntVec3 c in house)
+            {
+                map.roofGrid.SetRoof(c, RoofDefOf.RoofConstructed);
+                if (house.EdgeCells.Contains(c) && c != new IntVec3(house.CenterCell.x, 0, house.minZ)) Place(ThingDefOf.Wall, c, stuffWall);
+            }
+            Place(ThingDefOf.Door, new IntVec3(house.CenterCell.x, 0, house.minZ), doorStuff);
+            var loot = new (string def, int n)[] { ("Silver", 1000), ("ComponentIndustrial", 25), ("MedicineIndustrial", 20), ("MealSurvivalPack", 40), ("Steel", 500) };
+            for (int i = 0; i < loot.Length; i++)
+            {
+                ThingDef d = DefDatabase<ThingDef>.GetNamedSilentFail(loot[i].def);
+                if (d == null) continue;
+                Thing t = ThingMaker.MakeThing(d);
+                t.stackCount = Math.Min(loot[i].n, d.stackLimit);
+                GenPlace.TryPlaceThing(t, new IntVec3(center.x - 10 + i * 2, 0, center.z - 6), map, ThingPlaceMode.Near);
+            }
+            string[] shops = { "TableMachining", "ElectricSmithy", "SolarGenerator" };
+            for (int i = 0; i < shops.Length; i++)
+            {
+                ThingDef d = DefDatabase<ThingDef>.GetNamedSilentFail(shops[i]);
+                if (d == null) continue;
+                try { Place(d, new IntVec3(center.x - 10 + i * 5, 0, center.z - 11), d.MadeFromStuff ? ThingDefOf.Steel : null); } catch { }
+            }
+            // turrets: outworks on the diagonals first, the rest on the inner wall's inside corners
+            int want = cfg.turrets >= 0 ? cfg.turrets : 4;
+            if (want > 0 && ResolveTurretDefs(cfg, out ThingDef td, out ThingDef battery, out bool needsPower))
+            {
+                var taken = new HashSet<IntVec3>(positions);
+                var diag = new[] { new IntVec3(1, 0, 1), new IntVec3(1, 0, -1), new IntVec3(-1, 0, -1), new IntVec3(-1, 0, 1) };
+                for (int i = 0; i < want; i++)
+                {
+                    if (i < 4)
+                    {
+                        IntVec3 dir = diag[i];
+                        IntVec3 cell = CellFinder.StandableCellNear(center + new IntVec3(dir.x * 27, 0, dir.z * 27), map, 2f);   // 5 cells beyond the outer corner
+                        if (!cell.IsValid || !FreeCell(map, cell)) { notes += "outworkNoCell(" + i + ") "; continue; }
+                        // sandbags on the outward three sides, battery on the inward side
+                        if (sandbags != null)
+                            foreach (IntVec3 o in GenAdj.AdjacentCells)
+                            {
+                                IntVec3 s = cell + o;
+                                bool outward = o.x == dir.x || o.z == dir.z;
+                                if (outward && FreeCell(map, s)) { Place(sandbags, s); taken.Add(s); }
+                            }
+                        SpawnTurret(td, battery, cell, Rot4.East, taken, b => (b.x - cell.x) * dir.x <= 0 && (b.z - cell.z) * dir.z <= 0);
+                        outworks++;
+                    }
+                    else
+                    {
+                        IntVec3 dir = diag[(i - 4) % 4];
+                        IntVec3 cell = new IntVec3(dir.x > 0 ? inner.maxX - 1 : inner.minX + 1, 0, dir.z > 0 ? inner.maxZ - 1 : inner.minZ + 1);
+                        if (!FreeCell(map, cell)) continue;
+                        SpawnTurret(td, battery, cell, Rot4.East, taken, b => inner.ContractedBy(1).Contains(b));
+                    }
+                }
+                notes += "turrets=" + turretsPlaced + "x" + td.defName + (battery != null ? "+" + battery.defName : needsPower ? "+noBatteryDef" : "") + " ";
+            }
+            killZone = CellRect.Empty;
+            notes += "castle outworks=" + outworks + " ";
         }
 
         /// <summary>Combat Extended turrets start with an empty magazine: fill it (reflection, CE stays optional).</summary>
@@ -1067,6 +1218,8 @@ namespace HSKTacticalAI
             var existing = map.mapPawns.FreeColonistsSpawned.ToList();
             ThingDef weapon = PickWeapon(cfg.defenderWeapon);
             notes += "weapon=" + (weapon?.defName ?? "none") + " ";
+            bool atWork = WorkStart(cfg);
+            var workSpots = atWork ? WorkSpots(positions, positions.Count) : null;
             for (int i = 0; i < positions.Count; i++)
             {
                 Pawn p = null;
@@ -1082,7 +1235,9 @@ namespace HSKTacticalAI
                     if (!g.WorkTagIsDisabled(WorkTags.Violent)) p = g;
                 }
                 if (p == null) continue;
-                GenSpawn.Spawn(p, positions[i], map);
+                IntVec3 spawnAt = atWork && i < workSpots.Count ? workSpots[i] : positions[i];
+                GenSpawn.Spawn(p, spawnAt, map);
+                postOf[p] = positions[i];
                 if (weapon != null)
                 {
                     p.equipment.DestroyAllEquipment();
@@ -1093,9 +1248,10 @@ namespace HSKTacticalAI
                 if (!string.IsNullOrEmpty(cfg.defenderTier) && !ApplyTier(p, cfg.defenderTier) && i == 0) notes += "unknownTier=" + cfg.defenderTier + " ";
                 var sk = p.skills?.GetSkill(SkillDefOf.Shooting);
                 if (sk != null) sk.Level = cfg.defenderShooting;
-                if (p.drafter != null) p.drafter.Drafted = true;
+                if (p.drafter != null) p.drafter.Drafted = !atWork;
                 defenders.Add(p);
             }
+            if (atWork) notes += "defenderStart=work (" + workSpots.Count + " spots, alert after " + cfg.alertDelayTicks + ") ";
             // everything else that could distract the raid is removed: remaining starting colonists, the scenario's
             // animals, and friendly visitors (only the defenders and the raid remain)
             foreach (var e in existing) if (e.Spawned) e.DeSpawn();
@@ -1106,6 +1262,79 @@ namespace HSKTacticalAI
                 bool visitor = p.Faction != null && !p.Faction.HostileTo(Faction.OfPlayer) && p.RaceProps.Humanlike;
                 if ((ours || visitor) && p.Spawned) p.DeSpawn();
             }
+        }
+
+        // ---------------- defenders at work, raid edge (realistic bases, 2026-12-17) ----------------
+
+        private readonly Dictionary<Pawn, IntVec3> postOf = new Dictionary<Pawn, IntVec3>();
+        private int alertTick = -1;
+
+        private static bool WorkStart(LabConfig cfg) => string.Equals(cfg.defenderStart, "work", StringComparison.OrdinalIgnoreCase);
+
+        /// <summary>
+        /// Where the colonists are when the raid comes: random cells (by seed) within 16 of the centre that they can walk
+        /// to their posts from, roofed cells (rooms) preferred, at least 2 cells apart.
+        /// </summary>
+        private List<IntVec3> WorkSpots(List<IntVec3> posts, int want)
+        {
+            var rnd = new System.Random(AILab.Config.seed * 6151 + 17);
+            var walk = TraverseParms.For(TraverseMode.PassDoors);
+            IntVec3 anchor = posts.Count > 0 ? posts[0] : center;
+            var cells = GenRadial.RadialCellsAround(center, 16f, true)
+                .Where(c => c.InBounds(map) && c.Standable(map) && c.GetFirstBuilding(map) == null && !posts.Contains(c)
+                            && map.reachability.CanReach(c, anchor, PathEndMode.OnCell, walk))
+                .OrderBy(c => (c.Roofed(map) ? 0 : 1000) + rnd.Next(1000)).ToList();
+            var spots = new List<IntVec3>();
+            foreach (IntVec3 c in cells)
+            {
+                if (spots.Count >= want) break;
+                if (spots.Any(o => o.DistanceTo(c) < 2f)) continue;
+                spots.Add(c);
+            }
+            return spots;
+        }
+
+        /// <summary>Work start: `alertDelayTicks` into the raid the colonists are drafted and run to their posts.</summary>
+        private void Alert(int now)
+        {
+            var cfg = AILab.Config;
+            if (alertTick >= 0 || !WorkStart(cfg) || now - raidStartTick < cfg.alertDelayTicks) return;
+            alertTick = now - raidStartTick;
+            foreach (Pawn d in defenders)
+            {
+                if (!d.Spawned || d.Dead || d.Downed || !postOf.TryGetValue(d, out IntVec3 post)) continue;
+                LabDefenders.OrderGoto(d, post);
+            }
+        }
+
+        private IntVec3 entryCached = IntVec3.Invalid;
+        private string entryEdge = "";
+
+        /// <summary>The cell the raid walks in from: on the `raidEdge` edge, as near the centre's line as a reachable cell is.</summary>
+        private IntVec3 EntryCell()
+        {
+            if (entryCached.IsValid) return entryCached;
+            string e = (AILab.Config.raidEdge ?? "east").ToLowerInvariant();
+            if (e == "random") e = new[] { "east", "north", "south", "west" }[new System.Random(AILab.Config.seed * 7919 + 11).Next(4)];
+            entryEdge = e;
+            entryCached = EdgeCell(e);
+            if (!entryCached.IsValid && e != "east") { entryEdge = "east"; entryCached = EdgeCell("east"); }
+            return entryCached;
+        }
+
+        private IntVec3 EdgeCell(string e)
+        {
+            bool vertical = e == "east" || e == "west";   // the edge runs along z
+            int fixedC = e == "east" ? map.Size.x - 1 : e == "north" ? map.Size.z - 1 : 0;
+            int mid = vertical ? center.z : center.x, len = vertical ? map.Size.z : map.Size.x;
+            for (int d = 0; d < len / 2; d++)
+                foreach (int v in new[] { mid + d, mid - d })
+                {
+                    var c = vertical ? new IntVec3(fixedC, 0, v) : new IntVec3(v, 0, fixedC);
+                    if (!c.InBounds(map) || !c.Standable(map)) continue;
+                    if (map.reachability.CanReach(c, center, PathEndMode.OnCell, TraverseParms.For(TraverseMode.PassDoors))) return c;
+                }
+            return IntVec3.Invalid;
         }
 
         private static ThingDef PickWeapon(string wanted)
@@ -1199,7 +1428,7 @@ namespace HSKTacticalAI
                 faction = raidFaction,
                 raidStrategy = RaidStrategyDefOf.ImmediateAttack,
                 raidArrivalMode = PawnsArrivalModeDefOf.EdgeWalkIn,
-                spawnCenter = EastEntryCell(),
+                spawnCenter = EntryCell(),
                 forced = true
             };
             // same raid (faction pick aside) in every variant of a seed: seed the pawn generation
@@ -1289,7 +1518,7 @@ namespace HSKTacticalAI
                 for (int dx = 2; dx <= 8; dx += 3) cells.Add(new IntVec3(center.x + 7 + dx, 0, center.z));   // the corridor (base wall at +7)
             // a band across the way in: on the walking route from the raid's entry, 12-34 cells out, every 2nd cell, 2 cells to
             // either side too (a minefield the straight way in crosses)
-            IntVec3 entry = EastEntryCell();
+            IntVec3 entry = EntryCell();
             if (entry.IsValid)
                 using (PawnPath path = map.pathFinder.FindPathNow(entry, center, TraverseParms.For(TraverseMode.PassDoors, Danger.Deadly), null, PathEndMode.Touch))
                     if (path != null && path.Found)
@@ -1487,21 +1716,6 @@ namespace HSKTacticalAI
             notes += "shields=" + given + "x" + shield.defName + (oneHand != null ? "/" + oneHand.defName : "") + " ";
         }
 
-        private IntVec3 EastEntryCell()
-        {
-            int x = map.Size.x - 1;
-            for (int d = 0; d < map.Size.z / 2; d++)
-            {
-                foreach (int z in new[] { center.z + d, center.z - d })
-                {
-                    var c = new IntVec3(x, 0, z);
-                    if (!c.InBounds(map) || !c.Standable(map)) continue;
-                    if (map.reachability.CanReach(c, center, PathEndMode.OnCell, TraverseParms.For(TraverseMode.PassDoors))) return c;
-                }
-            }
-            return IntVec3.Invalid;
-        }
-
         // ---------------- run & metrics ----------------
 
         private bool labDownDone, labCarryDone;
@@ -1515,6 +1729,8 @@ namespace HSKTacticalAI
         {
             ticksRun++;
             if (now % 60 == 0) LabDefenders.Tick(map, center, defenders, raiders, now);
+            Alert(now);
+            TopUpBatteries(now);
             // targets of opportunity (Momentum): the defence collapses - all but a few defenders go down, nearest the raid first
             int collapseAt = AILab.Config.defenderCollapseTick;
             if (collapseAt >= 0 && !labCollapseDone && now - raidStartTick >= collapseAt)
@@ -1556,7 +1772,7 @@ namespace HSKTacticalAI
                     Pawn carrier = raiders.Where(r => r != labDowned && r.Spawned && !r.Downed && !r.Dead && !r.InMentalState && r.carryTracker?.CarriedThing == null
                                                       && r.CanReserveAndReach(labDowned, PathEndMode.Touch, Danger.Deadly))
                                           .OrderBy(r => r.Position.DistanceToSquared(labDowned.Position)).FirstOrDefault();
-                    IntVec3 edge = EastEntryCell();
+                    IntVec3 edge = EntryCell();
                     if (carrier != null && edge.IsValid)
                     {
                         Job carry = JobMaker.MakeJob(JobDefOf.Kidnap, labDowned, edge);
@@ -1886,6 +2102,11 @@ namespace HSKTacticalAI
                 ["defenderSizing"] = cfg.defenderSizing,
                 ["defenderTier"] = cfg.defenderTier,
                 ["turretsPlaced"] = turretsPlaced,
+                ["defenderStart"] = cfg.defenderStart,
+                ["alertTick"] = alertTick,
+                ["raidEdge"] = entryEdge,
+                ["outworks"] = outworks,
+                ["batteryTopUps"] = batteryTopUps,
                 ["turretsReady"] = TurretsReady(),
                 ["turretDef"] = turretDefUsed,
                 ["standoffCommits"] = AssaultPlanner.StandoffCommits,
