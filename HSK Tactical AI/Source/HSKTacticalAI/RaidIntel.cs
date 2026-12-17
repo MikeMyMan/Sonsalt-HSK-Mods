@@ -87,6 +87,12 @@ namespace HSKTacticalAI
         internal static readonly Dictionary<int, int> noDefendersSince = new Dictionary<int, int>();
         public static int Captives, PunitiveExits, KidnapJobs, PunitiveTransitionsRemoved, SlavingTransitionsRemoved, KidnapNoExit, KidnapNoVictim, KidnapInFire;
 
+        /// <summary>A raid planned again after a load keeps the intent it was saved with (0.4.1).</summary>
+        public static void Resume(Verse.AI.Group.Lord lord, RaidIntent intent)
+        {
+            if (lord != null) byLord[lord.loadID] = intent;
+        }
+
         /// <summary>The raid's intent, the same on every re-plan of the same lord.</summary>
         public static RaidIntent IntentFor(Verse.AI.Group.Lord lord)
         {

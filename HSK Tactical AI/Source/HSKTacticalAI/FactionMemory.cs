@@ -95,12 +95,40 @@ namespace HSKTacticalAI
             + (lastLesson.NullOrEmpty() ? "" : " | " + lastLesson);
     }
 
-    /// <summary>Saved with the game: one memory per hostile faction.</summary>
+    /// <summary>
+    /// The little of a running raid's plan that is saved (0.4.1), by lord id. Plans hold pawns, teams and routes and are
+    /// made again after a load (AssaultPlanner.RebuildAfterLoad); these numbers keep the raid what it was: its clocks,
+    /// its losses so far, its goal and intent, and whether it was already attacking, standing off, withdrawing or handed
+    /// back to vanilla.
+    /// </summary>
+    public class RaidRecord : IExposable
+    {
+        public int createdTick, startCount, lost, goal, intent, hHourTick = -1, standoffTick = -1, withdrawTick = -1;
+        public bool handedBack;
+
+        public void ExposeData()
+        {
+            Scribe_Values.Look(ref createdTick, "createdTick");
+            Scribe_Values.Look(ref startCount, "startCount");
+            Scribe_Values.Look(ref lost, "lost");
+            Scribe_Values.Look(ref goal, "goal");
+            Scribe_Values.Look(ref intent, "intent");
+            Scribe_Values.Look(ref hHourTick, "hHourTick", -1);
+            Scribe_Values.Look(ref standoffTick, "standoffTick", -1);
+            Scribe_Values.Look(ref withdrawTick, "withdrawTick", -1);
+            Scribe_Values.Look(ref handedBack, "handedBack");
+        }
+    }
+
+    /// <summary>Saved with the game: one memory per hostile faction, and one record per running planned raid.</summary>
     public class GameComponent_RaidMemory : GameComponent
     {
         private Dictionary<int, FactionRaidMemory> byFaction = new Dictionary<int, FactionRaidMemory>();
         private List<int> keys;
         private List<FactionRaidMemory> vals;
+        private Dictionary<int, RaidRecord> raids = new Dictionary<int, RaidRecord>();
+        private List<int> raidKeys;
+        private List<RaidRecord> raidVals;
 
         public GameComponent_RaidMemory(Game game) { ResetStaticState(); }
 
@@ -118,7 +146,7 @@ namespace HSKTacticalAI
         public static void ResetStaticState()
         {
             AssaultPlanner.Plans.Clear(); AssaultPlanner.creating.Clear(); AssaultPlanner.podWaitSince.Clear(); AssaultPlanner.LastPlan = null;
-            AssaultPlanner.siegeSince.Clear();
+            AssaultPlanner.siegeSince.Clear(); AssaultPlanner.rebuildMaps.Clear();
             JobGiver_HSKTAI_Breach.lastLauncherOrder.Clear(); JobGiver_HSKTAI_Breach.firingPos.Clear();
             Competence.ResetForNewGame();
             BreachKit.equippedLords.Clear(); BreachKit.meansChecked.Clear(); BreachKit.gearOf.Clear();
@@ -161,6 +189,43 @@ namespace HSKTacticalAI
         {
             Scribe_Collections.Look(ref byFaction, "factions", LookMode.Value, LookMode.Deep, ref keys, ref vals);
             if (byFaction == null) byFaction = new Dictionary<int, FactionRaidMemory>();
+            if (Scribe.mode == LoadSaveMode.Saving) RecordRaids();
+            Scribe_Collections.Look(ref raids, "raids", LookMode.Value, LookMode.Deep, ref raidKeys, ref raidVals);
+            if (raids == null) raids = new Dictionary<int, RaidRecord>();
+        }
+
+        /// <summary>The record of a raid that was running when the game was saved; null for a new raid.</summary>
+        public RaidRecord SavedRaid(int lordId) => raids != null && raids.TryGetValue(lordId, out var r) ? r : null;
+
+        /// <summary>After a load every hostile assault lord on a home map is planned again and gets its duties (N1: plans are
+        /// not saved, the pawns kept their saved duties, and nothing asked for new ones - the raid stood still).</summary>
+        public override void LoadedGame() => AssaultPlanner.RebuildAfterLoad();
+
+        /// <summary>On saving: a record per plan whose lord still exists; records of lords that are gone are dropped. A raid
+        /// not yet planned again after a load keeps the record it was loaded with.</summary>
+        private void RecordRaids()
+        {
+            try
+            {
+                var lords = new Dictionary<int, Verse.AI.Group.Lord>();
+                foreach (Map map in Find.Maps)
+                    foreach (var lord in map.lordManager.lords) lords[lord.loadID] = lord;
+                foreach (int id in raids.Keys.ToList()) if (!lords.ContainsKey(id)) raids.Remove(id);
+                foreach (var plan in AssaultPlanner.Plans.Values)
+                {
+                    if (!lords.TryGetValue(plan.lordId, out var lord) || lord.ownedPawns.Count == 0) { raids.Remove(plan.lordId); continue; }
+                    AssaultPlanner.Losses(lord, plan, out int lost, out _);
+                    raids[plan.lordId] = new RaidRecord
+                    {
+                        createdTick = plan.createdTick, startCount = plan.startCount, lost = lost, goal = (int)plan.goal, intent = (int)plan.intent,
+                        hHourTick = plan.phase == PlanPhase.Assault ? plan.hHourTick : -1,
+                        standoffTick = plan.mode == PlanMode.Standoff ? plan.standoffTick : -1,
+                        withdrawTick = plan.phase == PlanPhase.Withdraw ? plan.withdrawTick : -1,
+                        handedBack = plan.phase == PlanPhase.Converted
+                    };
+                }
+            }
+            catch (System.Exception e) { Log.ErrorOnce("[HSK Tactical AI] could not record the running raids for the save: " + e.Message, 0x4A12); }
         }
     }
 
