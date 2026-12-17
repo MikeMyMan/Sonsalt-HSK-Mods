@@ -23,6 +23,10 @@ namespace HSKTacticalAI
     ///   your defence turns out.
     /// Rolled per raid: weak raids (well under the odds for an assault) harass instead of attacking, factions that know
     /// little of you scout first, strong raids attack. Humanlike raids only.
+    /// 0.5.0: small parties only - a scouting raid has at most scoutMaxRaid (6) people, a sabotage raid at most
+    /// sabotageMaxRaid (10); bigger raids always come to fight. Base weights 0.05 / 0.08 (0.10 / 0.15), and "too weak" or
+    /// "knows little of you" raise them by at most x1.5 (sabotage x3, scouting x2 and x2 again). Up to 0.4.1 a 30-man raid
+    /// could roll sabotage and be gone in two minutes, and 26-46 % of the raids that looked weak did not attack.
     /// </summary>
     public static class RaidGoals
     {
@@ -49,11 +53,13 @@ namespace HSKTacticalAI
             float ratio = AssaultPlanner.ForceRatio(lord.Map, plan, pawns, 1, out float required);
             float wScout = s.scoutShare, wSab = s.sabotageShare;
             var notes = new List<string>();
-            if (ratio < 1f) { wSab *= 3f; wScout *= 2f; notes.Add("too weak to take it (" + ratio.ToString("0.0") + ":1)"); }
+            float weak = Mathf.Max(1f, s.goalWeakFactor), unknown = Mathf.Max(1f, s.goalUnknownFactor);
+            if (ratio < 1f) { wSab *= weak; wScout *= weak; notes.Add("too weak to take it (" + ratio.ToString("0.0") + ":1)"); }
             else if (ratio >= required) { wSab *= 0.3f; wScout *= 0.3f; notes.Add("strong enough (" + ratio.ToString("0.0") + ":1)"); }
             var mem = FactionMemory.Read(lord.faction);
-            if (mem == null || mem.intel < 0.3f) { wScout *= 2f; notes.Add("knows little of you"); }
-            if (pawns.Count > 12) { wScout *= 0.3f; notes.Add("too many to scout"); }
+            if (mem == null || mem.intel < 0.3f) { wScout *= unknown; notes.Add("knows little of you"); }
+            if (pawns.Count > s.scoutMaxRaid) { wScout = 0f; notes.Add("too many to scout"); }
+            if (pawns.Count > s.sabotageMaxRaid) { wSab = 0f; notes.Add("too many for sabotage"); }
             float total = 1f + wScout + wSab;   // assault weight 1
             float r = Competence.Hash01(plan.lordId, 0x60A1) * total;
             string tail = notes.Count > 0 ? " (" + string.Join(", ", notes) + ")" : "";

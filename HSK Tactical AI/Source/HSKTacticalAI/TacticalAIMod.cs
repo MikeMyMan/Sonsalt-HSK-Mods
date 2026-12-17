@@ -294,8 +294,8 @@ namespace HSKTacticalAI
         public bool operations = true;               // coordinated operations: hammer and anvil, armoured spearhead (sharp commands)
         public float operationChance = 0.2f;         // ... chance per raid (twice as likely after a failed raid here)
         public string operationOverride = "";        // AI Lab only (not saved): hammer | vanguard
-        public float scoutShare = 0.10f;             // base weight of a scouting raid (assault = 1)
-        public float sabotageShare = 0.15f;          // base weight of a sabotage raid
+        public float scoutShare = 0.05f;             // base weight of a scouting raid (assault = 1); 0.4.1: 0.10
+        public float sabotageShare = 0.08f;          // base weight of a sabotage raid; 0.4.1: 0.15
         public int scoutObserveTicks = 2500;         // a scouting party watches this long, then leaves
         public int sabotageTicks = 6000;             // a sabotage raid leaves after this long at the latest
         public int sabotageIdleTicks = 1500;         // ... or once it has found nothing to wreck for this long
@@ -312,6 +312,10 @@ namespace HSKTacticalAI
         public int standoffReassessTicks = 2500;     // a standing-off raid weighs the odds again this often (0.4.1: never)
         public float standoffCommitRatio = 1f;       // ... and plans its assault at this share of the required odds
         public float raiderSuppressionScale = 1f;    // suppression of everyone else: 1 = Combat Extended's own calculation and decay; other values = this mod's model x that (0.4.1: 2.5)
+        public int scoutMaxRaid = 6;                 // raid goals: only raids of at most this many scout (0.4.1: any size, x0.3 above 12)
+        public int sabotageMaxRaid = 10;             // ... and only raids of at most this many come for sabotage (0.4.1: any size)
+        public float goalWeakFactor = 1.5f;          // ... a raid under 1:1 is this much likelier to scout or sabotage (0.4.1: scout x2, sabotage x3)
+        public float goalUnknownFactor = 1.5f;       // ... a faction that knows little of you is this much likelier to scout (0.4.1: x2)
         public bool latentFire = true;               // threat map: undrafted colonists and turrets without power or gunner are not fire sources, only planning weight (0.4.1: fire sources)
 
         public override void ExposeData()
@@ -508,8 +512,8 @@ namespace HSKTacticalAI
             Scribe_Values.Look(ref arrivalChoice, "arrivalChoice", true);
             Scribe_Values.Look(ref operations, "operations", true);
             Scribe_Values.Look(ref operationChance, "operationChance", 0.2f);
-            Scribe_Values.Look(ref scoutShare, "scoutShare", 0.10f);
-            Scribe_Values.Look(ref sabotageShare, "sabotageShare", 0.15f);
+            Scribe_Values.Look(ref scoutShare, "scoutShare", 0.05f);
+            Scribe_Values.Look(ref sabotageShare, "sabotageShare", 0.08f);
             Scribe_Values.Look(ref scoutObserveTicks, "scoutObserveTicks", 2500);
             Scribe_Values.Look(ref sabotageTicks, "sabotageTicks", 6000);
             Scribe_Values.Look(ref sabotageIdleTicks, "sabotageIdleTicks", 1500);
@@ -524,6 +528,10 @@ namespace HSKTacticalAI
             Scribe_Values.Look(ref standoffCommitRatio, "standoffCommitRatio", 1f);
             Scribe_Values.Look(ref latentFire, "latentFire", true);
             Scribe_Values.Look(ref raiderSuppressionScale, "raiderSuppressionScale", 1f);
+            Scribe_Values.Look(ref scoutMaxRaid, "scoutMaxRaid", 6);
+            Scribe_Values.Look(ref sabotageMaxRaid, "sabotageMaxRaid", 10);
+            Scribe_Values.Look(ref goalWeakFactor, "goalWeakFactor", 1.5f);
+            Scribe_Values.Look(ref goalUnknownFactor, "goalUnknownFactor", 1.5f);
         }
 
         public void DoWindow(Rect inRect) => SettingsWindow.Draw(this, inRect);
