@@ -213,7 +213,7 @@ namespace HSKTacticalAI
                 foreach (var r in s.rows)
                 {
                     r.fi = typeof(TacticalAISettings).GetField(r.field, BindingFlags.Public | BindingFlags.Instance);
-                    if (r.fi == null) Log.Error("[HSK Tactical AI] settings window: no setting named " + r.field);
+                    if (r.fi == null) TaiLog.Error("settings window: no setting named " + r.field);
                 }
             foreach (var s in list) s.rows.RemoveAll(r => r.fi == null);
             return list;
@@ -294,6 +294,7 @@ namespace HSKTacticalAI
                 GUI.color = Color.white;
             }
             float y0 = top.yMax + 6f;
+            y0 = DrawSupportRow(s, inRect, y0);
 
             // patches that could not be applied at load (renamed after an update)
             if (TacticalAIMod.FailedPatches.Count > 0)
@@ -322,6 +323,44 @@ namespace HSKTacticalAI
             Widgets.EndScrollView();
             s.threatAdvance = s.focusFire;   // no checkbox of its own: the covered advance belongs to focus fire
         }
+
+        /// <summary>
+        /// Support (0.5.0, TaiLog): how much the mod writes to Player.log, and the button a player is asked to press before
+        /// he sends his log - it writes the start-up block and the last raids between two markers.
+        /// </summary>
+        private static float DrawSupportRow(TacticalAISettings s, Rect inRect, float y)
+        {
+            var row = new Rect(inRect.x, y, inRect.width, 28f);
+            string label = "HSKTAI_UI_LogLevel".Translate();
+            float labelW = Mathf.Min(Text.CalcSize(label).x + 10f, row.width - 520f);
+            Text.Anchor = TextAnchor.MiddleLeft;
+            Widgets.Label(new Rect(row.x, row.y, labelW, row.height), label);
+            Text.Anchor = TextAnchor.UpperLeft;
+            var pick = new Rect(row.x + labelW, row.y, 150f, row.height);
+            int cur = Mathf.Clamp(s.logLevel, 0, 3);
+            if (Widgets.ButtonText(pick, LevelLabel(cur)))
+            {
+                var options = new List<FloatMenuOption>();
+                for (int i = 0; i <= 3; i++)
+                {
+                    int l = i;
+                    options.Add(new FloatMenuOption(LevelLabel(l) + " - " + ("HSKTAI_UI_LogLevel" + l + "_Tip").Translate(), () => { s.logLevel = l; TaiLog.ApplyLevel(); }));
+                }
+                Find.WindowStack.Add(new FloatMenu(options));
+            }
+            TooltipHandler.TipRegion(new Rect(row.x, row.y, labelW + 150f, row.height),
+                "HSKTAI_UI_LogLevel_Tip".Translate() + "\n\n" + LevelLabel(cur) + ": " + ("HSKTAI_UI_LogLevel" + cur + "_Tip").Translate());
+            var report = new Rect(row.xMax - 250f, row.y, 250f, row.height);
+            if (Widgets.ButtonText(report, "HSKTAI_UI_SupportReport".Translate()))
+            {
+                int raids = TaiLog.SupportReport();
+                Messages.Message("HSKTAI_UI_SupportReportDone".Translate(raids.ToString()), MessageTypeDefOf.TaskCompletion, false);
+            }
+            TooltipHandler.TipRegion(report, "HSKTAI_UI_SupportReport_Tip".Translate());
+            return row.yMax + 6f;
+        }
+
+        private static string LevelLabel(int l) => ("HSKTAI_UI_LogLevel" + l).Translate();
 
         private static float DrawHeader(TacticalAISettings s, Section sec, float width, float y)
         {

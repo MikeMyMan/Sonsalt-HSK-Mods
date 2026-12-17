@@ -10,6 +10,20 @@
   <HSKTAI_UI_Off>off</HSKTAI_UI_Off>
   <HSKTAI_UI_Needs>Needs "{0}" to be on.</HSKTAI_UI_Needs>
   <HSKTAI_UI_ModOff>Tactical AI is switched off.</HSKTAI_UI_ModOff>
+  <!-- support log (0.5.0) -->
+  <HSKTAI_UI_LogLevel>Log detail (Player.log):</HSKTAI_UI_LogLevel>
+  <HSKTAI_UI_LogLevel_Tip>How much the mod writes to the game's log file (Player.log). Leave it on Summary unless the author asks for more. Errors and warnings are always written.</HSKTAI_UI_LogLevel_Tip>
+  <HSKTAI_UI_LogLevel0>Off</HSKTAI_UI_LogLevel0>
+  <HSKTAI_UI_LogLevel1>Summary</HSKTAI_UI_LogLevel1>
+  <HSKTAI_UI_LogLevel2>Detailed</HSKTAI_UI_LogLevel2>
+  <HSKTAI_UI_LogLevel3>Debug</HSKTAI_UI_LogLevel3>
+  <HSKTAI_UI_LogLevel0_Tip>errors and warnings only</HSKTAI_UI_LogLevel0_Tip>
+  <HSKTAI_UI_LogLevel1_Tip>a start-up block and 5 to 15 lines per raid: arrival, plan, start of the assault, changes of plan, withdrawal, result (default)</HSKTAI_UI_LogLevel1_Tip>
+  <HSKTAI_UI_LogLevel2_Tip>every phase and decision of every raid</HSKTAI_UI_LogLevel2_Tip>
+  <HSKTAI_UI_LogLevel3_Tip>also the duty and the jobs of every raider (a lot of text; for a short test only)</HSKTAI_UI_LogLevel3_Tip>
+  <HSKTAI_UI_SupportReport>Write support report</HSKTAI_UI_SupportReport>
+  <HSKTAI_UI_SupportReport_Tip>Reporting a problem: press this (best right after the raid that went wrong, before you quit the game), then send the file Player.log to the author.\n\nIt writes the mod's version and settings, your related mods and the story of the last 20 raids into the log, between the lines "=== HSK Tactical AI support report begin ===" and "... end ===". The same text is copied to the clipboard.\n\nPlayer.log on Windows: %USERPROFILE%\AppData\LocalLow\Ludeon Studios\RimWorld by Ludeon Studios\Logs\Player.log</HSKTAI_UI_SupportReport_Tip>
+  <HSKTAI_UI_SupportReportDone>Support report written to Player.log and copied to the clipboard ({0} raids). Send Player.log to the author.</HSKTAI_UI_SupportReportDone>
   <HSKTAI_UI_FailedPatches>Switched off after a load error (probably renamed in an HSK, CE or RimWorld update, see the log): {0}. Everything else works.</HSKTAI_UI_FailedPatches>
 
   <!-- ===== sections ===== -->
