@@ -24,7 +24,7 @@ namespace HSKTacticalAI
         {
             var s = TacticalAIMod.Settings;
             AssaultPlan plan = AssaultPlanner.PlanOf(pawn);
-            if (!s.medics || plan == null || plan.phase == PlanPhase.Withdraw) return null;
+            if (!s.medics || plan == null || (plan.phase == PlanPhase.Withdraw && !s.medicsInWithdrawal)) return null;
             if (!plan.roleOf.TryGetValue(pawn, out var role) || role != RaidRole.Medic) return null;
             Map map = pawn.Map;
             var tm = MapComponent_TacticalAI.For(map)?.Threat;

@@ -50,6 +50,17 @@ namespace HSKTacticalAI
                 if (funnelPenalty > 0f && f > safeFire && OpenNeighbours(map, map.cellIndices.IndexToCell(i)) <= 4) v += (int)funnelPenalty;
                 offsets[i] = (ushort)Math.Min(v, 30000);
             }
+            // where raiders just went down: the route avoids the spot (0.5.0, deathMemory), fading over 3 cells and deathMemoryTicks
+            var st = TacticalAIMod.Settings;
+            if (st.deathMemory && st.deathRouteCost > 0)
+                foreach (var (cell, w) in tm.RecentDeaths())
+                    foreach (IntVec3 c in GenRadial.RadialCellsAround(cell, 3f, true))
+                    {
+                        if (!c.InBounds(map)) continue;
+                        int i = map.cellIndices.CellToIndex(c);
+                        int add = (int)(st.deathRouteCost * w * (1f - c.DistanceTo(cell) / 4f));
+                        if (add > 0) offsets[i] = (ushort)Math.Min(offsets[i] + add, 30000);
+                    }
             if (plan != null)
             {
                 traps.Clear();

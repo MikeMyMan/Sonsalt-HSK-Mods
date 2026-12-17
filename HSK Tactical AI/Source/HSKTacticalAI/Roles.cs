@@ -30,6 +30,9 @@ namespace HSKTacticalAI
             float range = vp?.range ?? 0f;
             bool aoe = (vp?.defaultProjectile?.projectile?.explosionRadius ?? 0f) > 0f || tags.Any(t => AoeTag.IsMatch(t));
             if (aoe) return RaidRole.Grenadier;
+            // close-quarters guns (0.5.0: the RangeBand comment always meant them, Classify never did): SMGs, shotguns, machine
+            // pistols - the entry element at a breach, not overwatch
+            if (TacticalAIMod.Settings.assaultRoleCloseGuns && (tags.Contains("CE_AI_AssaultWeapon") || tags.Contains("ShortShots") || (range > 0f && range <= 20f))) return RaidRole.Assault;
             if (tags.Any(t => MgTag.IsMatch(t)) && burst >= 8) return RaidRole.Support;
             if (tags.Any(t => SniperTag.IsMatch(t)) || (range >= 65f && burst <= 2)) return RaidRole.Marksman;
             return RaidRole.Rifleman;
@@ -61,10 +64,12 @@ namespace HSKTacticalAI
             plan.leader = Competence.PickLeader(pawns);
             if (pawns.Count >= 6)
             {
-                var medic = pawns.Where(p => plan.roleOf[p] == RaidRole.Rifleman || plan.roleOf[p] == RaidRole.Assault)
-                                 .Where(p => p != plan.leader && p.skills != null)
-                                 .OrderByDescending(p => p.skills.GetSkill(SkillDefOf.Medicine)?.Level ?? 0).FirstOrDefault();
-                if (medic != null) plan.roleOf[medic] = RaidRole.Medic;
+                // one medic per medicsPer raiders (0.5.0; was one per raid), the best at Medicine
+                int medics = Mathf.Max(1, pawns.Count / Mathf.Max(1, TacticalAIMod.Settings.medicsPer));
+                foreach (var medic in pawns.Where(p => plan.roleOf[p] == RaidRole.Rifleman || plan.roleOf[p] == RaidRole.Assault)
+                                           .Where(p => p != plan.leader && p.skills != null)
+                                           .OrderByDescending(p => p.skills.GetSkill(SkillDefOf.Medicine)?.Level ?? 0).Take(medics).ToList())
+                    plan.roleOf[medic] = RaidRole.Medic;
             }
         }
 
@@ -79,7 +84,7 @@ namespace HSKTacticalAI
         {
             var eq = p.equipment?.Primary;
             if (eq == null || !eq.def.IsRangedWeapon) return false;
-            if (plan.roleOf.TryGetValue(p, out var r) && (r == RaidRole.Medic || r == RaidRole.Grenadier || r == RaidRole.Breacher || r == RaidRole.Shield)) return false;
+            if (plan.roleOf.TryGetValue(p, out var r) && (r == RaidRole.Medic || r == RaidRole.Grenadier || r == RaidRole.Breacher || r == RaidRole.Shield || r == RaidRole.Assault)) return false;
             if (plan.shieldOf.ContainsKey(p)) return false;   // follows a shield in the assault
             return (eq.def.Verbs.FirstOrDefault(v => !v.IsMeleeAttack)?.range ?? 0f) >= 15f;
         }

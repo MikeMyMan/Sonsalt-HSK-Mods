@@ -54,6 +54,31 @@ namespace HSKTacticalAI
         public double LastTickMs { get; private set; }
         public event Action Swapped;
 
+        // ---------------- where raiders just went down (0.5.0; Smarter Raid AI / CAI 5000 do the same) ----------------
+
+        private readonly List<(IntVec3 cell, int tick)> deaths = new List<(IntVec3, int)>();
+
+        /// <summary>A raider went down here: routes avoid the spot for deathMemoryTicks, fading.</summary>
+        public void NoteDeath(IntVec3 c)
+        {
+            if (!TacticalAIMod.Settings.deathMemory || !c.IsValid) return;
+            deaths.Add((c, Find.TickManager.TicksGame));
+            if (deaths.Count > 200) deaths.RemoveAt(0);
+        }
+
+        /// <summary>The recent down spots with their weight (1 just now, 0 after deathMemoryTicks).</summary>
+        public IEnumerable<(IntVec3 cell, float weight)> RecentDeaths()
+        {
+            var s = TacticalAIMod.Settings;
+            int now = Find.TickManager.TicksGame, span = Math.Max(1, s.deathMemoryTicks);
+            foreach (var d in deaths)
+            {
+                int age = now - d.tick;
+                if (age < 0 || age >= span) continue;
+                yield return (d.cell, 1f - age / (float)span);
+            }
+        }
+
         public ThreatMap(Map map)
         {
             this.map = map;

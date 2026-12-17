@@ -63,6 +63,8 @@ namespace HSKTacticalAI
         // coordinated operation (Operations): hammer and anvil, armoured spearhead
         public RaidOp op = RaidOp.None;
         public bool hammerPending, vanguardIn;
+        public bool hopeless;                       // a standoff far below the odds (hopelessRatio): takes what lies outside the fire, leaves early (0.5.0)
+        public readonly HashSet<Pawn> peripheryParty = new HashSet<Pawn>();
         // outworks first (0.5.0): exposed turrets covering the plan, cached; when the go signal / H-hour first waited for them
         public readonly List<Building_Turret> outworks = new List<Building_Turret>();
         public int outworksTick = -1, outworksHoldStart = -1;
@@ -635,6 +637,7 @@ namespace HSKTacticalAI
             plan.mode = MaySiege(lord) ? PlanMode.Siege : PlanMode.Standoff;
             plan.pendingConvert = plan.mode == PlanMode.Siege;
             if (plan.mode == PlanMode.Standoff) ChooseStandoff(lord.Map, plan, pawns);
+            plan.hopeless = plan.mode == PlanMode.Standoff && plan.forceRatio < plan.requiredRatio * s.hopelessRatio;
         }
 
         // ---------------- breach / siege / standoff ----------------
@@ -1442,6 +1445,7 @@ namespace HSKTacticalAI
             required *= Competence.OddsFactor(plan);
             plan.forceRatio = ratio;
             plan.requiredRatio = required;
+            plan.hopeless = ratio < required * s.hopelessRatio;
             if (ratio < required * s.standoffCommitRatio)
             {
                 if (TaiLog.Detailed) TaiLog.RaidDetail(plan, "standoff: force " + ratio.ToString("0.00") + " < " + (required * s.standoffCommitRatio).ToString("0.00") + ", holding");
@@ -1815,6 +1819,10 @@ namespace HSKTacticalAI
                     && !(plan.roleOf.TryGetValue(p, out var owRole) && (owRole == RaidRole.Support || owRole == RaidRole.Marksman))
                     && Competence.Knows(plan, Doctrine.Overwatch) && EntryFor(plan, p, lord.Map) is BreachPoint owBp && p.Position.DistanceTo(owBp.entry) <= 25f)
                     supporting = false;
+                // the leader stays back with the base of fire (0.5.0): out of the first wave, where he sees the fight
+                if (!supporting && s.leaderStaysBack && p == plan.leader && (plan.phase == PlanPhase.Approach || plan.phase == PlanPhase.Assault)
+                    && !plan.breachTeam.Contains(p) && p.equipment?.Primary != null && p.equipment.Primary.def.IsRangedWeapon)
+                    supporting = true;
                 // outworks first (0.5.0): during the approach the base of fire takes the exposed turrets before anything else
                 if (!supporting && plan.phase == PlanPhase.Approach && RaidRoles.IsBaseOfFire(plan, p) && Outworks.Of(lord.Map, plan).Count > 0)
                     supporting = true;
@@ -2328,7 +2336,8 @@ namespace HSKTacticalAI
                     int since = plan.standoffTick >= 0 ? plan.standoffTick : plan.createdTick;
                     if (plan.standoffCheckTick < 0) plan.standoffCheckTick = since;
                     if (s.standoffReassessTicks > 0 && now - plan.standoffCheckTick >= s.standoffReassessTicks && StandoffCommit(map, lord, plan, alive, now)) continue;
-                    if (now - since > s.standoffTicks && !Momentum.HoldsStandoff(plan)) Convert(lord, plan, new LordJob_ExitMapBest(LocomotionUrgency.Jog, false, true), "stood off " + s.standoffTicks + " ticks", WithdrawCause.NoWayIn);
+                    int standLimit = plan.hopeless ? Mathf.Min(s.standoffTicks, s.hopelessStandoffTicks) : s.standoffTicks;   // hopeless: take what lies outside, then go (0.5.0)
+                    if (now - since > standLimit && !Momentum.HoldsStandoff(plan)) Convert(lord, plan, new LordJob_ExitMapBest(LocomotionUrgency.Jog, false, true), "stood off " + standLimit + " ticks" + (plan.hopeless ? " (hopeless)" : ""), WithdrawCause.NoWayIn);
                     continue;
                 }
                 string adapted = Adapt(map, lord, plan, alive, now);

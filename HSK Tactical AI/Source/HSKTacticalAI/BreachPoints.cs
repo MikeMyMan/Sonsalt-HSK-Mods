@@ -167,7 +167,22 @@ namespace HSKTacticalAI
         public static float TurretScore(Building_Turret t)
         {
             if (!TurretReady(t)) return 0f;
-            return Mathf.Sqrt(Mathf.Max(10f, t.MarketValue)) * 1.2f;
+            var s = TacticalAIMod.Settings;
+            // 0.5.0 (Lab castle: raids attacked four sandbagged mini-turrets at 1.3-1.6 and lost 16-20): turrets weigh more,
+            // and more again in cover - sandbags, walls, embrasures next to them (cover 0-1: three such cells or more = 1)
+            float score = Mathf.Sqrt(Mathf.Max(10f, t.MarketValue)) * 1.2f * Mathf.Max(0f, s.forceTurretWeight);
+            if (s.forceTurretCoverBonus > 0f && t.Spawned)
+            {
+                int n = 0;
+                foreach (IntVec3 c in GenAdj.CellsAdjacent8Way(t))
+                {
+                    if (!c.InBounds(t.Map)) continue;
+                    Building b = c.GetEdifice(t.Map);
+                    if (b != null && b != t && b.def.fillPercent >= 0.4f) n++;
+                }
+                score *= 1f + s.forceTurretCoverBonus * Mathf.Clamp01(n / 3f);
+            }
+            return score;
         }
 
         public static float Attackers(IEnumerable<Pawn> pawns) => pawns.Sum(PawnScore);

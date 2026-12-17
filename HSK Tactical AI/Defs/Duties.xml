@@ -16,6 +16,7 @@
         <li Class="HSKTacticalAI.JobGiver_HSKTAI_FieldFight" />
         <li Class="HSKTacticalAI.JobGiver_HSKTAI_IndirectFire" />
         <li Class="HSKTacticalAI.JobGiver_HSKTAI_AntiTurret" />
+        <li Class="HSKTacticalAI.JobGiver_HSKTAI_Periphery" />
         <li Class="HSKTacticalAI.JobGiver_HSKTAI_RaidingParty" />
         <li Class="HSKTacticalAI.JobGiver_HSKTAI_Throw" />
         <li Class="HSKTacticalAI.JobGiver_HSKTAI_Medic" />
@@ -73,6 +74,7 @@
       <subNodes>
         <li Class="HSKTacticalAI.JobGiver_HSKTAI_Throw" />
         <li Class="HSKTacticalAI.JobGiver_HSKTAI_CoverCarry" />
+        <li Class="HSKTacticalAI.JobGiver_HSKTAI_Medic" />
         <li Class="HSKTacticalAI.JobGiver_HSKTAI_Withdraw" />
       </subNodes>
     </thinkNode>

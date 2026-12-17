@@ -343,6 +343,17 @@ namespace HSKTacticalAI
         public int antiTurretCutters = 2;            // ... raiders who break the power line
         public int antiTurretHoldTicks = 2000;
         public int antiTurretBreacherShots = 0;      // ... a breach-team launcher fires at most this many times at turrets covering its stack point (0 = never; A/B ab050: the shots delayed the breach, no raid reached H-hour)       // ... the breach go signal / H-hour waits for that at most this long
+        public bool assaultRoleCloseGuns = true;     // SMGs, shotguns, machine pistols get the Assault role (entry element, no overwatch) (0.5.0)
+        public int medicsPer = 8;                    // one medic per this many raiders (raids of 6+; was one per raid) (0.5.0)
+        public bool medicsInWithdrawal = true;       // medics keep carrying and tending during the withdrawal (0.5.0)
+        public bool leaderStaysBack = true;          // the raid leader fights with the base of fire, not in the first wave (0.5.0)
+        public float forceTurretWeight = 1.5f;       // force score: a turret counts this much more (0.5.0; Lab castle: raids attacked at 1.3-1.6 and lost 16-20 to four turrets)
+        public float forceTurretCoverBonus = 0.5f;   // ... and up to this much more again behind sandbags / walls / embrasures
+        public bool deathMemory = true;              // routes avoid the cells where raiders of the raid just went down (0.5.0, from Smarter Raid AI / CAI)
+        public int deathMemoryTicks = 1800;          // ... for this long, fading
+        public int deathRouteCost = 600;             // ... path cost at the spot (fading over 3 cells)
+        public float hopelessRatio = 0.5f;           // a standoff below this share of the required odds is hopeless: it takes what lies outside the fire, then leaves (0.5.0)
+        public int hopelessStandoffTicks = 6000;     // ... and leaves after this long instead of standoffTicks
         public bool handBackGuard = true;            // a raid whose breach plan ran out hands back to vanilla breaching only while not losing; else it withdraws (0.5.0)
         public bool pressOn = true;                  // master switch
         public int pressOnCheckTicks = 250;          // momentum is weighed again this often
@@ -580,7 +591,7 @@ namespace HSKTacticalAI
             Scribe_Values.Look(ref sabotageMaxRaid, "sabotageMaxRaid", 10);
             Scribe_Values.Look(ref goalWeakFactor, "goalWeakFactor", 1.5f);
             Scribe_Values.Look(ref goalUnknownFactor, "goalUnknownFactor", 1.5f);
-            Scribe_Values.Look(ref pressOn, "pressOn", true); Scribe_Values.Look(ref outworksFirst, "outworksFirst", false); Scribe_Values.Look(ref outworksHoldTicks, "outworksHoldTicks", 3000); Scribe_Values.Look(ref handBackGuard, "handBackGuard", true); Scribe_Values.Look(ref antiTurret, "antiTurret", true); Scribe_Values.Look(ref antiTurretCutters, "antiTurretCutters", 2); Scribe_Values.Look(ref antiTurretHoldTicks, "antiTurretHoldTicks", 2000); Scribe_Values.Look(ref antiTurretBreacherShots, "antiTurretBreacherShots", 0);
+            Scribe_Values.Look(ref pressOn, "pressOn", true); Scribe_Values.Look(ref outworksFirst, "outworksFirst", false); Scribe_Values.Look(ref outworksHoldTicks, "outworksHoldTicks", 3000); Scribe_Values.Look(ref handBackGuard, "handBackGuard", true); Scribe_Values.Look(ref assaultRoleCloseGuns, "assaultRoleCloseGuns", true); Scribe_Values.Look(ref medicsPer, "medicsPer", 8); Scribe_Values.Look(ref medicsInWithdrawal, "medicsInWithdrawal", true); Scribe_Values.Look(ref leaderStaysBack, "leaderStaysBack", true); Scribe_Values.Look(ref forceTurretWeight, "forceTurretWeight", 1.5f); Scribe_Values.Look(ref forceTurretCoverBonus, "forceTurretCoverBonus", 0.5f); Scribe_Values.Look(ref deathMemory, "deathMemory", true); Scribe_Values.Look(ref deathMemoryTicks, "deathMemoryTicks", 1800); Scribe_Values.Look(ref deathRouteCost, "deathRouteCost", 600); Scribe_Values.Look(ref hopelessRatio, "hopelessRatio", 0.5f); Scribe_Values.Look(ref hopelessStandoffTicks, "hopelessStandoffTicks", 6000); Scribe_Values.Look(ref antiTurret, "antiTurret", true); Scribe_Values.Look(ref antiTurretCutters, "antiTurretCutters", 2); Scribe_Values.Look(ref antiTurretHoldTicks, "antiTurretHoldTicks", 2000); Scribe_Values.Look(ref antiTurretBreacherShots, "antiTurretBreacherShots", 0);
             Scribe_Values.Look(ref pressOnCheckTicks, "pressOnCheckTicks", 250);
             Scribe_Values.Look(ref pressOnDefendersDown, "pressOnDefendersDown", 0.5f);
             Scribe_Values.Look(ref pressOnQuietTicks, "pressOnQuietTicks", 1500);
