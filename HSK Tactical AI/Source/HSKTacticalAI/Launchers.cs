@@ -45,6 +45,9 @@ namespace HSKTacticalAI
             bool gasExt = false;
             if (proj.modExtensions != null)
                 foreach (var ext in proj.modExtensions) if (ext != null && ext.GetType().Name.Contains("Gas")) gasExt = true;
+            // a releaser spawned on impact that vents gas (HSK Chemical Warfare: Smoke damage, radius 0.9, then
+            // PalverZGasRework.GasReleaser with a GasReleaseExtension - looked like smoke before, 2026-12-17)
+            if (!gasExt && GasReleaser(pp.postExplosionSpawnSingleThingDef ?? pp.postExplosionSpawnThingDef)) gasExt = true;
             string dmg = pp.damageDef?.defName ?? "";
             bool smokeOnly = !gasExt && (pp.postExplosionGasType == GasType.BlindSmoke || (dmg == "Smoke" && pp.postExplosionGasType == null))
                              && !proj.defName.Contains("Tox") && !proj.defName.Contains("Gas");
@@ -53,6 +56,11 @@ namespace HSKTacticalAI
             gasCache[proj] = g;
             return g;
         }
+
+        /// <summary>A thing that vents gas once it lands: its class or one of its mod extensions is a gas one.</summary>
+        public static bool GasReleaser(ThingDef d) =>
+            d != null && ((d.thingClass?.Name.Contains("Gas") ?? false)
+                          || (d.modExtensions != null && d.modExtensions.Any(e => e != null && e.GetType().Name.Contains("Gas"))));
 
         private static bool ceResolved;
         private static System.Type ceVerbType;

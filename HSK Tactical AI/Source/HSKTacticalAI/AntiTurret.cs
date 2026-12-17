@@ -60,7 +60,8 @@ namespace HSKTacticalAI
 
         public static bool Explosive(Verb verb) =>
             verb != null && !verb.IsMeleeAttack && !verb.ProjectileFliesOverhead()
-            && (verb.verbProps.defaultProjectile?.projectile?.explosionRadius ?? 0f) > 0f;
+            && Launchers.CurrentProjectile(verb) is ThingDef proj && (proj.projectile?.explosionRadius ?? 0f) > 0f
+            && (proj.projectile.damageDef?.harmsHealth ?? false) && !Launchers.IsGasProjectile(proj);   // not gas, smoke, EMP or stun rounds
 
         /// <summary>Explosive weapon against the nearest threat turret: shoot it from here, or go to a firing position.</summary>
         public static Job ExplosiveJob(Pawn pawn, AssaultPlan plan)

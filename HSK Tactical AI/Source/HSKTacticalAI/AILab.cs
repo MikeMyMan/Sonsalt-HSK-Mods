@@ -2576,6 +2576,8 @@ namespace HSKTacticalAI
                 ["gasToxGiven"] = GasRaid.ToxGiven,
                 ["gasFireGiven"] = GasRaid.FireGiven,
                 ["gasThrows"] = GasRaid.GasThrows,
+                ["gasKit"] = GasRaid.KitGiven,
+                ["gasHeld"] = Launchers.GasHeld,
                 ["gasFireThrows"] = GasRaid.FireThrows,
                 ["raiderProneTicks"] = raiderProneTicks,
                 ["raiderSuppressedTicks"] = raiderSuppressedTicks,

@@ -22,9 +22,22 @@ namespace HSKTacticalAI
     public static class GasRaid
     {
         public static int MasksGiven, ToxGiven, FireGiven, GasThrows, FireThrows;
+        public static string KitGiven = "";   // AI Lab: which gas grenades were handed out
         internal static readonly HashSet<int> kitted = new HashSet<int>();
 
-        public static bool IsTox(ThingDef d) => d != null && d.defName.Contains("GrenadeTox");
+        /// <summary>
+        /// A thrown gas grenade the raid throws into the gas room: vanilla's tox grenade, or a one-use thrown weapon whose
+        /// projectile vents gas (HSK Chemical Warfare's PGR_Grenade_*, 2026-12-17).
+        /// </summary>
+        public static bool IsTox(ThingDef d) =>
+            d != null && (d.defName.Contains("GrenadeTox")
+                          || (d.IsRangedWeapon && d.Verbs != null && d.Verbs.Any(v => (v.verbClass?.Name.Contains("OneUse") ?? false) || (v.verbClass?.Name.Contains("Throw") ?? false))
+                              && d.Verbs.Any(v => Launchers.IsGasProjectile(v.defaultProjectile))));
+
+        // HSK Chemical Warfare grenades a gas raid hands out, lethal first, then incapacitating; vanilla's tox grenade without it.
+        // Not handed out: aegis (protects), cypherphage (mechs), agent orange and verminbane (plants, vermin), gear-rot and
+        // scourge (they destroy the loot the raid came for).
+        private static readonly string[] GasKit = { "PGR_Grenade_Deathbreath", "PGR_Grenade_Barbsmoke", "PGR_Grenade_Slumbercloud", "PGR_Grenade_Dreadspore" };
         public static bool IsFire(ThingDef d) => d != null && (d.defName.Contains("Molotov") || d.defName == "Weapon_GrenadeFlame");
         public static Thing CarriedTox(Pawn p) => p.inventory?.innerContainer?.FirstOrDefault(t => IsTox(t.def));
         public static Thing CarriedFire(Pawn p) => p.inventory?.innerContainer?.FirstOrDefault(t => IsFire(t.def));
@@ -88,12 +101,17 @@ namespace HSKTacticalAI
             // throwers: not base of fire, not medic; breach teams last (they're busy at the wall)
             var throwers = humans.Where(p => !plan.roleOf.TryGetValue(p, out var rr) || (rr != RaidRole.Support && rr != RaidRole.Marksman && rr != RaidRole.Medic))
                                  .OrderBy(p => plan.breachTeam.Contains(p) ? 1 : 0).ToList();
-            if (tox != null)
+            // with HSK Chemical Warfare: its grenades - the first thrower the lethal one, the second the next kind
+            var kit = GasKit.Select(n => DefDatabase<ThingDef>.GetNamedSilentFail(n)).Where(d => d != null).ToList();
+            if (kit.Count == 0 && tox != null) kit.Add(tox);
+            int ki = 0;
+            if (kit.Count > 0)
                 foreach (var p in throwers.Take(2))
                 {
-                    Thing g = ThingMaker.MakeThing(tox);
-                    g.stackCount = Mathf.Min(2, tox.stackLimit);
-                    if (p.inventory.innerContainer.TryAdd(g)) ToxGiven += g.stackCount;
+                    ThingDef gd = kit[ki++ % kit.Count];
+                    Thing g = ThingMaker.MakeThing(gd);
+                    g.stackCount = Mathf.Min(2, gd.stackLimit);
+                    if (p.inventory.innerContainer.TryAdd(g)) { ToxGiven += g.stackCount; if (!KitGiven.Contains(gd.defName)) KitGiven += (KitGiven.Length > 0 ? "+" : "") + gd.defName; }
                 }
             if (fire != null && plan.gasFlammable)
                 foreach (var p in throwers.Skip(2).Concat(throwers).Distinct().Take(2))
