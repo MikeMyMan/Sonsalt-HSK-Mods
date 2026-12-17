@@ -216,7 +216,7 @@ namespace HSKTacticalAI
         public int assaultBoundTicks = 240;          // fire and movement: each half moves this long, then covers
         public int mgShortBurst = 5;                 // MG at a point target beyond close range: rounds per burst (guns without a burst mode)
         public int rifleShortBurst = 3;              // rifles on burst without a burst mode
-        public float suppressionScale = 2.5f;        // all suppression x this (CE thresholds: about 65 to pin, 650 to hunker)
+        public float suppressionScale = 2.5f;        // suppression of the player's side x this (CE thresholds: about 65 to pin, 650 to hunker); 0.4.1: of everyone
         public bool ammoWithdraw = true;             // withdraw when most gunners are nearly out of ammunition
         public float ammoWithdrawShare = 0.5f;
         public bool flankManeuver = true;            // out of range: the maneuver element flanks by a covered approach while the base of fire pins
@@ -311,6 +311,7 @@ namespace HSKTacticalAI
         public float hHourHysteresis = 0.6f;         // at H-hour, withdraw only below this share of the planning threshold (0.4.1: 1)
         public int standoffReassessTicks = 2500;     // a standing-off raid weighs the odds again this often (0.4.1: never)
         public float standoffCommitRatio = 1f;       // ... and plans its assault at this share of the required odds
+        public float raiderSuppressionScale = 1f;    // suppression of everyone else: 1 = Combat Extended's own calculation and decay; other values = this mod's model x that (0.4.1: 2.5)
         public bool latentFire = true;               // threat map: undrafted colonists and turrets without power or gunner are not fire sources, only planning weight (0.4.1: fire sources)
 
         public override void ExposeData()
@@ -522,6 +523,7 @@ namespace HSKTacticalAI
             Scribe_Values.Look(ref standoffReassessTicks, "standoffReassessTicks", 2500);
             Scribe_Values.Look(ref standoffCommitRatio, "standoffCommitRatio", 1f);
             Scribe_Values.Look(ref latentFire, "latentFire", true);
+            Scribe_Values.Look(ref raiderSuppressionScale, "raiderSuppressionScale", 1f);
         }
 
         public void DoWindow(Rect inRect) => SettingsWindow.Draw(this, inRect);
