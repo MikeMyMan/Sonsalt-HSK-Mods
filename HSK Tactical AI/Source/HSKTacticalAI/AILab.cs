@@ -1315,11 +1315,22 @@ namespace HSKTacticalAI
         {
             if (entryCached.IsValid) return entryCached;
             string e = (AILab.Config.raidEdge ?? "east").ToLowerInvariant();
-            if (e == "random") e = new[] { "east", "north", "south", "west" }[new System.Random(AILab.Config.seed * 7919 + 11).Next(4)];
+            if (e == "random") e = new[] { "east", "north", "south", "west" }[EdgeIndex(AILab.Config.seed)];
             entryEdge = e;
             entryCached = EdgeCell(e);
             if (!entryCached.IsValid && e != "east") { entryEdge = "east"; entryCached = EdgeCell("east"); }
             return entryCached;
+        }
+
+        /// <summary>0-3 from the seed, well mixed (System.Random's first value follows the seed: seeds 1-3 all gave south).</summary>
+        private static int EdgeIndex(int seed)
+        {
+            unchecked
+            {
+                uint h = (uint)seed * 2654435761u;
+                h ^= h >> 16; h *= 0x85ebca6bu; h ^= h >> 13;
+                return (int)((h >> 7) % 4u);
+            }
         }
 
         private IntVec3 EdgeCell(string e)
