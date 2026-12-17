@@ -57,7 +57,8 @@ namespace HSKTacticalAI
                 int delay = Mathf.RoundToInt((1f - Mathf.Clamp01(plan.competence)) * 120f);
                 foreach (var r in plan.members)
                 {
-                    if (r == null || !r.Spawned || r.Downed || r.Dead || r.Map != map || !Ranged(r, out Verb v)) { seen.Remove(r); continue; }
+                    if (r == null) continue;   // Dictionary.Remove(null) throws
+                    if (!r.Spawned || r.Downed || r.Dead || r.Map != map || !Ranged(r, out Verb v)) { seen.Remove(r); continue; }
                     float range = v.verbProps.range;
                     Pawn foe = null;
                     float bd = float.MaxValue;

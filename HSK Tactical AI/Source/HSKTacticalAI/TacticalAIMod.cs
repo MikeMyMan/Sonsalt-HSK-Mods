@@ -476,6 +476,8 @@ namespace HSKTacticalAI
             Scribe_Values.Look(ref keepRange, "keepRange", true);
             Scribe_Values.Look(ref launchersStayOut, "launchersStayOut", true);
             Scribe_Values.Look(ref crewWeapons, "crewWeapons", true);
+            Scribe_Values.Look(ref cswMaxMass, "cswMaxMass", 40f);       // 0.4.1: these two were never written and reset on every start
+            Scribe_Values.Look(ref cswWaitTicks, "cswWaitTicks", 3000);
             Scribe_Values.Look(ref fieldFight, "fieldFight", true);
             Scribe_Values.Look(ref indirectFire, "indirectFire", true);
             Scribe_Values.Look(ref breachGear, "breachGear", true);
