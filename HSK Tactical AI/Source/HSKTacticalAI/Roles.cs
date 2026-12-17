@@ -163,6 +163,8 @@ namespace HSKTacticalAI
             if (plan == null || verb == null || verb.IsMeleeAttack) return null;
             Job reloadHE = Launchers.ReloadFromGas(pawn, verb);   // grenadier with gas loaded: the explosive round first
             if (reloadHE != null) return reloadHE;
+            Job outwork = Outworks.TryJob(pawn, plan, verb);   // approach: exposed turrets outside the walls first (0.5.0)
+            if (outwork != null) return outwork;
             Map map = pawn.Map;
             bool holding = plan.overwatchOf.TryGetValue(pawn, out IntVec3 owCell);
             if (holding && pawn.Position.DistanceTo(owCell) > 1.5f)

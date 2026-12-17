@@ -337,6 +337,9 @@ namespace HSKTacticalAI
         public float goalUnknownFactor = 1.5f;       // ... a faction that knows little of you is this much likelier to scout (0.4.1: x2)
         public bool latentFire = true;               // threat map: undrafted colonists and turrets without power or gunner are not fire sources, only planning weight (0.4.1: fire sources)
         // targets of opportunity (0.5.0, Momentum): a raid that meets little or no resistance presses on
+        public bool outworksFirst = true;            // the base of fire silences turrets outside the walls that cover the approach before the assault (0.5.0, Lab castle)
+        public int outworksHoldTicks = 3000;         // ... the breach go signal / H-hour waits for that at most this long
+        public bool handBackGuard = true;            // a raid whose breach plan ran out hands back to vanilla breaching only while not losing; else it withdraws (0.5.0)
         public bool pressOn = true;                  // master switch
         public int pressOnCheckTicks = 250;          // momentum is weighed again this often
         public float pressOnDefendersDown = 0.5f;    // resistance is low when this share of the defenders remembered at planning is down or gone ...
@@ -573,7 +576,7 @@ namespace HSKTacticalAI
             Scribe_Values.Look(ref sabotageMaxRaid, "sabotageMaxRaid", 10);
             Scribe_Values.Look(ref goalWeakFactor, "goalWeakFactor", 1.5f);
             Scribe_Values.Look(ref goalUnknownFactor, "goalUnknownFactor", 1.5f);
-            Scribe_Values.Look(ref pressOn, "pressOn", true);
+            Scribe_Values.Look(ref pressOn, "pressOn", true); Scribe_Values.Look(ref outworksFirst, "outworksFirst", true); Scribe_Values.Look(ref outworksHoldTicks, "outworksHoldTicks", 3000); Scribe_Values.Look(ref handBackGuard, "handBackGuard", true);
             Scribe_Values.Look(ref pressOnCheckTicks, "pressOnCheckTicks", 250);
             Scribe_Values.Look(ref pressOnDefendersDown, "pressOnDefendersDown", 0.5f);
             Scribe_Values.Look(ref pressOnQuietTicks, "pressOnQuietTicks", 1500);

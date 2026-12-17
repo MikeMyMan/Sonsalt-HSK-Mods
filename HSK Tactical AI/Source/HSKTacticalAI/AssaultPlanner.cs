@@ -63,6 +63,9 @@ namespace HSKTacticalAI
         // coordinated operation (Operations): hammer and anvil, armoured spearhead
         public RaidOp op = RaidOp.None;
         public bool hammerPending, vanguardIn;
+        // outworks first (0.5.0): exposed turrets covering the plan, cached; when the go signal / H-hour first waited for them
+        public readonly List<Building_Turret> outworks = new List<Building_Turret>();
+        public int outworksTick = -1, outworksHoldStart = -1;
         public int hammerLordId = -1, hammerGunTick = -1, hammerReadyTick = -1;
         public IntVec3 hammerSpot = IntVec3.Invalid;
         public readonly HashSet<Pawn> vanguard = new HashSet<Pawn>();
@@ -1558,6 +1561,33 @@ namespace HSKTacticalAI
             lord.CurLordToil?.UpdateAllDuties();
         }
 
+        /// <summary>
+        /// The breach plan has run out (0.5.0, Lab castle k051 s3: handed back at 11/27 lost, vanilla breaching walked on
+        /// into the turrets to 16/30 and a panic flight). Vanilla breaching takes over only while the raid is not losing:
+        /// lost under half of withdrawLossFraction and, with the strength check on, still about the odds. Otherwise it
+        /// withdraws - cause CombatLoss when the losses decide, NoWayIn when only the odds do.
+        /// </summary>
+        private static void HandBackOrLeave(Map map, Lord lord, AssaultPlan plan, List<Pawn> alive, string why)
+        {
+            var s = TacticalAIMod.Settings;
+            float lost = LostShare(lord, plan);
+            bool losing = lost >= s.withdrawLossFraction * 0.5f;
+            bool weak = false;
+            float ratio = 0f, required = 0f;
+            if (s.forceRatioCheck && Competence.Knows(plan, Doctrine.ForceCheck))
+            {
+                ratio = ForceRatio(map, plan, alive, 1, out required);
+                required *= Competence.OddsFactor(plan);
+                weak = ratio < required * s.commitRatioTolerance;
+            }
+            if (!s.handBackGuard || (!losing && !weak)) { HandBackToVanilla(lord, plan); return; }
+            string reason = why + ", " + (losing ? Mathf.RoundToInt(lost * 100f) + "% lost" : "force " + ratio.ToString("0.00") + " < " + (required * s.commitRatioTolerance).ToString("0.00"));
+            plan.capability += "; " + reason + " -> withdraw (not vanilla breaching)";
+            var cause = losing ? WithdrawCause.CombatLoss : WithdrawCause.NoWayIn;
+            if (Competence.PlannedWithdrawal(plan)) { Withdrawal.Begin(map, lord, plan, alive, reason, cause); Log(plan); lord.CurLordToil?.UpdateAllDuties(); }
+            else Convert(lord, plan, new LordJob_ExitMapBest(LocomotionUrgency.Jog, false, true), reason, cause);
+        }
+
         private struct Cand { public IntVec3 cell; public float score, bearing, exposure; public List<IntVec3> route; }
 
         private static void ChooseAxes(Map map, AssaultPlan plan, int raiders, TraverseParms walk)
@@ -1777,6 +1807,9 @@ namespace HSKTacticalAI
                     && !(plan.roleOf.TryGetValue(p, out var owRole) && (owRole == RaidRole.Support || owRole == RaidRole.Marksman))
                     && Competence.Knows(plan, Doctrine.Overwatch) && EntryFor(plan, p, lord.Map) is BreachPoint owBp && p.Position.DistanceTo(owBp.entry) <= 25f)
                     supporting = false;
+                // outworks first (0.5.0): during the approach the base of fire takes the exposed turrets before anything else
+                if (!supporting && plan.phase == PlanPhase.Approach && RaidRoles.IsBaseOfFire(plan, p) && Outworks.Of(lord.Map, plan).Count > 0)
+                    supporting = true;
                 if (supporting)
                 {
                     p.mindState.duty = new PawnDuty(TAI_DefOf.HSKTAI_Support, plan.objective);
@@ -2316,6 +2349,7 @@ namespace HSKTacticalAI
                 if (reason == null) continue;
                 if (CrewWeapons.Holding(plan, now)) continue;   // the team attacks when the guns are firing
                 if (Operations.Holding(map, plan, now, ref reason)) continue;   // hammer and anvil: after the shelling
+                if (plan.mode == PlanMode.Walk && Outworks.Holding(map, lord, plan, alive, now)) continue;   // outworks first (0.5.0)
 
                 // last look before committing: still strong enough to storm the position?
                 if (s.forceRatioCheck && Competence.Knows(plan, Doctrine.ForceCheck))
@@ -2487,7 +2521,7 @@ namespace HSKTacticalAI
                 if (plan.breachersDetached > 0)
                 {
                     plan.capability += "; breach teams left (" + plan.breachersDetached + " not casualties) -> vanilla breaching";
-                    HandBackToVanilla(lord, plan);
+                    HandBackOrLeave(map, lord, plan, alive, "breach teams gone, no breach");
                     return false;
                 }
                 // every breach team gone with the walls still standing: nobody else can do it -> withdraw
@@ -2509,7 +2543,7 @@ namespace HSKTacticalAI
                 // nobody reached a stack point at all (s3_comp_off: the stack point was on the defended face and every
                 // breacher held in cover out of its fire - the raid waited 6000 ticks): go anyway, from where they are
                 bool neverReady = plan.firstReadyTick < 0 && now - plan.ApproachStart > 2 * Competence.SyncTimeout(plan, s.syncTimeoutTicks);
-                if (allReady || neverReady || (plan.firstReadyTick >= 0 && now - plan.firstReadyTick > s.breachSyncTicks))
+                if ((allReady || neverReady || (plan.firstReadyTick >= 0 && now - plan.firstReadyTick > s.breachSyncTicks)) && !Outworks.Holding(map, lord, plan, alive, now))
                 {
                     plan.goTick = now;
                     plan.lastBreachProgressTick = now;
@@ -2543,7 +2577,7 @@ namespace HSKTacticalAI
                     // out of re-plans (0.4.1): vanilla breaching takes over. It was a "direct assault" at an objective nobody
                     // could reach - the raid stood before its walls until something else sent it home.
                     plan.capability += "; breach failed " + plan.breachReplans + "x -> vanilla breaching";
-                    HandBackToVanilla(lord, plan);
+                    HandBackOrLeave(map, lord, plan, alive, "breach failed " + plan.breachReplans + "x");
                     return false;
                 }
                 else
@@ -2556,7 +2590,7 @@ namespace HSKTacticalAI
                     if (plan.mode == PlanMode.Standoff)
                     {
                         plan.capability += " -> vanilla breaching";
-                        HandBackToVanilla(lord, plan);
+                        HandBackOrLeave(map, lord, plan, alive, "no further breach");
                         return false;
                     }
                     plan.lastBreachProgressTick = now;
