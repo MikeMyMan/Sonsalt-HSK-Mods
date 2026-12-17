@@ -31,7 +31,7 @@ namespace HSKTacticalAI
         {
             var tm = MapComponent_TacticalAI.For(map)?.Threat;
             if (tm == null || tm.CompletedCycles == 0 || tm.FireAt(c) <= TacticalAIMod.Settings.safeFire) return false;
-            try { if (map.gasGrid.DensityAt(c, GasType.BlindSmoke) > 0) return false; } catch { }
+            try { if (map.gasGrid.DensityAt(c, GasType.BlindSmoke) > 0) return false; } catch (System.Exception caughtEx) { TaiLog.Caught("Withdrawal (gas grid)", caughtEx); }
             return true;
         }
 
@@ -116,7 +116,7 @@ namespace HSKTacticalAI
             Grenades.OrderScreen(map, plan, alive);
             if (plan.csw.Count > 0) CrewWeapons.OnWithdraw(map, plan);   // pack the guns up or wreck them
             Started++;
-            if (Prefs.DevMode) Verse.Log.Message("[HSK Tactical AI] withdrawal: " + why + " exit=" + plan.exitCell + " route=" + plan.withdrawRoute.Count);
+            if (TaiLog.Detailed) TaiLog.RaidDetail(plan, "planned withdrawal: " + why + ", exit " + plan.exitCell + ", route waypoints " + plan.withdrawRoute.Count + ", " + alive.Count + " raiders in two elements");
         }
 
         /// <summary>Edge cell nearest where the raid came in, reachable from the group.</summary>

@@ -117,13 +117,13 @@ namespace HSKTacticalAI
             SkillRecord sk = p.skills?.GetSkill(SkillDefOf.Intellectual);
             float level = sk == null ? 5f : sk.TotallyDisabled ? 0f : sk.Level;
             float learn = 1f;
-            try { learn = p.GetStatValue(StatDefOf.GlobalLearningFactor); } catch { }
+            try { learn = p.GetStatValue(StatDefOf.GlobalLearningFactor); } catch (System.Exception caughtEx) { TaiLog.Caught("Competence.Intelligence (learning factor)", caughtEx); }
             // traits and genes through the learning factor: too smart +6, slow learner -6, dumb -4 (and -3 Intellectual),
             // volatile genius +2.4, dunce -2 (and -4 Intellectual)
             float points = level + 8f * (learn - 1f);
             float iq = PointsToIntelligence.Evaluate(points);
             float cons = 1f;
-            try { cons = p.health?.capacities?.GetLevel(PawnCapacityDefOf.Consciousness) ?? 1f; } catch { }
+            try { cons = p.health?.capacities?.GetLevel(PawnCapacityDefOf.Consciousness) ?? 1f; } catch (System.Exception caughtEx) { TaiLog.Caught("Competence.Intelligence (consciousness)", caughtEx); }
             iq = Mathf.Clamp01(iq * Mathf.Clamp(cons, 0.2f, 1f));
             why = p.LabelShort + ": Intellectual " + (sk == null ? "-" : sk.TotallyDisabled ? "incapable" : sk.Level.ToString()) +
                   ", learning x" + learn.ToString("0.00") + (cons < 0.99f ? ", consciousness " + Mathf.RoundToInt(cons * 100f) + "%" : "");
@@ -182,7 +182,7 @@ namespace HSKTacticalAI
             if (s.competenceReadout)
             {
                 string txt = "HSKTAI_M_Competence".Translate(lord.faction?.Name ?? "Raid", Pct(plan.competence), plan.competenceWhy).ToString();
-                Log.Message("[HSK Tactical AI] " + txt);
+                TaiLog.Msg(txt);
                 if (Current.ProgramState == ProgramState.Playing && !AILab.Active)
                     Messages.Message(txt, leader != null ? new LookTargets(leader) : LookTargets.Invalid, MessageTypeDefOf.NeutralEvent, false);
             }
@@ -210,7 +210,8 @@ namespace HSKTacticalAI
             plan.competenceWhy += "; leader " + (l.Dead ? "dead" : l.Downed ? "down" : "gone") + " -> " + (next != null ? why : "nobody") + " takes over";
             PublishTrapRatio(plan);
             string txt = "HSKTAI_M_LeaderLost".Translate(lord.faction?.Name ?? "Raid", l.LabelShort, Pct(before), Pct(plan.competence)).ToString();
-            if (Prefs.DevMode || s.competenceReadout) Log.Message("[HSK Tactical AI] " + txt);
+            if (TaiLog.Summary) TaiLog.Raid(plan, "leader lost: " + l.LabelShort + " " + (l.Dead ? "dead" : l.Downed ? "down" : "gone") + ", " + (next != null ? next.LabelShort : "nobody")
+                                                   + " takes over, competence " + Pct(before) + " -> " + Pct(plan.competence) + " (" + TaiLog.Band(plan.competence) + ")");
             if (s.competenceReadout && Current.ProgramState == ProgramState.Playing && !AILab.Active)
                 Messages.Message(txt, next != null ? new LookTargets(next) : LookTargets.Invalid, MessageTypeDefOf.NeutralEvent, false);
         }
@@ -350,7 +351,7 @@ namespace HSKTacticalAI
             {
                 if (!(all[i] is Building_Trap trap) || !trap.Spawned) continue;
                 bool knows;
-                try { knows = trap.KnowsOfTrap(rep); } catch { continue; }
+                try { knows = trap.KnowsOfTrap(rep); } catch (System.Exception caughtEx) { TaiLog.Caught("Competence.KnownTrapCells (KnowsOfTrap)", caughtEx); continue; }
                 if (!knows) continue;
                 foreach (IntVec3 c in trap.OccupiedRect()) if (c.InBounds(map)) into.Add(map.cellIndices.CellToIndex(c));
             }

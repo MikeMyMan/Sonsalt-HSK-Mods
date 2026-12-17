@@ -225,7 +225,7 @@ namespace HSKTacticalAI
                 lord.CurLordToil?.UpdateAllDuties();
             }
             else AssaultPlanner.ExitMap(lord, plan, plan.mode.ToString().ToLowerInvariant() + " done: " + why, cause);
-            if (Prefs.DevMode) Log.Message("[HSK Tactical AI] " + plan.mode + " raid leaves: " + why);
+            if (TaiLog.Detailed) TaiLog.RaidDetail(plan, plan.mode + " raid leaves: " + why);
         }
     }
 

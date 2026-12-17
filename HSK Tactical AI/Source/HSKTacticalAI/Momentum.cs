@@ -72,7 +72,6 @@ namespace HSKTacticalAI
         /// <summary>The standoff clock: held unless the planner has already answered that there is no way in.</summary>
         public static bool HoldsStandoff(AssaultPlan plan) => High(plan) && !plan.escalateNoWay && HoldsExit(plan);
 
-        private static string Name(AssaultPlan plan) => plan.faction?.Name ?? "?";
 
         private static bool SmallGoal(AssaultPlan plan) =>
             plan.mode == PlanMode.Standoff || plan.mode == PlanMode.Scout || plan.mode == PlanMode.Sabotage;
@@ -177,9 +176,7 @@ namespace HSKTacticalAI
             plan.capability += "; presses on: " + why;
             Gained++;
             LastWhy = why;
-            AssaultPlanner.Losses(lord, plan, out int lost, out int strength);
-            Log.Message("[HSK Tactical AI] raid " + Name(plan) + " presses on: " + why + " (" + plan.mode + ", " + plan.phase
-                + ", casualties " + lost + "/" + strength + ", " + (now - plan.createdTick) + " ticks since plan)");
+            if (TaiLog.Summary) TaiLog.Momentum(plan, lord, "presses on (momentum gained): " + why);
         }
 
         private static void Lose(Lord lord, AssaultPlan plan, string why, bool broken)
@@ -190,9 +187,7 @@ namespace HSKTacticalAI
             plan.capability += "; stops pressing on: " + why;
             Lost++;
             LastLost = why;
-            AssaultPlanner.Losses(lord, plan, out int lost, out int strength);
-            Log.Message("[HSK Tactical AI] raid " + Name(plan) + " stops pressing on: " + why + " (" + plan.mode + ", " + plan.phase
-                + ", casualties " + lost + "/" + strength + ", pressed on for " + plan.pressOnTicks + " ticks)");
+            if (TaiLog.Summary) TaiLog.Momentum(plan, lord, "stops pressing on (momentum lost" + (broken ? ", the defence came back" : "") + "): " + why);
         }
 
         // ---------------- escalation ----------------
@@ -219,14 +214,14 @@ namespace HSKTacticalAI
             if (!AssaultPlanner.CommitToAssault(map, lord, plan, alive, now, ratio, needed))
             {
                 plan.escalateNoWay = true;
-                if (Prefs.DevMode) Log.Message("[HSK Tactical AI] raid " + Name(plan) + " would press on (" + plan.momentumWhy + ") but finds no way in");
+                if (TaiLog.Detailed) TaiLog.RaidDetail(plan, "would press on (" + plan.momentumWhy + ") but finds no way in");
                 return false;
             }
             plan.escalateNoWay = false;
             plan.escalations++;
             Escalations++;
-            Log.Message("[HSK Tactical AI] raid " + Name(plan) + " presses on: " + was.ToString().ToLowerInvariant() + " becomes an assault (" + plan.mode
-                + "; " + plan.momentumWhy + "; force " + ratio.ToString("0.00") + "/" + required.ToString("0.00") + ")");
+            if (TaiLog.Summary) TaiLog.Momentum(plan, lord, "presses on (escalation #" + plan.escalations + "): " + was.ToString().ToLowerInvariant() + " becomes an assault, " + plan.mode
+                + "; " + plan.momentumWhy + "; force " + ratio.ToString("0.00") + " vs " + needed.ToString("0.00") + " needed");
             return true;
         }
 
@@ -259,8 +254,10 @@ namespace HSKTacticalAI
                 required *= Competence.OddsFactor(plan);
                 if (s.forceRatioCheck && ratio < required * s.pressOnEscalateRatio) continue;
                 plan.siegeEscalated = true;
+                TaiLog.OwnTransition = true;   // this transition is the mod's own: not a "vanilla transition" line
                 try { lord.ReceiveMemo("NoArtillery"); }
-                catch (Exception e) { Log.ErrorOnce("[HSK Tactical AI] siege could not be sent into its assault: " + e.Message, 0x4A16 + plan.lordId); continue; }
+                catch (Exception e) { TaiLog.Caught("Momentum.TickSieges (sending a siege into its assault)", e, plan.lordId, error: true); continue; }
+                finally { TaiLog.OwnTransition = false; }
                 if (lord.CurLordToil is LordToil_Siege) continue;   // this siege has no such transition: it goes on as it was
                 plan.pressedOn = true;
                 plan.escalations++;
@@ -268,7 +265,7 @@ namespace HSKTacticalAI
                 SiegeAssaults++;
                 Gained++;
                 LastWhy = why;
-                Log.Message("[HSK Tactical AI] raid " + Name(plan) + " presses on: siege becomes an assault (" + why + "; force " + ratio.ToString("0.00") + "/" + required.ToString("0.00") + ")");
+                if (TaiLog.Summary) TaiLog.Momentum(plan, lord, "presses on (escalation #" + plan.escalations + "): siege becomes an assault, " + why + "; force " + ratio.ToString("0.00") + " vs " + (required * s.pressOnEscalateRatio).ToString("0.00") + " needed");
             }
         }
     }

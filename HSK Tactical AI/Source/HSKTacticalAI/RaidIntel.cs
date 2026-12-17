@@ -255,7 +255,8 @@ namespace HSKTacticalAI
         public static void Postfix(IncidentParms parms)
         {
             try { RaidIntel.BeforeGenerate(parms); RaidArrival.Choose(parms); }
-            catch (Exception e) { Log.ErrorOnce("[HSK Tactical AI] raid escalation / arrival failed: " + e.Message, 0x48534B44); }
+            catch (Exception e) { TaiLog.Caught("Patch_RaidEscalation (raid escalation / arrival choice)", e, error: true); }
+            if (TaiLog.Summary) TaiLog.NoteIncoming(parms);   // strategy, arrival mode and points for the raid's arrival line
         }
     }
 
@@ -270,7 +271,7 @@ namespace HSKTacticalAI
                 string line = RaidIntel.LetterLine(parms.faction);
                 if (!line.NullOrEmpty()) __result += "\n\n" + line;
             }
-            catch (Exception e) { Log.ErrorOnce("[HSK Tactical AI] raid letter line failed: " + e.Message, 0x48534B45); }
+            catch (Exception e) { TaiLog.Caught("Patch_RaidLetterWhy (raid letter line)", e, error: true); }
         }
     }
 
@@ -280,7 +281,7 @@ namespace HSKTacticalAI
         public static void Prefix(Pawn __instance)
         {
             try { RaidIntel.Informant(__instance); }
-            catch (Exception e) { Log.ErrorOnce("[HSK Tactical AI] informant failed: " + e.Message, 0x48534B46); }
+            catch (Exception e) { TaiLog.Caught("Patch_PrisonerInformant (informant)", e, error: true); }
         }
     }
 }
