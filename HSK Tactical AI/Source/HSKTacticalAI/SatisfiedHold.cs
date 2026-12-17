@@ -51,7 +51,11 @@ namespace HSKTacticalAI
         public static bool Hold(Lord lord, AssaultPlan plan, int now)
         {
             var s = TacticalAIMod.Settings;
-            if (!s.satisfiedHold || (plan.mode != PlanMode.Breach && plan.mode != PlanMode.Walk)) return false;
+            if (!s.satisfiedHold) return false;
+            // pressing on (Momentum) holds the exit in every plan mode (Lab t041: sabotage raids left "satisfied" by their own
+            // fires, unopposed, before they could escalate)
+            if (Momentum.High(plan)) return true;
+            if (plan.mode != PlanMode.Breach && plan.mode != PlanMode.Walk) return false;
             if (plan.phase == PlanPhase.Approach) return now - plan.ApproachStart <= s.satisfiedPrepMaxTicks || Release(plan, "prep took too long");
             if (plan.phase != PlanPhase.Assault || plan.hHourTick < 0) return false;
             // pressing on (Momentum, 0.5.0): little or no resistance - the raid is not "satisfied" yet, also after the hold
