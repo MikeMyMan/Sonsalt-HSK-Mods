@@ -289,9 +289,11 @@ namespace HSKTacticalAI
             Verb verb = pawn.equipment?.PrimaryEq?.PrimaryVerb;
             if (enemy != null && verb != null && !verb.IsMeleeAttack && enemy.Position.DistanceTo(pawn.Position) <= verb.verbProps.range && verb.CanHitTarget(enemy))
                 return null;   // a shot: fight
-            // a dull command doesn't hold back from the funnel: it chases (vanilla-like)
+            // a dull command doesn't hold back from the funnel: it chases (vanilla-like). A sharp one holds back only while
+            // the hold at that funnel's mouth runs (0.5.0: for as long as the funnel existed, so nobody ever went in)
             bool chase = enemy != null && enemy.Position.DistanceTo(pawn.Position) <= s.plunderChaseDist
-                         && pawn.CanReach(enemy, PathEndMode.Touch, Danger.Deadly) && (!Competence.Knows(plan, Doctrine.FunnelCaution) || Funnels.FunnelTo(pawn, enemy) == null);
+                         && pawn.CanReach(enemy, PathEndMode.Touch, Danger.Deadly)
+                         && (!s.funnelCaution || !Competence.Knows(plan, Doctrine.FunnelCaution) || !Funnels.HoldRunning(plan, Funnels.FunnelTo(pawn, enemy), Find.TickManager.TicksGame));
             if (chase) return null;
 
             int now = Find.TickManager.TicksGame;

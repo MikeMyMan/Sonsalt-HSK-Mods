@@ -87,6 +87,7 @@ namespace HSKTacticalAI
         public readonly Dictionary<IntVec3, int> funnelSeenTick = new Dictionary<IntVec3, int>();   // inner funnels: first seen (hold timer per mouth)
         public readonly Dictionary<Pawn, IntVec3> funnelHoldOf = new Dictionary<Pawn, IntVec3>();
         public readonly HashSet<IntVec3> funnelSmoked = new HashSet<IntVec3>();
+        public bool funnelReplanAsked;   // a funnel's hold ran out: the planner looks once for a breach round it (0.5.0)
         public readonly Dictionary<Pawn, Plunder.Task> plunderTaskOf = new Dictionary<Pawn, Plunder.Task>();   // plunder: first choice per raider
         public int plunderStartTick = -1, lastPlunderJobTick = -1;
         // plunder idle clock, one per raid (0.4.1): a member last found nothing to take; a member last took or dealt damage
@@ -2013,10 +2014,15 @@ namespace HSKTacticalAI
                 if (plan.phase == PlanPhase.Approach || plan.phase == PlanPhase.Assault) FieldFight.Tick(map, plan, alive, now);
                 if (plan.mode == PlanMode.Scout || plan.mode == PlanMode.Sabotage) { RaidGoals.Tick(map, lord, plan, alive, now); continue; }
 
-                // walk-mode assault bleeding out (e.g. in a killbox entrance): pull back and make new entrances
+                // walk-mode assault bleeding out (e.g. in a killbox entrance): pull back and make new entrances. The same, once,
+                // when the raid has held at a funnel's mouth for funnelHoldTicks (0.5.0, Funnels.AwaitReplan): a breach round it
+                // if it has the means, before anybody goes in.
                 if (plan.phase == PlanPhase.Assault && plan.mode == PlanMode.Walk && !plan.replanned && s.avoidFunnels && Competence.Knows(plan, Doctrine.AvoidFunnels)
-                    && LostSinceHHour(lord, plan, s.replanLossFraction))
+                    && (plan.funnelReplanAsked || LostSinceHHour(lord, plan, s.replanLossFraction)))
                 {
+                    bool forFunnel = plan.funnelReplanAsked && !LostSinceHHour(lord, plan, s.replanLossFraction);
+                    var wereIn = plan.entered.ToList();
+                    IntVec3 gatherWas = plan.gather;
                     plan.replanned = true;
                     int gx = 0, gz = 0;
                     foreach (var p in alive) { gx += p.Position.x; gz += p.Position.z; }
@@ -2029,11 +2035,19 @@ namespace HSKTacticalAI
                         if (plan.mode == PlanMode.Breach)
                         {
                             plan.phase = PlanPhase.Approach;
-                            plan.hHourReason = "re-plan after losses: new entrance (" + why + ")";
+                            plan.approachTick = now;   // 0.5.0: its approach clocks start again (the sync timeout had long run out)
+                            plan.hHourReason = (forFunnel ? "re-plan at a funnel: new entrance (" : "re-plan after losses: new entrance (") + why + ")";
                             Log(plan);
                             lord.CurLordToil?.UpdateAllDuties();
                         }
+                        else
+                        {
+                            // nothing to breach with: the walk assault as it was (PlanBreach forgot who was already inside)
+                            plan.gather = gatherWas;
+                            foreach (var p in wereIn) plan.entered.Add(p);
+                        }
                     }
+                    if (forFunnel && plan.mode == PlanMode.Walk && Prefs.DevMode) Verse.Log.Message("[HSK Tactical AI] funnel hold over, no way round it: going in");
                     continue;
                 }
                 // walk assault: on the covered route until close to the defenders (or after the sync timeout), then fight
