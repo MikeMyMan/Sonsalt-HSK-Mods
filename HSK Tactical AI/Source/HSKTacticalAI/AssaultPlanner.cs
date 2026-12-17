@@ -99,6 +99,9 @@ namespace HSKTacticalAI
         public bool funnelReplanAsked;   // a funnel's hold ran out: the planner looks once for a breach round it (0.5.0)
         public readonly Dictionary<Pawn, Plunder.Task> plunderTaskOf = new Dictionary<Pawn, Plunder.Task>();   // plunder: first choice per raider
         public int plunderStartTick = -1, lastPlunderJobTick = -1;
+        public readonly HashSet<Pawn> looters = new HashSet<Pawn>();     // everyone who ever got a job to carry loot off (0.5.0: lifetime cap)
+        public readonly HashSet<Pawn> captives = new HashSet<Pawn>();    // slaving: colonists seen carried off (0.5.0)
+        public int lastCaptiveTick = -1;
         // plunder idle clock, one per raid (0.4.1): a member last found nothing to take; a member last took or dealt damage
         public int plunderIdleSeenTick = -1, lastHarmTick = -1;
         public Room gasRoom;                         // gas raid: the defenders' enclosed room

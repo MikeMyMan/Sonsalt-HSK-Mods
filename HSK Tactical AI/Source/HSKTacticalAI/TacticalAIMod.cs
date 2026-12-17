@@ -314,6 +314,10 @@ namespace HSKTacticalAI
         public float raiderSuppressionScale = 1f;    // suppression of everyone else: 1 = Combat Extended's own calculation and decay; other values = this mod's model x that (0.4.1: 2.5)
         public float ammoWithdrawMagFraction = 0.5f; // ammunition: "nearly out" is under this share of one magazine, loaded and carried (0.4.1: 1)
         public float ammoWithdrawNearObjective = 15f; // ... and not while a third of the raid is within this many cells of the objective (0.4.1: no such condition)
+        public float plunderLooterLifetimeShare = 0.15f; // looting: over the whole raid at most this share of those who came carry loot off the map (0.4.1: no lifetime cap)
+        public bool lootOnlyWhenWinning = true;      // ... and nobody does during the approach or assault unless the raid is winning (0.4.1: any time)
+        public int slavingCaptiveDivisor = 8;        // slaving raids leave after max(1, raiders / this) captives (0.4.1: after the first)
+        public int slavingCaptiveWaitTicks = 2500;   // ... or with at least one, when no other was taken for this long
         public float memoryFailWeight = 0.35f;       // raid memory: a raid beaten in combat adds this to "that approach fails" (0.4.1: 0.6, for any withdrawal)
         public bool holdVanillaExits = true;         // vanilla "start stealing" / "start kidnapping" wait while a plan is in its approach or assault and a defender stands (0.4.1: not held)
         public bool satisfiedCreditAll = true;       // satisfied hold: all colony damage done while it holds is kept out of "satisfied" (0.4.1: walls and doors only)
@@ -535,6 +539,10 @@ namespace HSKTacticalAI
             Scribe_Values.Look(ref raiderSuppressionScale, "raiderSuppressionScale", 1f);
             Scribe_Values.Look(ref ammoWithdrawMagFraction, "ammoWithdrawMagFraction", 0.5f);
             Scribe_Values.Look(ref ammoWithdrawNearObjective, "ammoWithdrawNearObjective", 15f);
+            Scribe_Values.Look(ref plunderLooterLifetimeShare, "plunderLooterLifetimeShare", 0.15f);
+            Scribe_Values.Look(ref lootOnlyWhenWinning, "lootOnlyWhenWinning", true);
+            Scribe_Values.Look(ref slavingCaptiveDivisor, "slavingCaptiveDivisor", 8);
+            Scribe_Values.Look(ref slavingCaptiveWaitTicks, "slavingCaptiveWaitTicks", 2500);
             Scribe_Values.Look(ref memoryFailWeight, "memoryFailWeight", 0.35f);
             Scribe_Values.Look(ref holdVanillaExits, "holdVanillaExits", true);
             Scribe_Values.Look(ref satisfiedCreditAll, "satisfiedCreditAll", true);

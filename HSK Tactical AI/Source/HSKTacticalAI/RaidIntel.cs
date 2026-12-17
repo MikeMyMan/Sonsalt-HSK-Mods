@@ -128,20 +128,28 @@ namespace HSKTacticalAI
         }
 
         /// <summary>
-        /// Every 60 ticks per planned raid: a slaving raid leaves once it has a captive; a punitive raid leaves only when no
-        /// defender has stood for 40 s, or after a day.
+        /// Every 60 ticks per planned raid: a slaving raid leaves once it has its captives (0.5.0: one per eight raiders, not
+        /// the first one); a punitive raid leaves only when no defender has stood for 40 s, or after a day.
         /// </summary>
         public static void Tick(Map map, Verse.AI.Group.Lord lord, AssaultPlan plan, List<Pawn> alive, int now)
         {
             if (plan.phase != PlanPhase.Approach && plan.phase != PlanPhase.Assault) return;
-            if (plan.intent == RaidIntent.Slaving && !plan.captiveTaken
-                && alive.Any(p => p.carryTracker?.CarriedThing is Pawn c && c.Faction == Faction.OfPlayer))
+            if (plan.intent == RaidIntent.Slaving && !plan.captiveTaken)
             {
+                // 0.5.0: slavers stay for max(1, startCount / slavingCaptiveDivisor) captives - one per eight who came - not
+                // for the first one. With at least one in hand and no other taken for slavingCaptiveWaitTicks they settle
+                // for what they have.
+                var s = TacticalAIMod.Settings;
+                foreach (Pawn p in alive)
+                    if (p.carryTracker?.CarriedThing is Pawn c && c.Faction == Faction.OfPlayer && plan.captives.Add(c)) { Captives++; plan.lastCaptiveTick = now; }
+                int want = Mathf.Max(1, plan.startCount / Mathf.Max(1, s.slavingCaptiveDivisor));
+                bool enough = plan.captives.Count >= want;
+                bool settle = plan.captives.Count > 0 && now - plan.lastCaptiveTick > s.slavingCaptiveWaitTicks;
+                if (!enough && !settle) return;
                 plan.captiveTaken = true;
-                Captives++;
-                plan.hHourReason = "slaving: captive taken";
-                if (Competence.PlannedWithdrawal(plan)) Withdrawal.Begin(map, lord, plan, alive, "got a captive", WithdrawCause.SlavingDone);
-                else AssaultPlanner.ExitMap(lord, plan, "got a captive", WithdrawCause.SlavingDone);
+                plan.hHourReason = "slaving: " + plan.captives.Count + " of " + want + " captives taken";
+                if (Competence.PlannedWithdrawal(plan)) Withdrawal.Begin(map, lord, plan, alive, "got " + plan.captives.Count + " captive(s)", WithdrawCause.SlavingDone);
+                else AssaultPlanner.ExitMap(lord, plan, "got " + plan.captives.Count + " captive(s)", WithdrawCause.SlavingDone);
                 lord.CurLordToil?.UpdateAllDuties();
                 return;
             }

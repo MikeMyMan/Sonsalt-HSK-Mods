@@ -116,9 +116,33 @@ namespace HSKTacticalAI
             return j;
         }
 
+        public static int LootHeldBack, LootCapped;
+
+        /// <summary>
+        /// Carrying loot off is leaving the map for good (the vanilla Steal job). 0.5.0: nobody does while the fight is
+        /// undecided - only once the raid is winning (a defender down, and the defenders' share down at least the raid's
+        /// own; or no defender left) - and over the whole raid at most plunderLooterLifetimeShare (15 %) of those who came
+        /// ever do. Up to 0.4.1 a third of the raid could be carrying at any one time, a sixth from the first minute, and
+        /// the next third qualified as they left.
+        /// </summary>
+        public static bool MayLoot(Pawn p, AssaultPlan plan)
+        {
+            var s = TacticalAIMod.Settings;
+            if (plan == null) return true;
+            if (plan.looters.Contains(p)) return true;   // he is one of them already (a second trip never happens: he is gone)
+            if (plan.looters.Count >= Mathf.Max(1, Mathf.FloorToInt(plan.startCount * s.plunderLooterLifetimeShare))) { LootCapped++; return false; }
+            if (s.lootOnlyWhenWinning && (plan.phase == PlanPhase.Approach || plan.phase == PlanPhase.Assault))
+            {
+                var lord = p.GetLord();
+                if (lord == null || !AssaultPlanner.Winning(lord, plan, needProgress: true)) { LootHeldBack++; return false; }
+            }
+            return true;
+        }
+
         public static Job LootJob(Pawn p, AssaultPlan plan, int maxLooters, IntVec3 anchor, float radius)
         {
             Map map = p.Map;
+            if (!MayLoot(p, plan)) return null;
             int looting = map.mapPawns.SpawnedPawnsInFaction(p.Faction).Count(o => o.CurJobDef == JobDefOf.Steal && plan.members.Contains(o));
             if (looting >= maxLooters) return null;
             if (!RCellFinder.TryFindBestExitSpot(p, out IntVec3 exit)) return null;
@@ -128,6 +152,7 @@ namespace HSKTacticalAI
             j.targetB = exit;
             j.count = Mathf.Max(1, Mathf.Min(item.stackCount, (int)(p.GetStatValue(StatDefOf.CarryingCapacity) / Mathf.Max(0.001f, item.def.VolumePerUnit))));
             LootJobs++;
+            plan.looters.Add(p);
             LootValue += item.MarketValue * j.count;
             return j;
         }
