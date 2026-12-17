@@ -38,6 +38,25 @@ namespace HSKTacticalAI
     /// run), "turretDef", and the planner's "standoffCommits" / "standoffReassessed".
     /// A realistic 0.5.0 check is {"defenderSizing":"colony","defenderTier":"industrial"} against raids of 1500-6000
     /// points: the raid should assault (planMode Walk or Breach), not stand off.
+    ///
+    /// Targets of opportunity (0.5.0, Momentum: a raid that meets little or no resistance presses on). To measure it the
+    /// defence has to collapse while the raid is there:
+    ///   "defenderCollapseTick": -1   this many ticks into the raid, all defenders but `defenderCollapseKeep` are downed
+    ///                                (no bleeding), the ones nearest the raid first. -1 = never.
+    ///   "defenderCollapseKeep": 1    how many stay on their feet (0 ends the run at once with "defendersDown" unless the
+    ///                                raid is pressing on: then the Lab watches for 60 s more)
+    /// Other ways to a weak defence: {"defenderMode":"lone"} (one colonist outside, alone), {"attackRatio":8} (a defender
+    /// per eight raiders), {"defenders":1,"attackRatio":0}, or "defenderGear":"fixed" with a poor `defenderWeapon`.
+    /// Scenarios to run: "colony" / "village" / "homestead" with {"defenderCollapseTick":1500} for the assault (expect
+    /// momentumGained >= 1, pressOnTicks > 0, opportunityJobs > 0, no withdrawStartTick while it lasts, memoryOutcome
+    /// "success"); the same with "settings":{"raidGoalOverride":"scout"} or "sabotage", or a raid too weak at planning
+    /// (planMode Standoff), for escalations >= 1; "killbox" with a collapse for pressOnHotWays (raiders must not follow
+    /// into the corridor while it is under fire). Compare each with "settings":{"pressOn":"false"}.
+    /// Results gain "momentumGained", "momentumLost", "pressOnTicks" (planner ticks x 60 with momentum high, all raids),
+    /// "escalations" (standoff / scout / sabotage / siege turned into an assault), "pressOnWhy" and "pressOnLostWhy" (the
+    /// last reasons), "pressOnHeldExits" (planner ticks in which a raid would have left and did not),
+    /// "opportunityJobs", "captureJobs", "doorJobs", "pressOnChases", "pressOnHotWays", "siegeAssaults", and
+    /// "defendersCollapsed" (how many the Lab downed).
     /// </summary>
     public class LabConfig
     {
@@ -73,6 +92,8 @@ namespace HSKTacticalAI
         public string defenderMode = "hold";   // hold | patrol | sally | door | lone | mix (LabDefenders)
         public float sallyRange = 6f;          // sally: how close the defenders go to the nearest raider
         public bool stripBreachMeans = false;  // take away the raid's own wall-breaking means before planning (breach kit tests)
+        public int defenderCollapseTick = -1;  // this many ticks into the raid the defence collapses: all but defenderCollapseKeep are downed (Momentum tests)
+        public int defenderCollapseKeep = 1;   // ... how many stay standing
     }
 
     /// <summary>
@@ -1484,6 +1505,8 @@ namespace HSKTacticalAI
         // ---------------- run & metrics ----------------
 
         private bool labDownDone, labCarryDone;
+        private bool labCollapseDone;
+        private int labCollapsed;
         private int defendersDownSince = -1;
         private int labCarryAt = int.MaxValue;
         private Pawn labDowned;
@@ -1492,6 +1515,22 @@ namespace HSKTacticalAI
         {
             ticksRun++;
             if (now % 60 == 0) LabDefenders.Tick(map, center, defenders, raiders, now);
+            // targets of opportunity (Momentum): the defence collapses - all but a few defenders go down, nearest the raid first
+            int collapseAt = AILab.Config.defenderCollapseTick;
+            if (collapseAt >= 0 && !labCollapseDone && now - raidStartTick >= collapseAt)
+            {
+                labCollapseDone = true;
+                IntVec3 from = AssaultPlanner.Centre(raiders.Where(r => r.Spawned && !r.Downed && !r.Dead).ToList());
+                if (!from.IsValid) from = center;
+                var standing = defenders.Where(d => d.Spawned && !d.Dead && !d.Downed).OrderBy(d => d.Position.DistanceToSquared(from)).ToList();
+                int n = Math.Max(0, standing.Count - Math.Max(0, AILab.Config.defenderCollapseKeep));
+                for (int i = 0; i < n; i++)
+                {
+                    try { HealthUtility.DamageUntilDowned(standing[i], false); labCollapsed++; }
+                    catch (Exception e) { notes += "collapseFailed=" + e.Message + " "; }
+                }
+                notes += "defendersCollapsed=" + labCollapsed + "@" + (now - raidStartTick) + " ";
+            }
             // rescue / covering-fire tests: down the raider most in the defenders' fire, nearest the base (no bleeding)
             int downAt = TacticalAIMod.Settings.labDownRaiderTick;
             if (downAt > 0 && !labDownDone && now - raidStartTick >= downAt && now % 30 == 0)
@@ -1592,7 +1631,8 @@ namespace HSKTacticalAI
             {
                 // slaving / punitive tests: what the raid does after the defence is down is the point - run on up to 60 s
                 if (defendersDownSince < 0) defendersDownSince = now;
-                bool watchAfter = plan != null && plan.intent != RaidIntent.Plunder && now - defendersDownSince < 3600;
+                // ... and a raid that presses on (Momentum): what it takes once nobody stands is the point too
+                bool watchAfter = plan != null && (plan.intent != RaidIntent.Plunder || plan.pressOn) && now - defendersDownSince < 3600;
                 if (!watchAfter) outcome = "defendersDown";
             }
             else if (now - raidStartTick > AILab.Config.maxTicks)
@@ -1850,6 +1890,20 @@ namespace HSKTacticalAI
                 ["turretDef"] = turretDefUsed,
                 ["standoffCommits"] = AssaultPlanner.StandoffCommits,
                 ["standoffReassessed"] = AssaultPlanner.StandoffReassessed,
+                ["momentumGained"] = Momentum.Gained,
+                ["momentumLost"] = Momentum.Lost,
+                ["pressOnTicks"] = Momentum.PressOnTicks,
+                ["escalations"] = Momentum.Escalations,
+                ["siegeAssaults"] = Momentum.SiegeAssaults,
+                ["pressOnWhy"] = Momentum.LastWhy,
+                ["pressOnLostWhy"] = Momentum.LastLost,
+                ["pressOnHeldExits"] = Momentum.HeldExits,
+                ["opportunityJobs"] = Momentum.OpportunityJobs,
+                ["captureJobs"] = Momentum.CaptureJobs,
+                ["doorJobs"] = Momentum.DoorJobs,
+                ["pressOnChases"] = Momentum.Chases,
+                ["pressOnHotWays"] = Momentum.HotWays,
+                ["defendersCollapsed"] = labCollapsed,
                 ["defenderMode"] = cfg.defenderMode,
                 ["fieldFightStarts"] = FieldFight.Starts,
                 ["adaptations"] = AssaultPlanner.Adaptations,
