@@ -259,6 +259,8 @@ namespace HSKTacticalAI
             foreach (var x in pawns) { sx += x.Position.x; sz += x.Position.z; }
             plan.gather = new IntVec3(sx / pawns.Count, 0, sz / pawns.Count);
             if (!plan.gather.Standable(map)) plan.gather = pawns[0].Position;
+            // the objective is needed by the goal roll's force ratio (turrets near it count in full); Build sets it again
+            plan.objective = SnapObjective(map, Objective(map, plan.gather), plan.gather);
             if (plan.saved != null) { plan.goal = (RaidGoal)plan.saved.goal; plan.goalWhy = "resumed after a load"; RaidIntel.Resume(lord, (RaidIntent)plan.saved.intent); }
             else plan.goal = RaidGoals.Roll(lord, plan, pawns, out plan.goalWhy);
             if (plan.goal == RaidGoal.Assault)
@@ -506,16 +508,31 @@ namespace HSKTacticalAI
         // ---------------- force ratio ----------------
 
         /// <summary>
-        /// Raw odds, attackers vs defenders (force scores), against the classic 3:1 for an assault (playtest, 2026-10-23: "in
-        /// general the attack ratio should be about 3 to 1"; the 3:1 already allows for the defender's advantage).
+        /// Raw odds, attackers vs defenders (force scores), against assaultOdds. Up to 0.4.1 that was the classic 3:1 against
+        /// every colonist and powered turret on the map; 0.5.0 counts the defenders who can fight (ForceEstimate) and asks
+        /// for 1.6:1. The turrets are weighed from where the attackers stand towards the plan's objective.
         /// </summary>
-        public static float ForceRatio(Map map, IEnumerable<Pawn> attackers, int directions, out float required)
+        public static float ForceRatio(Map map, AssaultPlan plan, IEnumerable<Pawn> attackers, int directions, out float required)
         {
             var s = TacticalAIMod.Settings;
             required = s.assaultOdds;
-            float d = ForceEstimate.Defenders(map);
-            float a = ForceEstimate.Attackers(attackers);
+            var list = attackers as IList<Pawn> ?? attackers.ToList();
+            float d = ForceEstimate.Defenders(map, plan != null ? plan.objective : IntVec3.Invalid, Centre(list));
+            float a = ForceEstimate.Attackers(list);
             return d <= 0.01f ? 99f : a / d;
+        }
+
+        /// <summary>Where a group stands (mean position); invalid for an empty group.</summary>
+        public static IntVec3 Centre(IList<Pawn> pawns)
+        {
+            int x = 0, z = 0, n = 0;
+            for (int i = 0; i < pawns.Count; i++)
+            {
+                Pawn p = pawns[i];
+                if (p == null || !p.Spawned) continue;
+                x += p.Position.x; z += p.Position.z; n++;
+            }
+            return n > 0 ? new IntVec3(x / n, 0, z / n) : IntVec3.Invalid;
         }
 
         private static void CheckForceRatioAtPlanning(Lord lord, AssaultPlan plan, List<Pawn> pawns)
@@ -523,10 +540,10 @@ namespace HSKTacticalAI
             var s = TacticalAIMod.Settings;
             if (plan.mode != PlanMode.Breach && plan.mode != PlanMode.Walk) return;
             int dirs = plan.mode == PlanMode.Breach ? plan.breaches.Count : plan.axes.Count;
-            plan.forceRatio = ForceRatio(lord.Map, pawns, dirs, out plan.requiredRatio);
+            plan.forceRatio = ForceRatio(lord.Map, plan, pawns, dirs, out plan.requiredRatio);
             // dull commanders don't weigh the odds at all, middling ones are overconfident
             plan.requiredRatio *= Competence.OddsFactor(plan);
-            if (!s.forceRatioCheck || !Competence.Knows(plan, Doctrine.ForceCheck) || plan.forceRatio >= plan.requiredRatio * s.commitRatioTolerance) return;   // "about" 3:1
+            if (!s.forceRatioCheck || !Competence.Knows(plan, Doctrine.ForceCheck) || plan.forceRatio >= plan.requiredRatio * s.commitRatioTolerance) return;   // "about" the odds
             // too weak to storm the position: besiege it (factions that can), else hold out of reach and withdraw
             plan.capability += "; force " + plan.forceRatio.ToString("0.00") + " < " + plan.requiredRatio.ToString("0.00") + " -> no assault";
             ClearBreaches(plan);
@@ -2009,11 +2026,16 @@ namespace HSKTacticalAI
                 if (s.forceRatioCheck && Competence.Knows(plan, Doctrine.ForceCheck))
                 {
                     int dirs = plan.mode == PlanMode.Breach ? Mathf.Max(1, plan.breaches.Count(b => Through(map, plan, b))) : plan.axes.Count;
-                    plan.forceRatio = ForceRatio(map, alive, dirs, out plan.requiredRatio);
+                    plan.forceRatio = ForceRatio(map, plan, alive, dirs, out plan.requiredRatio);
                     plan.requiredRatio *= Competence.OddsFactor(plan);
-                    if (plan.forceRatio < plan.requiredRatio * s.commitRatioTolerance)
+                    // hysteresis (0.5.0): the plan was made at required x commitRatioTolerance; having come this far the raid
+                    // turns back only well below that (x hHourHysteresis 0.6) - it used to be the same threshold, so a raid that
+                    // passed at 2.5 against 2.4 went home after one man down on the approach. This is also the check a walk
+                    // assault meets again after its re-plan to a breach (it goes back to the approach and to a second H-hour).
+                    float turnBack = plan.requiredRatio * s.commitRatioTolerance * Mathf.Clamp01(s.hHourHysteresis);
+                    if (plan.forceRatio < turnBack)
                     {
-                        plan.capability += "; at H-hour force " + plan.forceRatio.ToString("0.00") + " < " + (plan.requiredRatio * s.commitRatioTolerance).ToString("0.00") + " -> withdraw";
+                        plan.capability += "; at H-hour force " + plan.forceRatio.ToString("0.00") + " < " + turnBack.ToString("0.00") + " -> withdraw";
                         if (Competence.PlannedWithdrawal(plan)) { Withdrawal.Begin(map, lord, plan, alive, "too weak at H-hour"); Log(plan); lord.CurLordToil?.UpdateAllDuties(); }
                         else Convert(lord, plan, new LordJob_ExitMapBest(LocomotionUrgency.Jog, false, true), "too weak at H-hour");
                         continue;

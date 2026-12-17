@@ -46,7 +46,7 @@ namespace HSKTacticalAI
             if (!s.raidGoals || pawns.Count == 0) return RaidGoal.Assault;
             int people = pawns.Count(p => p.RaceProps.Humanlike);
             if (people < pawns.Count * 0.5f) { why = "not people"; return RaidGoal.Assault; }   // mechs, insects, beasts just attack
-            float ratio = AssaultPlanner.ForceRatio(lord.Map, pawns, 1, out float required);
+            float ratio = AssaultPlanner.ForceRatio(lord.Map, plan, pawns, 1, out float required);
             float wScout = s.scoutShare, wSab = s.sabotageShare;
             var notes = new List<string>();
             if (ratio < 1f) { wSab *= 3f; wScout *= 2f; notes.Add("too weak to take it (" + ratio.ToString("0.0") + ":1)"); }

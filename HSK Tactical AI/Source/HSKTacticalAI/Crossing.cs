@@ -146,9 +146,9 @@ namespace HSKTacticalAI
         }
 
         /// <summary>Raw odds for crossing open ground: attackers vs defenders (force scores), like the assault check.</summary>
-        public static float RawOdds(Map map, IEnumerable<Pawn> alive)
+        public static float RawOdds(Map map, AssaultPlan plan, List<Pawn> alive)
         {
-            float d = ForceEstimate.Defenders(map);
+            float d = ForceEstimate.Defenders(map, plan != null ? plan.objective : IntVec3.Invalid, AssaultPlanner.Centre(alive));
             return d <= 0.01f ? 99f : ForceEstimate.Attackers(alive) / d;
         }
 
@@ -225,7 +225,7 @@ namespace HSKTacticalAI
                     Covered++;
                     return false;
                 }
-                float ratio = RawOdds(map, alive);
+                float ratio = RawOdds(map, plan, alive);
                 if (ratio >= s.overwhelmOdds)
                 {
                     plan.crossing = CrossingMode.Mass;
@@ -284,7 +284,7 @@ namespace HSKTacticalAI
             if (plan.crossing == CrossingMode.Attrition)
             {
                 int defs = Suppression.Defenders(map, plan.objective, 40f).Count;
-                float ratio = RawOdds(map, alive);
+                float ratio = RawOdds(map, plan, alive);
                 if (defs < plan.defendersAtCrossing || ratio >= s.overwhelmOdds)
                 {
                     plan.crossing = CrossingMode.Mass;

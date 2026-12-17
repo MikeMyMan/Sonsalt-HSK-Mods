@@ -198,7 +198,7 @@ namespace HSKTacticalAI
         public bool openCrossing = true;             // walk assault over open ground: covered approach, massed rush, smoke screen or attrition
         public int openGroundCells = 8;              // route cells in fire without cover that make it open ground
         public float overwhelmOdds = 3f;             // massed rush over open ground: raw odds, attackers vs defenders
-        public float assaultOdds = 3f;               // assault only at these raw odds (3:1); weaker raids siege, snipe, plunder or leave
+        public float assaultOdds = 1.6f;             // assault only at these raw odds; weaker raids siege, snipe, plunder or leave (0.4.1: 3, against a score that counted every colonist and turret)
         public float suppressionLauncher = 4f;       // grenade / rocket launchers, mortars
         public int smokeSettleTicks = 150;           // smoke screen: rush once it is up
         public int attritionTicks = 2700;            // out of range, base of fire only, this long; then bound in or withdraw
@@ -302,6 +302,13 @@ namespace HSKTacticalAI
         public string raidGoalOverride = "";        // AI Lab only (not saved): assault | scout | sabotage
         public int labDownRaiderTick = -1;           // AI Lab only (not saved): this many ticks into the raid, down the most exposed raider (rescue / covering-fire tests)
         public int cornerHoldTicks = 1800;           // ... and clearing the gap by fire before entry: at most this long after H-hour
+        // raid commitment (0.5.0). Old values are those of 0.4.1.
+        public float forceUndraftedWeight = 0.5f;    // force score: an armed colonist who is not drafted counts this much (0.4.1: 1)
+        public float forceUnarmedWeight = 0.2f;      // ... a colonist without a weapon (0.4.1: 1, of a score that is small anyway)
+        public float forceTurretFarWeight = 0.5f;    // ... a turret far from the objective and from the raid's way to it (0.4.1: 1)
+        public float forceTurretNearCells = 45f;     // ... "far" is beyond this many cells
+        public float forceArmourK = 6f;              // ... armour term 1 + a/(a+k), a in mm under CE (0.4.1: 1 + Clamp01(natural armour))
+        public float hHourHysteresis = 0.6f;         // at H-hour, withdraw only below this share of the planning threshold (0.4.1: 1)
 
         public override void ExposeData()
         {
@@ -395,7 +402,7 @@ namespace HSKTacticalAI
             Scribe_Values.Look(ref openCrossing, "openCrossing", true);
             Scribe_Values.Look(ref openGroundCells, "openGroundCells", 8);
             Scribe_Values.Look(ref overwhelmOdds, "overwhelmOdds", 3f);
-            Scribe_Values.Look(ref assaultOdds, "assaultOdds", 3f);
+            Scribe_Values.Look(ref assaultOdds, "assaultOdds", 1.6f);
             Scribe_Values.Look(ref suppressionLauncher, "suppressionLauncher", 4f);
             Scribe_Values.Look(ref smokeSettleTicks, "smokeSettleTicks", 150);
             Scribe_Values.Look(ref attritionTicks, "attritionTicks", 2700);
@@ -503,6 +510,12 @@ namespace HSKTacticalAI
             Scribe_Values.Look(ref sabotageTicks, "sabotageTicks", 6000);
             Scribe_Values.Look(ref sabotageIdleTicks, "sabotageIdleTicks", 1500);
             Scribe_Values.Look(ref cornerHoldTicks, "cornerHoldTicks", 1800);
+            Scribe_Values.Look(ref forceUndraftedWeight, "forceUndraftedWeight", 0.5f);
+            Scribe_Values.Look(ref forceUnarmedWeight, "forceUnarmedWeight", 0.2f);
+            Scribe_Values.Look(ref forceTurretFarWeight, "forceTurretFarWeight", 0.5f);
+            Scribe_Values.Look(ref forceTurretNearCells, "forceTurretNearCells", 45f);
+            Scribe_Values.Look(ref forceArmourK, "forceArmourK", 6f);
+            Scribe_Values.Look(ref hHourHysteresis, "hHourHysteresis", 0.6f);
         }
 
         public void DoWindow(Rect inRect) => SettingsWindow.Draw(this, inRect);
