@@ -63,7 +63,71 @@ namespace HSKTacticalAI
             && Launchers.CurrentProjectile(verb) is ThingDef proj && (proj.projectile?.explosionRadius ?? 0f) > 0f
             && (proj.projectile.damageDef?.harmsHealth ?? false) && !Launchers.IsGasProjectile(proj);   // not gas, smoke, EMP or stun rounds
 
-        public static int GrenadeOrders, CrewOrders, BreacherShots;
+        public static int GrenadeOrders, CrewOrders, BreacherShots, SmokeOrders, BurnOrders;
+        private static readonly Dictionary<Thing, int> smokedTick = new Dictionary<Thing, int>();
+
+        /// <summary>An auto turret (no gunner needed): blind in blinding smoke - vanilla and CE scan with LOSBlockableByGas
+        /// (CE only when the searcher is not a pawn, i.e. not a manned gun).</summary>
+        private static bool AutoTurret(Building_Turret t) => t.TryGetComp<CompMannable>() == null;
+
+        /// <summary>
+        /// Smoke on turrets (Martin 2026-12-17; checked in the 1.7 and CE code): a raider carrying a smoke grenade throws it
+        /// onto a covering auto turret - it cannot pick a target through the cloud - during the approach and the first
+        /// antiTurretSmokeTicks after H-hour, when the raid moves. One order per 300 ticks per raid, each turret again only
+        /// after 900 ticks (the cloud thins).
+        /// </summary>
+        public static void SmokeOrder(Pawn pawn, AssaultPlan plan)
+        {
+            var s = TacticalAIMod.Settings;
+            int now = Find.TickManager.TicksGame;
+            bool window = plan.phase == PlanPhase.Approach || (plan.phase == PlanPhase.Assault && plan.hHourTick >= 0 && now - plan.hHourTick < s.antiTurretSmokeTicks);
+            if (!s.antiTurret || !window || plan.throwOrders.ContainsKey(pawn) || plan.breachTeam.Contains(pawn)) return;
+            if (plan.turretSmokeTick >= 0 && now - plan.turretSmokeTick < 300) return;
+            Thing smoke = Grenades.CarriedSmoke(pawn);
+            if (smoke == null) return;
+            Building_Turret target = Threats(pawn.Map, plan)
+                .Where(t => AutoTurret(t) && t.Position.DistanceTo(pawn.Position) <= 35f && (!smokedTick.TryGetValue(t, out int last) || now - last >= 900))
+                .OrderBy(t => t.Position.DistanceToSquared(pawn.Position)).FirstOrDefault();
+            if (target == null) return;
+            if (!Grenades.TryOrderCoveredThrow(pawn, plan, smoke, target.Position, target.Position, true)) return;
+            smokedTick[target] = now;
+            plan.turretSmokeTick = now;
+            SmokeOrders++;
+        }
+
+        /// <summary>
+        /// Fire on the power line (Martin 2026-12-17): conduits burn (PowerConduit flammability 1, 80 HP; HSK's hidden and
+        /// heavy conduits do not) and a burning charged battery can explode. A raider carrying a molotov or incendiary
+        /// grenade throws it, from cover, at the nearest burnable piece of a covering turret's line - also a piece in the
+        /// defenders' fire, which the cutters must leave alone. One order per 300 ticks per raid.
+        /// </summary>
+        public static void BurnOrder(Pawn pawn, AssaultPlan plan)
+        {
+            var s = TacticalAIMod.Settings;
+            if (!s.antiTurret || plan.phase != PlanPhase.Approach || plan.throwOrders.ContainsKey(pawn) || plan.breachTeam.Contains(pawn)) return;
+            int now = Find.TickManager.TicksGame;
+            if (plan.turretBurnTick >= 0 && now - plan.turretBurnTick < 300) return;
+            Thing fire = GasRaid.CarriedFire(pawn);
+            if (fire == null) return;
+            Map map = pawn.Map;
+            Thing best = null;
+            float bd = float.MaxValue;
+            foreach (var t in Threats(map, plan))
+            {
+                var pt = t.TryGetComp<CompPowerTrader>();
+                if (pt == null || !pt.PowerOn || pt.PowerNet == null) continue;
+                foreach (Thing piece in LineToSource(map, pt))
+                {
+                    if (piece == t || piece.Destroyed || piece.GetStatValue(StatDefOf.Flammability) <= 0f) continue;
+                    float d = piece.Position.DistanceToSquared(pawn.Position);
+                    if (d < bd && d <= 35f * 35f) { bd = d; best = piece; }
+                }
+            }
+            if (best == null) return;
+            if (!Grenades.TryOrderCoveredThrow(pawn, plan, fire, best.Position, best.Position, false)) return;
+            plan.turretBurnTick = now;
+            BurnOrders++;
+        }
         private static readonly Dictionary<Thing, int> crewOrderTick = new Dictionary<Thing, int>();
 
         /// <summary>
@@ -311,9 +375,12 @@ namespace HSKTacticalAI
         protected override Job TryGiveJob(Pawn pawn)
         {
             AssaultPlan plan = AssaultPlanner.PlanOf(pawn);
-            if (plan == null || plan.phase != PlanPhase.Approach || !TacticalAIMod.Settings.antiTurret) return null;
+            if (plan == null || !TacticalAIMod.Settings.antiTurret) return null;
             try
             {
+                AntiTurret.SmokeOrder(pawn, plan);     // approach and the first moments of the assault
+                if (plan.phase != PlanPhase.Approach) return null;
+                AntiTurret.BurnOrder(pawn, plan);
                 AntiTurret.GrenadeOrder(pawn, plan);   // a covered throw order; the throw job giver carries it out
                 return AntiTurret.ExplosiveJob(pawn, plan) ?? (plan.breachTeam.Contains(pawn) ? null : AntiTurret.CutJob(pawn, plan));
             }

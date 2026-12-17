@@ -291,6 +291,8 @@
   <HSKTAI_S_antiTurretHoldTicks_Tip>How long the attack waits for the work against the turrets, and only while it is actually going on.</HSKTAI_S_antiTurretHoldTicks_Tip>
   <HSKTAI_S_antiTurretBreacherShots>Against turrets: shots of a breach launcher</HSKTAI_S_antiTurretBreacherShots>
   <HSKTAI_S_antiTurretBreacherShots_Tip>How often a raider who carries the launcher for a breach may fire at a turret that covers his breach first. 0 (default): never - in tests it delayed the breach so long that the raid never got in.</HSKTAI_S_antiTurretBreacherShots_Tip>
+  <HSKTAI_S_antiTurretSmokeTicks>Against turrets: smoke them after the attack starts for</HSKTAI_S_antiTurretSmokeTicks>
+  <HSKTAI_S_antiTurretSmokeTicks_Tip>Raiders carrying smoke grenades throw them onto your automatic turrets - those cannot pick a target through the cloud - while the raid approaches and for this long after the attack starts. Manned guns still see through it.</HSKTAI_S_antiTurretSmokeTicks_Tip>
   <HSKTAI_S_outworksFirst>Outworks first (riflemen)</HSKTAI_S_outworksFirst>
   <HSKTAI_S_outworksFirst_Tip>The base of fire shoots at turrets outside your walls before the assault, and the assault waits for it. Off by default: in tests rifle fire hit the sandbags around the turrets and did not silence them, while the raid waited in their fire.</HSKTAI_S_outworksFirst_Tip>
   <HSKTAI_S_outworksHoldTicks>Outworks first: the assault waits at most</HSKTAI_S_outworksHoldTicks>

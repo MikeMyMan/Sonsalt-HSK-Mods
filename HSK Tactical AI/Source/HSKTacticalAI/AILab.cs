@@ -2375,6 +2375,8 @@ namespace HSKTacticalAI
                 ["explosiveTurretJobs"] = AntiTurret.ExplosiveJobs,
                 ["antiTurretHolds"] = AntiTurret.Holds,
                 ["turretGrenadeOrders"] = AntiTurret.GrenadeOrders,
+                ["turretSmokeOrders"] = AntiTurret.SmokeOrders,
+                ["turretBurnOrders"] = AntiTurret.BurnOrders,
                 ["peripheryJobs"] = JobGiver_HSKTAI_Periphery.Jobs,
                 ["peripheryMembers"] = JobGiver_HSKTAI_Periphery.Members,
                 ["hopeless"] = AssaultPlanner.LastPlan?.hopeless ?? false,

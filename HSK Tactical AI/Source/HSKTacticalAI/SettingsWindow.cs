@@ -214,6 +214,7 @@ namespace HSKTacticalAI
             Num("antiTurretCutters", 0f, 6f, 0, "", 1f, "assaultPlanner", "antiTurret");
             Num("antiTurretHoldTicks", 0f, 120f, 0, " s", 60f, "assaultPlanner", "antiTurret");
             Num("antiTurretBreacherShots", 0f, 6f, 0, "", 1f, "assaultPlanner", "antiTurret");
+            Num("antiTurretSmokeTicks", 0f, 120f, 0, " s", 60f, "assaultPlanner", "antiTurret");
             Check("outworksFirst", "assaultPlanner");
             Num("outworksHoldTicks", 0f, 120f, 0, " s", 60f, "assaultPlanner", "outworksFirst");
             Num("forceTurretWeight", 50f, 300f, 0, "%", 0.01f, "assaultPlanner", "forceRatioCheck");

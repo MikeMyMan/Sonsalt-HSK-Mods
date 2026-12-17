@@ -140,6 +140,7 @@
         <li Class="HSKTacticalAI.JobGiver_HSKTAI_Kidnap" />
         <li Class="HSKTacticalAI.JobGiver_HSKTAI_Unarmed" />
         <li Class="HSKTacticalAI.JobGiver_HSKTAI_RaidingParty" />
+        <li Class="HSKTacticalAI.JobGiver_HSKTAI_AntiTurret" />
         <li Class="HSKTacticalAI.JobGiver_HSKTAI_Throw" />
         <li Class="HSKTacticalAI.JobGiver_HSKTAI_Medic" />
         <li Class="HSKTacticalAI.JobGiver_HSKTAI_Shield" />
