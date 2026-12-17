@@ -1216,7 +1216,7 @@ namespace HSKTacticalAI
                     labGenerators.Add(gen);
                     placed++;
                     // a conduit from the room to the generator
-                    IntVec3 c0 = room.ClosestCellTo(at), to = gen.OccupiedRect().ClosestCellTo(c0);
+                    IntVec3 c0 = room.ContractedBy(1).ClosestCellTo(at), to = gen.OccupiedRect().ClosestCellTo(c0);   // from inside the room (its conduits), through the wall
                     for (IntVec3 c = c0; c != to;)
                     {
                         c = c.x != to.x ? new IntVec3(c.x + Math.Sign(to.x - c.x), 0, c.z) : new IntVec3(c.x, 0, c.z + Math.Sign(to.z - c.z));
