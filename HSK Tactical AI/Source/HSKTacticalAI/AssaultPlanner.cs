@@ -28,6 +28,7 @@ namespace HSKTacticalAI
         public readonly Dictionary<Pawn, int> waypointIndex = new Dictionary<Pawn, int>();
         public float routeExposure;
         public int createdTick, hHourTick = -1, startCount;
+        public int standoffTick = -1;   // when the raid went to Standoff (0.4.1: its clock ran from createdTick, so a late standoff ended at once)
         public string hHourReason = "";
 
         // breach mode (SOSRA): 1-3 breach points on different sides, opened together; each group stacks beside its own
@@ -253,7 +254,7 @@ namespace HSKTacticalAI
             PlanMode? remembered = Competence.Knows(plan, Doctrine.Memory) ? FactionMemory.PreferredMode(lord.faction, true, out memWhy) : null;
             LoadoutFix.Apply(pawns);        // shield + a gun it blocks: one-handed sidearm, else the shield into the pack
             Launchers.SwapGasAmmo(pawns);   // gas-only launchers take explosive rounds (before the breach planning counts launchers)
-            plan.objective = Objective(map, plan.gather);
+            plan.objective = SnapObjective(map, Objective(map, plan.gather), plan.gather);
             if (plan.goal != RaidGoal.Assault)
             {
                 // scouting and sabotage need no way in (playtest 2026-10-25)
@@ -295,7 +296,7 @@ namespace HSKTacticalAI
                     // snipe and plunder from out of reach (cp3 killbox: walked in, then sat out the run)
                     if (plan.mode == PlanMode.Walk && Competence.Knows(plan, Doctrine.FunnelCaution))
                     {
-                        plan.mode = lord.faction.def.canSiege ? PlanMode.Siege : PlanMode.Standoff;
+                        plan.mode = MaySiege(lord) ? PlanMode.Siege : PlanMode.Standoff;
                         plan.pendingConvert = plan.mode == PlanMode.Siege;
                         plan.capability += " -> killbox, no way in: " + plan.mode;
                         if (plan.mode == PlanMode.Standoff) ChooseStandoff(map, plan, pawns);
@@ -328,7 +329,7 @@ namespace HSKTacticalAI
             JobGiver_HSKTAI_RaidingParty.Assign(plan, pawns);
             CheckForceRatioAtPlanning(lord, plan, pawns);
             // the faction remembers a breach that failed: siege (factions that can)
-            if (remembered == PlanMode.Siege && (plan.mode == PlanMode.Breach || plan.mode == PlanMode.Walk))
+            if (remembered == PlanMode.Siege && (plan.mode == PlanMode.Breach || plan.mode == PlanMode.Walk) && MaySiege(lord))
             {
                 ClearBreaches(plan);
                 plan.axes.Clear(); plan.axisOf.Clear(); plan.spotOf.Clear(); plan.waypoints.Clear(); plan.waypointIndex.Clear();
@@ -368,6 +369,46 @@ namespace HSKTacticalAI
             return map.Center;
         }
 
+        /// <summary>
+        /// The objective is an average of positions and can land inside a wall or a sealed room (0.4.1): then no walk path
+        /// existed, the raid planned breach-only, and a failed breach ended it. Snapped to the nearest standable cell the
+        /// raid can get to through doors (within 12 cells); else the nearest standable one.
+        /// </summary>
+        private static IntVec3 SnapObjective(Map map, IntVec3 c, IntVec3 from)
+        {
+            if (!c.InBounds(map)) return c;
+            var doors = TraverseParms.For(TraverseMode.PassDoors, Danger.Deadly);
+            bool canAsk = from.IsValid && from.InBounds(map);
+            IntVec3 standable = IntVec3.Invalid;
+            int n = GenRadial.NumCellsInRadius(12f);
+            for (int i = 0; i < n; i++)
+            {
+                IntVec3 x = c + GenRadial.RadialPattern[i];
+                if (!x.InBounds(map) || !x.Standable(map)) continue;
+                if (!standable.IsValid) standable = x;
+                if (!canAsk || map.reachability.CanReach(from, x, PathEndMode.OnCell, doors)) return x;
+            }
+            return standable.IsValid ? standable : c;
+        }
+
+        // ---------------- siege loop guard (0.4.1) ----------------
+        // A siege that turns into an assault (no builders, no artillery, losses, time) was planned like a fresh raid, failed
+        // the force check again and became a new siege with new blueprints - it could never assault.
+
+        internal static readonly Dictionary<(int faction, int map), int> siegeSince = new Dictionary<(int, int), int>();
+        private const int SiegeAgainTicks = 30000;
+
+        /// <summary>May this raid still be turned into a siege? Not if it is a siege's own assault, and not if this faction
+        /// converted to a siege on this map within the last 30000 ticks: then it stands off or walks in.</summary>
+        private static bool MaySiege(Lord lord)
+        {
+            if (lord?.faction == null || !lord.faction.def.canSiege) return false;
+            if (lord.LordJob is LordJob_Siege) return false;
+            if (lord.Map != null && siegeSince.TryGetValue((lord.faction.loadID, lord.Map.uniqueID), out int t)
+                && Find.TickManager.TicksGame - t < SiegeAgainTicks) return false;
+            return true;
+        }
+
         // ---------------- force ratio ----------------
 
         /// <summary>
@@ -396,7 +437,7 @@ namespace HSKTacticalAI
             plan.capability += "; force " + plan.forceRatio.ToString("0.00") + " < " + plan.requiredRatio.ToString("0.00") + " -> no assault";
             ClearBreaches(plan);
             plan.axes.Clear(); plan.axisOf.Clear(); plan.spotOf.Clear(); plan.waypoints.Clear(); plan.waypointIndex.Clear();
-            plan.mode = lord.faction.def.canSiege ? PlanMode.Siege : PlanMode.Standoff;
+            plan.mode = MaySiege(lord) ? PlanMode.Siege : PlanMode.Standoff;
             plan.pendingConvert = plan.mode == PlanMode.Siege;
             if (plan.mode == PlanMode.Standoff) ChooseStandoff(lord.Map, plan, pawns);
         }
@@ -785,7 +826,7 @@ namespace HSKTacticalAI
                 plan.mode = PlanMode.Walk;
                 return;
             }
-            plan.mode = lord.faction.def.canSiege ? PlanMode.Siege : PlanMode.Standoff;
+            plan.mode = MaySiege(lord) ? PlanMode.Siege : PlanMode.Standoff;
             plan.pendingConvert = plan.mode == PlanMode.Siege;
             if (plan.mode == PlanMode.Standoff) ChooseStandoff(map, plan, pawns);
         }
@@ -1158,6 +1199,7 @@ namespace HSKTacticalAI
             if (cells.Count == 0) cells.Add(plan.gather);
             foreach (var c in cells.OrderBy(c => c.DistanceToSquared(plan.gather)).Take(2)) plan.axes.Add(c);
             Assign(plan, pawns);
+            if (plan.standoffTick < 0) plan.standoffTick = Find.TickManager.TicksGame;
         }
 
         /// <summary>Leave the vanilla way (no planned withdrawal).</summary>
@@ -1459,6 +1501,7 @@ namespace HSKTacticalAI
                 }
                 if (!plan.axisOf.ContainsKey(p))
                 {
+                    if (plan.axes.Count == 0) plan.axes.Add(plan.objective);   // no axis left: First() threw and the hook fell back to vanilla (0.4.1)
                     int smallest = Enumerable.Range(0, plan.axes.Count).OrderBy(i => plan.axisOf.Count(kv => kv.Value == i)).First();
                     AssignOne(plan, p, smallest);
                 }
@@ -1663,7 +1706,7 @@ namespace HSKTacticalAI
             if (home.Count == 0) return null;
             var c = new IntVec3((int)home.Average(d => d.Position.x), 0, (int)home.Average(d => d.Position.z));
             if (c.DistanceTo(plan.objective) < 12f || !c.InBounds(map)) return null;
-            plan.objective = c;
+            plan.objective = c = SnapObjective(map, c, plan.gather);
             Adaptations++;
             plan.capability += "; defence moved -> objective " + c;
             if (plan.mode == PlanMode.Walk)
@@ -1812,12 +1855,13 @@ namespace HSKTacticalAI
                 {
                     plan.pendingConvert = false;
                     float points = Mathf.Max(60f, alive.Sum(p => p.kindDef?.combatPower ?? 50f) * 0.25f);
+                    siegeSince[(lord.faction.loadID, map.uniqueID)] = now;   // siege loop guard
                     Convert(lord, plan, new LordJob_Siege(lord.faction, SiegeGuards.SiegeSpot(plan, map), points));
                     continue;
                 }
                 if (plan.mode == PlanMode.Standoff)
                 {
-                    if (now - plan.createdTick > s.standoffTicks) Convert(lord, plan, new LordJob_ExitMapBest(LocomotionUrgency.Jog, false, true));
+                    if (now - (plan.standoffTick >= 0 ? plan.standoffTick : plan.createdTick) > s.standoffTicks) Convert(lord, plan, new LordJob_ExitMapBest(LocomotionUrgency.Jog, false, true));
                     continue;
                 }
                 string adapted = Adapt(map, lord, plan, alive, now);
@@ -2064,13 +2108,25 @@ namespace HSKTacticalAI
                 plan.breachReplans++;
                 if (plan.breachReplans > s.maxBreachReplans)
                 {
-                    reason = "breach failed " + plan.breachReplans + "x, direct assault";
+                    // out of re-plans (0.4.1): vanilla breaching takes over. It was a "direct assault" at an objective nobody
+                    // could reach - the raid stood before its walls until something else sent it home.
+                    plan.capability += "; breach failed " + plan.breachReplans + "x -> vanilla breaching";
+                    HandBackToVanilla(lord, plan);
+                    return false;
                 }
                 else
                 {
                     var anchor = active.FirstOrDefault(b => b.WallsGone) ?? active[0];
                     plan.gather = anchor.staging.IsValid ? anchor.staging : plan.gather;
                     PlanBreach(lord, plan, alive);
+                    // the re-plan found no further breach and fell to Standoff (0.4.1): not a reason to hold off and leave -
+                    // vanilla breaching takes over (a siege, for factions that can, stays)
+                    if (plan.mode == PlanMode.Standoff)
+                    {
+                        plan.capability += " -> vanilla breaching";
+                        HandBackToVanilla(lord, plan);
+                        return false;
+                    }
                     plan.lastBreachProgressTick = now;
                     plan.lastBreachDamage = 0;
                     plan.hHourReason = (innerOnly ? "next wall layer" : "breach stalled") + " #" + plan.breachReplans;

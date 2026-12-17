@@ -118,6 +118,7 @@ namespace HSKTacticalAI
         public static void ResetStaticState()
         {
             AssaultPlanner.Plans.Clear(); AssaultPlanner.creating.Clear(); AssaultPlanner.podWaitSince.Clear(); AssaultPlanner.LastPlan = null;
+            AssaultPlanner.siegeSince.Clear();
             JobGiver_HSKTAI_Breach.lastLauncherOrder.Clear(); JobGiver_HSKTAI_Breach.firingPos.Clear();
             Competence.ResetForNewGame();
             BreachKit.equippedLords.Clear(); BreachKit.meansChecked.Clear(); BreachKit.gearOf.Clear();
