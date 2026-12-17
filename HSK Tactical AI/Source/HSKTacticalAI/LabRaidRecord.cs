@@ -65,11 +65,9 @@ namespace HSKTacticalAI
                     if (ammo != null) yield return "M|" + ammo.defName + "|" + count;
                 }
                 if (p.apparel != null) foreach (Apparel a in p.apparel.WornApparel) yield return "A|" + Item(a);
-                // a packed (minified) crew gun is recorded with its gun: rebuilt bare it had no inner thing, and the next
-                // TryAdd of a packed gun threw in MinifiedThing.CanStackWith (ab052: the planner fell back to vanilla duties)
                 if (p.inventory != null)
                     foreach (Thing t in p.inventory.innerContainer)
-                        yield return t is MinifiedThing m && m.InnerThing != null ? "N|" + Item(m.InnerThing) : "I|" + Item(t);
+                        if (!(t is MinifiedThing)) yield return "I|" + Item(t);   // packed crew guns are the planner's, not the generator's
                 // health (2026-12-17: without it the replayed raid's force score still differed by 10 %): old injuries,
                 // missing parts, implants - def, body part (def and index among parts of that def), severity
                 if (p.health?.hediffSet != null)
@@ -126,7 +124,11 @@ namespace HSKTacticalAI
         {
             p.equipment?.DestroyAllEquipment();
             p.apparel?.DestroyAll();
-            p.inventory?.innerContainer.ClearAndDestroyContents();
+            // packed crew guns stay: the planner handed them out (CrewWeapons.Plan) when the raid spawned, and its gun teams
+            // hold them - destroyed here, the re-plan reused a destroyed gun and threw (ab052 replay runs)
+            if (p.inventory != null)
+                foreach (Thing t in p.inventory.innerContainer.ToList())
+                    if (!(t is MinifiedThing)) { p.inventory.innerContainer.Remove(t); t.Destroy(); }
             if (p.health?.hediffSet != null)
                 foreach (Hediff h in p.health.hediffSet.hediffs.ToList())
                     if (h.def.isBad || h is Hediff_AddedPart || h is Hediff_Implant || h is Hediff_MissingPart) p.health.RemoveHediff(h);
