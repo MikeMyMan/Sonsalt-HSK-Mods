@@ -451,7 +451,7 @@ namespace HSKTacticalAI
                         ShieldsStowed++;
                     }
                 }
-                catch (System.Exception e) { Log.ErrorOnce("[HSK Tactical AI] loadout fix failed: " + e.Message, 0x48534B43); }
+                catch (System.Exception e) { TaiLog.Caught("LoadoutFix (loadout fix failed)", e, error: true); }
             }
         }
     }

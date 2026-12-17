@@ -261,7 +261,7 @@ namespace HSKTacticalAI
                 pTopRot?.SetValue(top, (at.ToVector3Shifted() - gun.DrawPos).AngleFlat());
                 Faced++;
             }
-            catch { }
+            catch (System.Exception caughtEx) { TaiLog.Caught("CrewWeapons.FaceGun (turret top rotation)", caughtEx); }
         }
 
         private static void Abandon(CswTeam t)

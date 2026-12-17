@@ -309,7 +309,7 @@ namespace HSKTacticalAI
                         if (target.HasThing && target.Thing.TryGetComp<CompAttachBase>() != null && m is AttachableThing at) at.AttachTo(target.Thing);
                         Marks++;
                     }
-                    catch (System.Exception e) { Log.ErrorOnce("[HSK Tactical AI] artillery mark failed: " + e.Message, 0x48534B42); }
+                    catch (System.Exception e) { TaiLog.Caught("SiegeGuards (artillery mark failed)", e, error: true); }
                 }
                 return JobMaker.MakeJob(JobDefOf.Wait_Combat, 120, true);   // watching the fall of shot
             }
@@ -514,14 +514,14 @@ namespace HSKTacticalAI
                             if (!(bool)CanPlace.Invoke(null, new object[] { c, rot, artyDef, map, ThingDefOf.Steel })) continue;
                             __result = c;
                             Placed++;
-                            if (Prefs.DevMode) Log.Message("[HSK Tactical AI] siege: direct-fire " + artyDef.defName + " at " + c + ", " + Mathf.RoundToInt(dt) + " cells from " + target.LabelShort + " (range " + Mathf.RoundToInt(vp.range) + ")");
+                            if (TaiLog.Detailed) TaiLog.Detail("siege: direct-fire " + artyDef.defName + " at " + c + ", " + Mathf.RoundToInt(dt) + " cells from " + target.LabelShort + " (range " + Mathf.RoundToInt(vp.range) + ")");
                             return false;
                         }
                     }
                 NoSpot++;
-                if (Prefs.DevMode) Log.Message("[HSK Tactical AI] siege: no forward spot for " + artyDef.defName + " (range " + Mathf.RoundToInt(vp.range) + ", camp " + Mathf.RoundToInt(total) + " cells from " + target.LabelShort + ")");
+                if (TaiLog.Detailed) TaiLog.Detail("siege: no forward spot for " + artyDef.defName + " (range " + Mathf.RoundToInt(vp.range) + ", camp " + Mathf.RoundToInt(total) + " cells from " + target.LabelShort + ")");
             }
-            catch (System.Exception e) { Log.ErrorOnce("[HSK Tactical AI] siege gun placement failed, using vanilla: " + e.Message, 0x48534B41); }
+            catch (System.Exception e) { TaiLog.Caught("SiegeGuards (siege gun placement failed, using vanilla)", e, error: true); }
             return true;
         }
     }
@@ -558,7 +558,7 @@ namespace HSKTacticalAI
             catch (System.Exception e)
             {
                 ShotChecksFailed++;
-                Log.WarningOnce("[HSK Tactical AI] siege gun line-of-fire check failed (counted as no shot): " + e.GetType().Name + ": " + e.Message, 0x48534B43);
+                TaiLog.Caught("SiegeGuards.SafeCanHit (siege gun line-of-fire check failed, counted as no shot)", e);
                 return false;
             }
         }
@@ -608,7 +608,7 @@ namespace HSKTacticalAI
             }
             LocalTargetInfo t = pick != null ? new LocalTargetInfo(pick) : LocalTargetInfo.Invalid;
             last[__instance] = (now, t);
-            if (Prefs.DevMode && logged.Add(__instance)) Log.Message("[HSK Tactical AI] siege gun " + __instance.def.defName + " at " + __instance.Position + " looks for structures: " + (pick != null ? pick.LabelShort + " at " + pick.Position : "none in range / in sight"));
+            if (TaiLog.Detailed && logged.Add(__instance)) TaiLog.Detail("siege gun " + __instance.def.defName + " at " + __instance.Position + " looks for structures: " + (pick != null ? pick.LabelShort + " at " + pick.Position : "none in range / in sight"));
             if (pick == null) return;
             __result = t;
             Picks++;

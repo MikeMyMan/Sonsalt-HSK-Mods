@@ -59,7 +59,7 @@ namespace HSKTacticalAI
                 }
                 yield return ci;
             }
-            if (Replaced < 3) Log.Warning("[HSK Tactical AI] prone pose: renderer changed, " + Replaced + "/3 calls replaced - prone raiders may still be drawn standing");
+            if (Replaced < 3) TaiLog.Warn("prone pose: renderer changed, " + Replaced + "/3 calls replaced - prone raiders may still be drawn standing");
         }
     }
 }

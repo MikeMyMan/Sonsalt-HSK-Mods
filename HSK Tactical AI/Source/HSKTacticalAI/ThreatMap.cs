@@ -198,7 +198,7 @@ namespace HSKTacticalAI
             {
                 if (!(buildings[i] is Building_Turret t)) continue;
                 Verb v;
-                try { v = t.AttackVerb; } catch { continue; }
+                try { v = t.AttackVerb; } catch (System.Exception caughtEx) { TaiLog.Caught("ThreatMap (turret AttackVerb)", caughtEx); continue; }
                 if (v == null || v.IsMeleeAttack || v.ProjectileFliesOverhead()) continue;
                 float w = s.weightTurret;
                 bool off = false;
@@ -226,7 +226,7 @@ namespace HSKTacticalAI
         private void Add(IntVec3 pos, Verb v, float w, bool latent = false)
         {
             float range;
-            try { range = v.EffectiveRange; } catch { range = v.verbProps.range; }
+            try { range = v.EffectiveRange; } catch (System.Exception caughtEx) { TaiLog.Caught("ThreatMap (verb EffectiveRange)", caughtEx); range = v.verbProps.range; }
             if (range < 1.5f || w <= 0f) return;
             sources.Add(new Source { pos = pos, range = Math.Min(range, 75f), minRange = v.verbProps.minRange, weight = w, latent = latent });
         }

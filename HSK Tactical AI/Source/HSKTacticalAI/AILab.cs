@@ -120,7 +120,7 @@ namespace HSKTacticalAI
             }
             catch (Exception e)
             {
-                Log.Error("[HSK Tactical AI] AI Lab config could not be read: " + e.Message);
+                TaiLog.Error("AI Lab config could not be read: " + e.Message);
                 Config = null;
             }
         }
@@ -153,7 +153,7 @@ namespace HSKTacticalAI
                 Find.GameInitData.ChooseRandomStartingTile();
                 Find.GameInitData.mapSize = 250;
                 Find.Scenario.PostIdeoChosen();
-                Log.Message("[HSK Tactical AI] AI Lab start scenario: " + sd.defName);
+                TaiLog.Lab("AI Lab start scenario: " + sd.defName);
             }
             finally { Rand.PopState(); }
             return false;
@@ -196,7 +196,7 @@ namespace HSKTacticalAI
                     return;
             }
             UiPhaseNote += phase + ":" + (TacticalAIMod.Patched ? "p" : "u") + " ";
-            Log.Message("[HSK Tactical AI] AI Lab settings UI phase " + phase);
+            TaiLog.Lab("AI Lab settings UI phase " + phase);
         }
 
         private State state = State.Waiting;
@@ -271,7 +271,7 @@ namespace HSKTacticalAI
             if (state == State.Done && AILab.Config.quitWhenDone && ++doneFrames > 30)
             {
                 state = State.Quitting;
-                Log.Message("[HSK Tactical AI] AI Lab finished, quitting.");
+                TaiLog.Lab("AI Lab finished, quitting.");
                 Root.Shutdown();
             }
         }
@@ -311,7 +311,7 @@ namespace HSKTacticalAI
             }
             catch (Exception e)
             {
-                Log.Error("[HSK Tactical AI] AI Lab error: " + e);
+                TaiLog.Error("AI Lab error: " + e);
                 outcome = "labError";
                 notes += e.Message + " ";
                 state = State.Done;
@@ -2135,11 +2135,11 @@ namespace HSKTacticalAI
 #else
                 File.WriteAllText(path, JsonSerializer.Serialize(r, new JsonSerializerOptions { WriteIndented = true }));
 #endif
-                Log.Message("[HSK Tactical AI] AI Lab result written: " + path + " outcome=" + outcome);
+                TaiLog.Lab("AI Lab result written: " + path + " outcome=" + outcome);
             }
             catch (Exception e)
             {
-                Log.Error("[HSK Tactical AI] AI Lab could not write results: " + e.Message);
+                TaiLog.Error("AI Lab could not write results: " + e.Message);
             }
         }
     }

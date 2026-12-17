@@ -205,7 +205,7 @@ namespace HSKTacticalAI
 
         private static bool Smoked(Map map, IntVec3 c)
         {
-            try { return map.gasGrid.DensityAt(c, GasType.BlindSmoke) > 0; } catch { return false; }
+            try { return map.gasGrid.DensityAt(c, GasType.BlindSmoke) > 0; } catch (System.Exception caughtEx) { TaiLog.Caught("Crossing.Smoked (gas grid)", caughtEx); return false; }
         }
 
         /// <summary>

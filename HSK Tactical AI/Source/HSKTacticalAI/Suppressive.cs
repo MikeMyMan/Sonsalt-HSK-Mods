@@ -185,7 +185,7 @@ namespace HSKTacticalAI
             }
             catch (Exception e)
             {
-                Log.ErrorOnce("[HSK Tactical AI] real suppression failed, using CE's: " + e, 0x48534B51);
+                TaiLog.Caught("Patch_RealSuppression (real suppression failed, using CE's)", e, error: true);
                 return true;
             }
             finally { Perf.Stop("ce.suppression", t0); }

@@ -126,8 +126,8 @@ namespace HSKTacticalAI
             if (pp == null) return;
             dmgDef = pp.damageDef;
             radius = Mathf.Max(0.9f, pp.explosionRadius);
-            try { dmg = pp.GetDamageAmount((Thing)null); } catch { }
-            try { ap = pp.GetArmorPenetration((Thing)null); } catch { }
+            try { dmg = pp.GetDamageAmount((Thing)null); } catch (System.Exception caughtEx) { TaiLog.Caught("IndirectFire (projectile damage)", caughtEx); }
+            try { ap = pp.GetArmorPenetration((Thing)null); } catch (System.Exception caughtEx) { TaiLog.Caught("IndirectFire (projectile penetration)", caughtEx); }
         }
 
         public override void ExposeData()

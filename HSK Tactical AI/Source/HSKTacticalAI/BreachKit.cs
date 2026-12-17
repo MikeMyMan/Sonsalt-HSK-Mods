@@ -398,7 +398,7 @@ namespace HSKTacticalAI
         public static void Postfix(LordToil_AssaultColonyBreaching __instance)
         {
             try { BreachKit.EquipOnce(__instance.lord); }
-            catch (System.Exception e) { Log.ErrorOnce("[HSK Tactical AI] breach kit failed: " + e, 0x48534B32); }
+            catch (System.Exception e) { TaiLog.Caught("BreachKit (breach kit failed)", e, error: true); }
         }
     }
 

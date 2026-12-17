@@ -121,7 +121,7 @@ namespace HSKTacticalAI
                     if (isHunkering != null && (bool)isHunkering.GetValue(c)) return 2;
                     if (isSuppressed != null && (bool)isSuppressed.GetValue(c)) return 1;
                 }
-                catch { }
+                catch (System.Exception caughtEx) { TaiLog.Caught("RaidRoles.SuppressionState (CE suppressable comp)", caughtEx); }
                 return 0;
             }
             return 0;

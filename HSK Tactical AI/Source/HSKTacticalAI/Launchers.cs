@@ -71,7 +71,7 @@ namespace HSKTacticalAI
             {
                 if (ceProjectile != null && ceVerbType.IsInstanceOfType(v)) return ceProjectile.GetValue(v) as ThingDef;
             }
-            catch { }
+            catch (System.Exception caughtEx) { TaiLog.Caught("Launchers.Projectile (CE verb projectile)", caughtEx); }
             return v.GetProjectile();
         }
 
@@ -145,7 +145,7 @@ namespace HSKTacticalAI
                 if (set == null || !(fAmmoTypes?.GetValue(set) is System.Collections.IEnumerable links)) return list;
                 foreach (object l in links) list.Add((fLinkAmmo.GetValue(l) as ThingDef, fLinkProj.GetValue(l) as ThingDef));
             }
-            catch { }
+            catch (System.Exception caughtEx) { TaiLog.Caught("Launchers.AmmoLinks (CE ammo set)", caughtEx); }
             return list;
         }
 
@@ -156,7 +156,7 @@ namespace HSKTacticalAI
             var pp = proj?.projectile;
             if (pp?.damageDef == null || IsGasProjectile(proj) || !pp.damageDef.harmsHealth) return false;
             int dmg = 0;
-            try { dmg = pp.GetDamageAmount((Thing)null); } catch { }
+            try { dmg = pp.GetDamageAmount((Thing)null); } catch (System.Exception caughtEx) { TaiLog.Caught("Launchers (projectile damage)", caughtEx); }
             return dmg >= 40;
         }
 
@@ -179,7 +179,7 @@ namespace HSKTacticalAI
             if (v == null) return false;
             ThingComp comp = AmmoUser(v.EquipmentSource);
             ThingDef cur = null;
-            if (comp != null) try { cur = pCurrentAmmo.GetValue(comp) as ThingDef; } catch { }
+            if (comp != null) try { cur = pCurrentAmmo.GetValue(comp) as ThingDef; } catch (System.Exception caughtEx) { TaiLog.Caught("Launchers (CE current ammo)", caughtEx); }
             if (comp == null || cur == null) return BreachRound(CurrentProjectile(v));   // no CE ammo: the gun's own projectile
             foreach (var l in AmmoLinks(comp)) if (l.ammo == cur) return BreachRound(l.proj);
             return BreachRound(CurrentProjectile(v));
@@ -272,7 +272,7 @@ namespace HSKTacticalAI
                     }
                     return first;
                 }
-                catch { return null; }
+                catch (System.Exception caughtEx) { TaiLog.Caught("Launchers.BreachAmmo (CE ammo set)", caughtEx); return null; }
             }
             return null;
         }
@@ -282,7 +282,7 @@ namespace HSKTacticalAI
         {
             ThingComp comp = AmmoUser(v?.EquipmentSource);
             if (comp == null || pCurMag == null) return -1;
-            try { return (int)pCurMag.GetValue(comp); } catch { return -1; }
+            try { return (int)pCurMag.GetValue(comp); } catch (System.Exception caughtEx) { TaiLog.Caught("Launchers.MagCount (CE magazine)", caughtEx); return -1; }
         }
 
         /// <summary>Take one round from the magazine (CE); true without CE ammo.</summary>
@@ -298,7 +298,7 @@ namespace HSKTacticalAI
                 if (mShotFired != null && pCurMag != null) { int n = (int)pCurMag.GetValue(comp); if (n <= 0) return false; mShotFired.Invoke(comp, new object[] { 1 }); return true; }
                 if (pCurMag != null && pCurMag.CanWrite) { int n = (int)pCurMag.GetValue(comp); if (n <= 0) return false; pCurMag.SetValue(comp, n - 1); return true; }
             }
-            catch { }
+            catch (System.Exception caughtEx) { TaiLog.Caught("Launchers.ConsumeRound (CE magazine)", caughtEx); }
             return false;
         }
 
@@ -306,7 +306,7 @@ namespace HSKTacticalAI
         public static Job ReloadJob(Verb v)
         {
             ThingComp comp = AmmoUser(v?.EquipmentSource);
-            try { return comp != null ? mMakeReload?.Invoke(comp, null) as Job : null; } catch { return null; }
+            try { return comp != null ? mMakeReload?.Invoke(comp, null) as Job : null; } catch (System.Exception caughtEx) { TaiLog.Caught("Launchers.ReloadJob (CE reload job)", caughtEx); return null; }
         }
 
         /// <summary>Still able to breach: ready with a breaching round, or carrying one to reload.</summary>
@@ -341,7 +341,7 @@ namespace HSKTacticalAI
                 if (j != null) AmmoSwitches++;
                 return j;
             }
-            catch { return null; }
+            catch (System.Exception caughtEx) { TaiLog.Caught("Launchers.SwitchAmmo (CE ammo switch)", caughtEx); return null; }
         }
 
         /// <summary>
