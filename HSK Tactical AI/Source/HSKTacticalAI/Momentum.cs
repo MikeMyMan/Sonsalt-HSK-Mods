@@ -121,7 +121,7 @@ namespace HSKTacticalAI
                 return total > 0 ? "no armed defender standing" : "nobody defends";
             // b) left alone at the base
             bool small = SmallGoal(plan);
-            int quietFrom = small ? plan.createdTick : plan.atBaseSince;
+            int quietFrom = small ? plan.createdTick : (plan.phase == PlanPhase.Assault ? plan.atBaseSince : -1);   // after H-hour only (t050: 4 of 18 gains came at the stack points with every defender up)
             if (quietFrom >= 0)
             {
                 int since = Mathf.Max(quietFrom, plan.lastTakenFireTick);

@@ -342,7 +342,7 @@ namespace HSKTacticalAI
         public bool antiTurret = true;               // explosives against covering turrets and cutting their power line before the assault (0.5.0)
         public int antiTurretCutters = 2;            // ... raiders who break the power line
         public int antiTurretHoldTicks = 2000;
-        public int antiTurretBreacherShots = 2;      // ... a breach-team launcher fires at most this many times at turrets covering its stack point       // ... the breach go signal / H-hour waits for that at most this long
+        public int antiTurretBreacherShots = 0;      // ... a breach-team launcher fires at most this many times at turrets covering its stack point (0 = never; A/B ab050: the shots delayed the breach, no raid reached H-hour)       // ... the breach go signal / H-hour waits for that at most this long
         public bool handBackGuard = true;            // a raid whose breach plan ran out hands back to vanilla breaching only while not losing; else it withdraws (0.5.0)
         public bool pressOn = true;                  // master switch
         public int pressOnCheckTicks = 250;          // momentum is weighed again this often
@@ -580,7 +580,7 @@ namespace HSKTacticalAI
             Scribe_Values.Look(ref sabotageMaxRaid, "sabotageMaxRaid", 10);
             Scribe_Values.Look(ref goalWeakFactor, "goalWeakFactor", 1.5f);
             Scribe_Values.Look(ref goalUnknownFactor, "goalUnknownFactor", 1.5f);
-            Scribe_Values.Look(ref pressOn, "pressOn", true); Scribe_Values.Look(ref outworksFirst, "outworksFirst", false); Scribe_Values.Look(ref outworksHoldTicks, "outworksHoldTicks", 3000); Scribe_Values.Look(ref handBackGuard, "handBackGuard", true); Scribe_Values.Look(ref antiTurret, "antiTurret", true); Scribe_Values.Look(ref antiTurretCutters, "antiTurretCutters", 2); Scribe_Values.Look(ref antiTurretHoldTicks, "antiTurretHoldTicks", 2000); Scribe_Values.Look(ref antiTurretBreacherShots, "antiTurretBreacherShots", 2);
+            Scribe_Values.Look(ref pressOn, "pressOn", true); Scribe_Values.Look(ref outworksFirst, "outworksFirst", false); Scribe_Values.Look(ref outworksHoldTicks, "outworksHoldTicks", 3000); Scribe_Values.Look(ref handBackGuard, "handBackGuard", true); Scribe_Values.Look(ref antiTurret, "antiTurret", true); Scribe_Values.Look(ref antiTurretCutters, "antiTurretCutters", 2); Scribe_Values.Look(ref antiTurretHoldTicks, "antiTurretHoldTicks", 2000); Scribe_Values.Look(ref antiTurretBreacherShots, "antiTurretBreacherShots", 0);
             Scribe_Values.Look(ref pressOnCheckTicks, "pressOnCheckTicks", 250);
             Scribe_Values.Look(ref pressOnDefendersDown, "pressOnDefendersDown", 0.5f);
             Scribe_Values.Look(ref pressOnQuietTicks, "pressOnQuietTicks", 1500);
