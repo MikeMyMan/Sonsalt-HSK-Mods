@@ -66,7 +66,38 @@ namespace HSKTacticalAI
                 }
                 if (p.apparel != null) foreach (Apparel a in p.apparel.WornApparel) yield return "A|" + Item(a);
                 if (p.inventory != null) foreach (Thing t in p.inventory.innerContainer) yield return "I|" + Item(t);
+                // health (2026-12-17: without it the replayed raid's force score still differed by 10 %): old injuries,
+                // missing parts, implants - def, body part (def and index among parts of that def), severity
+                if (p.health?.hediffSet != null)
+                    foreach (Hediff h in p.health.hediffSet.hediffs)
+                        yield return "H|" + h.def.defName + "|" + (h.Part?.def.defName ?? "") + "|" + PartIndex(p, h.Part) + "|"
+                                     + h.Severity.ToString(System.Globalization.CultureInfo.InvariantCulture);
             }
+        }
+
+        private static int PartIndex(Pawn p, BodyPartRecord part)
+        {
+            if (part == null) return 0;
+            int i = 0;
+            foreach (BodyPartRecord r in p.RaceProps.body.AllParts)
+            {
+                if (r == part) return i;
+                if (r.def == part.def) i++;
+            }
+            return 0;
+        }
+
+        private static BodyPartRecord PartAt(Pawn p, string defName, int index)
+        {
+            if (string.IsNullOrEmpty(defName)) return null;
+            int i = 0;
+            foreach (BodyPartRecord r in p.RaceProps.body.AllParts)
+            {
+                if (r.def.defName != defName) continue;
+                if (i == index) return r;
+                i++;
+            }
+            return null;
         }
 
         private static string Item(Thing t)
@@ -92,6 +123,9 @@ namespace HSKTacticalAI
             p.equipment?.DestroyAllEquipment();
             p.apparel?.DestroyAll();
             p.inventory?.innerContainer.ClearAndDestroyContents();
+            if (p.health?.hediffSet != null)
+                foreach (Hediff h in p.health.hediffSet.hediffs.ToList())
+                    if (h.def.isBad || h is Hediff_AddedPart || h is Hediff_Implant || h is Hediff_MissingPart) p.health.RemoveHediff(h);
             if (p.story?.traits != null)
                 foreach (Trait t in p.story.traits.allTraits.ToList())
                     if (t.sourceGene == null) p.story.traits.RemoveTrait(t);
@@ -122,6 +156,17 @@ namespace HSKTacticalAI
                 case "I":
                     Thing it = Make(f);
                     if (it != null) p.inventory?.innerContainer.TryAdd(it);
+                    break;
+                case "H":
+                    HediffDef hd = DefDatabase<HediffDef>.GetNamedSilentFail(f[1]);
+                    if (hd == null || p.health == null) break;
+                    if (!(hd.isBad || typeof(Hediff_AddedPart).IsAssignableFrom(hd.hediffClass) || typeof(Hediff_Implant).IsAssignableFrom(hd.hediffClass)
+                          || typeof(Hediff_MissingPart).IsAssignableFrom(hd.hediffClass))) break;   // only what Clear removed
+                    BodyPartRecord part = PartAt(p, f[2], int.Parse(f[3]));
+                    if (!string.IsNullOrEmpty(f[2]) && (part == null || p.health.hediffSet.PartIsMissing(part))) break;
+                    Hediff h = HediffMaker.MakeHediff(hd, p, part);
+                    h.Severity = float.Parse(f[4], System.Globalization.CultureInfo.InvariantCulture);
+                    p.health.AddHediff(h, part);
                     break;
             }
         }
