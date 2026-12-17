@@ -180,3 +180,147 @@ default, so a player who never touched a setting gets the new default; a value h
 - Not done: any run in the game or the Lab. Suggested first runs: `killbox`, `fortress`, `colony`, `homestead`, each
   with `defenderSizing: "colony"` and with the 0.4.1 `attackRatio: 3`, same seeds as the 0.4.1 baseline, comparing
   `planMode`, `outcome`, `withdrawStartTick`, the withdraw cause in the log and raider casualties.
+
+---
+
+# Targets of opportunity / pressing on (added on top of the above)
+
+Requirement (the author): "we should always allow for targets of opportunity. If the raid goes very well and there's
+little to no resistance, the raiders should try to press on."
+
+Status: **compiled, not run in the game.** 1.7 build (net10.0) and 1.6 build (net472, throw-away folder): 0 warnings,
+0 errors, after the last source commit. Every "should show" is a prediction. Line numbers in this part are those of
+the branch head; the line numbers in sections 1-14 above are those of commit `fde88a3` and have moved in
+`AssaultPlanner.cs`, `Plunder.cs`, `RaidGoals.cs`, `RaidIntel.cs`, `FactionMemory.cs`, `AILab.cs`,
+`SettingsWindow.cs` and `TacticalAIMod.cs`.
+
+What was already there and is built on, not duplicated: `AssaultPlanner.Winning` and the remembered defenders
+(`DefenderLosses`) are the gate and condition (a); `StandoffCommit` is the escalation (its second half is now shared);
+`Plunder.TryPlunder` / `KillJob` / `WreckJob` / `Exposed`, `Funnels.FunnelTo` / `HoldRunning`, the vanilla Kidnap job
+and `TrashUtility.TrashJob` are the jobs; the plunder idle clock's `NoteFight` hook feeds "last fired on".
+`SatisfiedHold.satWinning` and `overwhelmOdds` (the open-ground rush) are narrower tests of their own and were left
+alone. No new Harmony patch, no new duty, no new job giver class.
+
+## 15. Momentum: one assessment per plan
+
+- `Momentum.cs:83` `Tick`, called from the planner tick (`AssaultPlanner.cs:2119`) for every plan in Approach or
+  Assault, before the reasons to leave. Every `pressOnCheckTicks` 250 it calls `Assess` (`Momentum.cs:109`).
+- Gate: `AssaultPlanner.Winning(lord, plan)` (the defenders' share down >= the raid's own). Then one of:
+  - (a) down share of the remembered defenders >= `pressOnDefendersDown` 0.5, or none of those still standing holds a
+    weapon (`NoArmedDefender`, `:157`) and no member was hit within the last check interval (turrets count);
+  - (b) no member hit or suppressed for `pressOnQuietTicks` 1500 since a third of the raid stood within
+    `pressOnBaseCells` 25 of the objective or had gone in (`AtBase`, `:146`). For Standoff / Scout / Sabotage, which keep
+    away by design: for that long since the plan was made;
+  - (c) force ratio now >= `pressOnForceFactor` 1.5 x required (`ForceRatio` x `Competence.OddsFactor`), own losses
+    <= half of `withdrawLossFraction`. Only in the Assault phase, or for Standoff / Scout / Sabotage left alone for
+    `pressOnQuietTicks`.
+- "Hit or suppressed": `plan.lastTakenFireTick`, set in `Plunder.NoteFight` (`Plunder.cs:257`) when the victim is a
+  member and the instigator is not of his faction. That hook already runs for damage and for CE near misses.
+- Hysteresis: thresholds x0.8 while momentum is on; lost after the conditions failed for `pressOnLoseTicks` 750, at
+  once when `Winning` turns false. At most `pressOnMaxTicks` 20000 per raid (`plan.pressOnTicks`, saved).
+- Plan fields at `AssaultPlanner.cs:171`. Master switch `pressOn` (default on), `TacticalAIMod.cs:330`.
+- Deviation: (c) is not asked during the approach of a Walk / Breach raid. A raid at 2.4:1 would otherwise "press on"
+  from its first tick, before it met anybody, and the looting rule of item 11 would be lifted for every strong raid.
+- Risks: (b) cannot tell "the defenders are gone" from "the defenders hold their fire behind a wall"; the fire test of
+  item 17 and the combat-loss withdrawal are what protect the raid then. `lastTakenFireTick` is not saved: after a load
+  the quiet clock starts from the plan's creation tick, so (b) can fire early once.
+- Lab: `momentumGained`, `momentumLost`, `pressOnTicks`, `pressOnWhy`, `pressOnLostWhy`. Scenario: `colony` /
+  `village` / `homestead` with `"defenderCollapseTick": 1500` (item 20): expect `momentumGained` >= 1 shortly after
+  the collapse with `pressOnWhy` "defenders N of M down".
+
+## 16. No going home while momentum is high
+
+- Plunder idle clock: `Plunder.cs:242` -> `Momentum.HoldsIdleExit` (`Momentum.cs:69`), only while a colonist still
+  stands (with nobody left and nothing to take there is nothing to press on to).
+- Vanilla "satisfied": `SatisfiedHold.cs:59`, also after the hold has released once.
+- Ammunition rule: `Withdrawal.cs:72`.
+- Standoff clock: `AssaultPlanner.cs:2225` -> `HoldsStandoff` (`Momentum.cs:73`), unless the planner has already
+  answered "no way in" (`plan.escalateNoWay`).
+- Slaving: `RaidIntel.cs:148`: the number of captives wanted x `pressOnCaptiveFactor` 2, and no "settle for what we
+  have".
+- Scout / sabotage errand done: `RaidGoals.cs:173`, `:191`: the raid tries to become an assault first (item 17).
+- Not touched: the combat-loss withdrawal, the H-hour strength check, scouts who were seen or lost a man, saboteurs
+  whose defence turned out, the punitive raid's own rule, vanilla `Trigger_TicksPassed`.
+- Deviations: a scouting or sabotage raid whose errand is done and which cannot escalate (too weak, or no way in)
+  leaves as before; staying would only mean standing there. The looters' lifetime cap (15 %) is kept and also covers
+  the raiders who carry a captive off, so the main body stays; only "loot when winning" is lifted (`Plunder.cs:137`).
+- Risks: a raid that would have left satisfied now stays up to 20000 ticks longer; that is the feature, but watch
+  colony damage in long runs. Once nobody stands, vanilla's steal / kidnap triggers are free as before (item 9) and
+  usually end the raid.
+- Lab: `pressOnHeldExits` (planner ticks in which a raid would have left and did not) > 0; no `withdrawStartTick`
+  while `pressOnTicks` grows; compare `outcome` with `"settings": {"pressOn": "false"}`.
+
+## 17. Escalation
+
+- `AssaultPlanner.cs:1397` `CommitToAssault`: the second half of `StandoffCommit`, now for Standoff, Scout and
+  Sabotage. It runs `PlanWayIn`, so killbox avoidance and the breach planning are the normal ones; if no way in is
+  found the raid is restored as it was. For scouts and saboteurs `plan.goal` becomes Assault (a load plans it as one).
+- `Momentum.cs:205` `TryEscalate`: momentum high and force >= required x `pressOnEscalateRatio` 1.0 (commands that do
+  not weigh odds just go). Called every planner tick (`AssaultPlanner.cs:2137`); a try that found no way in waits
+  `standoffReassessTicks` before the next.
+- Sieges: `Momentum.cs:239` `TickSieges` (`AssaultPlanner.cs:2101`). `Convert` notes the siege lord
+  (`AssaultPlanner.cs:1488`). When condition (a) holds and the besiegers have the odds, the siege lord gets the
+  vanilla memo "NoArtillery", which is the siege's own transition into its assault; the existing hook then plans that
+  assault. Once per siege. If the lord has no such transition (a modded siege graph), nothing happens and nothing is
+  logged.
+- Deviations: scouts and saboteurs get no breach kit or grenades handed out when they escalate; they attack with what
+  they carry, and `PlanWayIn` decides whether that is enough. Sieges use (a) only: a siege chosen because the only way
+  in is a killbox would otherwise be sent straight back at it by its own strength.
+- Risks: an unharmed scouting party that is strong enough now attacks after 1500 ticks instead of watching for 2500
+  and leaving. With 0.5.0's "scouting is for raids of 6 or fewer" that is rare against a real colony. The siege memo
+  was not seen at run time.
+- Lab: `escalations` >= 1 and `planMode` Walk or Breach with `"settings": {"raidGoalOverride": "scout"}` (or
+  `"sabotage"`) and a weak defence (`"defenders": 1, "attackRatio": 0`, or `defenderCollapseTick`); a Standoff raid
+  with `defenderCollapseTick` should show `standoffCommits` or `escalations`; `siegeAssaults` for sieges.
+
+## 18. Targets of opportunity in the assault
+
+- `Plunder.cs:324` (the plunder node of the assault duty). A raider with no shot and nobody near to chase, while
+  momentum is high:
+  1. `MomentumTargets.cs:25` `PeopleJob`: a downed colonist is carried off (`CaptureJob`, `:55`: vanilla Kidnap job,
+     people of factions of people, not punitive, counted against the looters' cap; slavers keep their own node);
+     colonists who are unarmed, not drafted or fleeing are attacked (`Soft`, `:41`, through `Plunder.KillJob` with a
+     filter, `Plunder.cs:85`); livestock is killed.
+  2. Defenders holed up: one he can reach is chased at any distance (the node returns null, the duty's own fight,
+     grenade, advance and nearest-hostile nodes take him there); one he cannot reach: `DoorJob` (`:92`) breaks the
+     nearest reachable door of that room (`TrashUtility.TrashJob`, at most three raiders per door).
+  3. / 4. `Plunder.TryPlunder` in the order kill, wreck / burn, loot (`Plunder.cs:212`).
+- Fire: every target passes `Plunder.Exposed` (threat map `FireAt` above `safeFire`, active fire only). `HotWay`
+  (`:77`) refuses the long chase when the way runs through a funnel that is held or whose mouth or inside is under
+  active fire; the raider then goes for buildings instead.
+- Deviations: downed colonists are finished off only by punitive raids; everybody else puts people down and leaves
+  them (`killIncappedTarget` off). "Reachable rooms" for the unreachable case means doors only; walls are not opened
+  in the assault phase (the breach planner does that before H-hour).
+- Risks: `HotWay` only stops the extra chase that pressing on adds. A raider with nothing else to do still reaches
+  the duty's last nodes as before 0.5.0's funnel change intended. Carrying a colonist off is new for plunder raids
+  and will be felt by players; it is capped at 15 % of the raid, at least one. Door breaking is melee on a door under
+  no fire; a defender behind it who opens fire makes the cell exposed at the next threat map cycle.
+- Lab: `opportunityJobs`, `captureJobs`, `doorJobs`, `pressOnChases`, `pressOnHotWays`. `colony` or `homestead` with
+  `defenderCollapseTick` for captures and door jobs; `killbox` with a collapse: `pressOnHotWays` > 0 and no rise in
+  raider casualties against `pressOn` off.
+
+## 19. Raid memory
+
+- `FactionMemory.cs:297`: success also when the raid pressed on, momentum was not ended by the defence coming back
+  (`pressOnBroken`), it was not beaten in combat and lost under 40 %. `memoryOutcome` names the pressed-on ticks.
+- Saved in the raid record (`pressOnTicks`, `pressOnBroken`, `FactionMemory.cs:109`), restored at
+  `AssaultPlanner.cs:276`.
+- Risk: a faction relaxes its escalation (-0.3) after such a raid, as after any success.
+- Lab: `memoryOutcome` starts with "success" and ends with "pressed on N ticks" in the collapse runs.
+
+## 20. Logging, settings, Lab, texts
+
+- Log, in every game: "[HSK Tactical AI] raid <faction> presses on: <reason> (...)" when momentum is gained
+  (`Momentum.cs:169`) and when a raid escalates (`:205`, `:239`); "... stops pressing on: <reason>" when it is lost
+  (`:185`).
+- Settings: `pressOn`, `pressOnDefendersDown`, `pressOnQuietTicks`, `pressOnBaseCells`, `pressOnForceFactor`,
+  `pressOnEscalateRatio`, `pressOnCheckTicks`, `pressOnLoseTicks`, `pressOnMaxTicks`, `pressOnCaptiveFactor`,
+  `pressOnReach` (`TacticalAIMod.cs:330`, scribed at `:565`), rows at `SettingsWindow.cs:200` in "Advanced: raid
+  commitment", keyed labels and tooltips at `HSKTacticalAI_Settings.xml:250`.
+- AI Lab (`AILab.cs:42` header, `:95` fields, `:1519` code): `defenderCollapseTick` (-1 = never) downs all defenders
+  but `defenderCollapseKeep` (1), nearest the raid first, that many ticks into the raid. The run goes on for 60 s
+  after the last defender is down while the raid presses on. Results: the metrics named above and
+  `defendersCollapsed`.
+- CHANGELOG 1.11.0: paragraph "Targets of opportunity". README: one bullet.
+- Not done: any run. First runs to make: `colony` and `homestead` with `defenderCollapseTick` 1500, each with
+  `pressOn` on and off, same seeds; then `killbox` with the collapse, and a scout override against one defender.
