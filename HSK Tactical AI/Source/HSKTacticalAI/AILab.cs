@@ -2415,6 +2415,7 @@ namespace HSKTacticalAI
                 ["casualtySummary"] = LabCasualties.Summary(),
                 ["pushedOn"] = AssaultPlanner.PushedOn,
                 ["holdBackWaits"] = JobGiver_HSKTAI_HoldBack.Waits,
+                ["breachTeamsReplaced"] = AssaultPlanner.TeamsReplaced,
                 ["holdBackMoves"] = JobGiver_HSKTAI_HoldBack.Moves,
                 ["siegeAssaults"] = Momentum.SiegeAssaults,
                 ["scoutCalledArrived"] = ScoutCall.Arrived,

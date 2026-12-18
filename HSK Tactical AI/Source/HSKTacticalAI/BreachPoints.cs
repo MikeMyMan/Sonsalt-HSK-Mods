@@ -17,6 +17,7 @@ namespace HSKTacticalAI
     public class BreachPoint
     {
         public int index;
+        public int replacements;                      // new teams drafted after the team went down (TryReplaceTeam)
         public readonly List<Building> walls = new List<Building>();
         public float hp;
         public IntVec3 entry = IntVec3.Invalid;       // first wall cell: the way in once it's open

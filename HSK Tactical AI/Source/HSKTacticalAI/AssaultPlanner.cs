@@ -1174,6 +1174,32 @@ namespace HSKTacticalAI
             return true;
         }
 
+        public static int TeamsReplaced;
+
+        /// <summary>
+        /// A breach team is down but the raid still carries the means (a launcher that breaks walls, wall charges): up to
+        /// breachLauncherTeam raiders with them become the new team (not crews, medics or shields; the nearest first).
+        /// At most breachTeamReplacements times per breach.
+        /// </summary>
+        private static bool TryReplaceTeam(AssaultPlan plan, BreachPoint bp, List<Pawn> alive)
+        {
+            var s = TacticalAIMod.Settings;
+            if (bp.replacements >= s.breachTeamReplacements) return false;
+            if (bp.method != BreachMethod.Launcher && bp.method != BreachMethod.Charge) return false;
+            IntVec3 at = bp.staging.IsValid ? bp.staging : bp.entry;
+            var cands = alive.Where(p => p.RaceProps.Humanlike && !p.Downed && !plan.breachTeam.Contains(p) && CrewWeapons.TeamOf(plan, p) == null
+                                         && !(plan.roleOf.TryGetValue(p, out var r) && (r == RaidRole.Medic || r == RaidRole.Shield))
+                                         && (bp.method == BreachMethod.Launcher ? DestructiveRangedVerb(p) != null : BreachKit.CarriedCharge(p) != null))
+                             .OrderBy(p => p.Position.DistanceToSquared(at)).Take(Mathf.Max(1, s.breachLauncherTeam)).ToList();
+            if (cands.Count == 0) return false;
+            bp.replacements++;
+            foreach (var p in cands) { bp.team.Add(p); plan.breachTeam.Add(p); plan.breachOf[p] = bp.index; }
+            TeamsReplaced++;
+            plan.capability += "; breach #" + bp.index + " new team (" + cands.Count + ", " + bp.method + ")";
+            if (TaiLog.Summary) TaiLog.Raid(plan, "breach #" + bp.index + ": team down, " + cands.Count + " more with " + (bp.method == BreachMethod.Launcher ? "launchers" : "charges") + " take over");
+            return true;
+        }
+
         private static bool TryAssignMethod(BreachPoint bp, List<Pawn> pool, TacticalAISettings s)
         {
             int need = Mathf.Max(1, Mathf.CeilToInt(bp.hp * 0.9f / Mathf.Max(1f, s.chargeWallDamageEstimate)));
@@ -1191,7 +1217,9 @@ namespace HSKTacticalAI
             }
             else if (pool.Any(p => DestructiveRangedVerb(p) != null))
             {
-                foreach (var p in pool.Where(p => DestructiveRangedVerb(p) != null).Take(1)) bp.team.Add(p);
+                // up to breachLauncherTeam launcher men, the best shots first: one casualty does not end the breach
+                foreach (var p in pool.Where(p => DestructiveRangedVerb(p) != null)
+                                      .OrderByDescending(p => p.skills?.GetSkill(SkillDefOf.Shooting)?.Level ?? 0).Take(Mathf.Max(1, s.breachLauncherTeam))) bp.team.Add(p);
                 bp.method = BreachMethod.Launcher;
             }
             else
@@ -2615,6 +2643,9 @@ namespace HSKTacticalAI
                     var starter = alive.FirstOrDefault(p => plan.breachOf.TryGetValue(p, out int i) && i == bp.index);
                     if (starter != null) { bp.team.Add(starter); plan.breachTeam.Add(starter); dutiesChanged = true; continue; }
                 }
+                // launchers / charges: the raid still carries the means - a new team from it (Lab hb_on_s2: a 45-man raid with 8
+                // launchers lost its one launcher breacher and gave up the breach)
+                if (TryReplaceTeam(plan, bp, alive)) { dutiesChanged = true; continue; }
                 bp.abandoned = true;
                 var to = plan.breaches.Where(b => !b.abandoned).OrderBy(b => b.entry.DistanceToSquared(bp.entry)).FirstOrDefault();
                 if (to != null) Regroup(plan, bp, to);
