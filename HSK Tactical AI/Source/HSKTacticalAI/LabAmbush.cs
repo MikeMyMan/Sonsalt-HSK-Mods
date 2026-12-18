@@ -110,6 +110,7 @@ namespace HSKTacticalAI
                 GenSpawn.Spawn(p, CellFinder.RandomClosewalkCellNear(at, map, 4), map);
                 GameComponent_LabBaseAssault.ArmForLab(p, cfg.defenderTier, i);
                 if (p.drafter != null) p.drafter.Drafted = true;
+                if (i == 0) { Thing silver = ThingMaker.MakeThing(ThingDefOf.Silver); silver.stackCount = 600; p.inventory?.innerContainer.TryAdd(silver); }   // for a toll
                 caravan.Add(p);
             }
             PawnKindDef muffalo = DefDatabase<PawnKindDef>.GetNamedSilentFail("Muffalo");
@@ -137,7 +138,7 @@ namespace HSKTacticalAI
                     ["runId"] = cfg.runId, ["scenario"] = cfg.scenario, ["seed"] = cfg.seed, ["outcome"] = outcome,
                     ["ticks"] = Find.TickManager.TicksGame - startTick,
                     ["faction"] = enemy?.def.defName ?? "", ["techLevel"] = enemy?.def.techLevel.ToString() ?? "",
-                    ["ambushType"] = Ambush.LastType.ToString(), ["ambushDetected"] = Ambush.Detected > 0, ["iedsFired"] = Ambush.IedsFired,
+                    ["ambushType"] = Ambush.LastType.ToString(), ["ambushDetected"] = Ambush.Detected > 0, ["iedsFired"] = Ambush.IedsFired, ["tollsPaid"] = Ambush.TollsPaid,
                     ["caravan"] = caravan.Count, ["caravanDown"] = caravan.Count(p => p.Dead || p.Downed), ["caravanDead"] = caravan.Count(p => p.Dead),
                     ["ticksToFirstCaravanDown"] = firstCaravanDown,
                     ["ambushers"] = ambushers.Count, ["ambushersDown"] = ambushers.Count(p => p.Dead || p.Downed), ["ambushersLeft"] = ambushers.Count(p => !p.Dead && !p.Spawned),

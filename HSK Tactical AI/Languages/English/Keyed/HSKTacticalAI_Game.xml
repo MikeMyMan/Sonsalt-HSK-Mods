@@ -31,4 +31,17 @@
   <HSKTAI_AmbushType_Minefield>a roadblock with minefields and guns covering it from down the route</HSKTAI_AmbushType_Minefield>
   <HSKTAI_AmbushWithdraws>{0} break off the ambush.</HSKTAI_AmbushWithdraws>
   <HSKTAI_TrapSpotted>{0} spotted a hidden {1}.</HSKTAI_TrapSpotted>
+  <HSKTAI_AmbushType_HitAndRun>a hit-and-run ambush: a volley from one side, then they move on and strike again</HSKTAI_AmbushType_HitAndRun>
+  <HSKTAI_AmbushType_Sniper>snipers far down the route who break contact when you close in</HSKTAI_AmbushType_Sniper>
+  <HSKTAI_AmbushType_Toll>a roadblock where they demand a toll</HSKTAI_AmbushType_Toll>
+  <HSKTAI_AmbushType_Stampede>a stampede: a maddened herd driven at you, then the attack</HSKTAI_AmbushType_Stampede>
+  <HSKTAI_AmbushType_Area>an area ambush: one on you and another further down the route</HSKTAI_AmbushType_Area>
+  <HSKTAI_AmbushType_Ford>an ambush at a ford, catching you in the water</HSKTAI_AmbushType_Ford>
+  <HSKTAI_AmbushType_Kidnap>a kidnapping ambush: they close in to grab someone and run</HSKTAI_AmbushType_Kidnap>
+  <HSKTAI_TollTitle>Roadblock</HSKTAI_TollTitle>
+  <HSKTAI_TollDemand>{0} block the road. Their guns are on you. They want {1} silver to let the caravan pass (you carry {2}).</HSKTAI_TollDemand>
+  <HSKTAI_TollPay>Pay {0} silver</HSKTAI_TollPay>
+  <HSKTAI_TollRefuse>Refuse</HSKTAI_TollRefuse>
+  <HSKTAI_TollNotEnough>Not enough silver</HSKTAI_TollNotEnough>
+  <HSKTAI_TollPaid>{0} take the toll and let the caravan pass.</HSKTAI_TollPaid>
 </LanguageData>

@@ -97,7 +97,8 @@ namespace HSKTacticalAI
         public string defenderSizing = "attackRatio";   // attackRatio: defenders = raid / attackRatio (as before) | colony: colonyDefenders colonists and turrets, whatever the raid
         public int colonyDefenders = 8;   // colony sizing: this many colonists
         public string ambushType = "";     // caravanambush: LShaped, Linear, IED, Minefield (empty: the faction picks)
-        public string ambushDetected = ""; // caravanambush: yes / no (empty: the scout rolls)
+        public string ambushDetected = "";
+        public string ambushToll = "";     // caravanambush, toll type: pay / refuse (empty: refuse) // caravanambush: yes / no (empty: the scout rolls)
         public string baseKind = "";       // assaultbase: camp, outpost, town or city (empty: by its defenders, as a settlement)
         public int baseSize = 40;         // assaultbase: the settlement's size in cells (colonyDefenders: the attacking squad)
         public int turrets = -1;          // powered turrets facing the raid: -1 = 4 in colony sizing, 0 otherwise

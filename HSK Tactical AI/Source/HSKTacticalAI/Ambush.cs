@@ -32,7 +32,7 @@ namespace HSKTacticalAI
     /// </summary>
     public static class Ambush
     {
-        public enum Type { LShaped, Linear, IED, Minefield }
+        public enum Type { LShaped, Linear, IED, Minefield, HitAndRun, Sniper, Toll, Stampede, Area, Ford, Kidnap }
         public static int Made, Detected, IedsFired;
         public static string LastWhy = "";
         public static Type LastType;
@@ -45,7 +45,7 @@ namespace HSKTacticalAI
             Pawn leader = enemies.Where(p => p.RaceProps.Humanlike).OrderByDescending(p => p.skills?.GetSkill(SkillDefOf.Intellectual)?.Level ?? 0).FirstOrDefault();
             float competence = leader == null ? 0.3f : Competence.Combine(Competence.TechCeiling(f.def.techLevel), Competence.Intelligence(leader, out _));
             TechLevel tech = f.def.techLevel;
-            Type type = forced ?? PickType(tech, competence);
+            Type type = forced ?? PickType(f, competence, enemies.Count, FindFord(map, caravanAt).IsValid);
 
             // the scout
             var caravan = map.mapPawns.SpawnedPawnsInFaction(Faction.OfPlayer).Where(p => p.RaceProps.Humanlike && !p.Downed).ToList();
@@ -56,6 +56,25 @@ namespace HSKTacticalAI
 
             // the route: through the caravan, along the map's longer free direction; the kill zone on the caravan, or ahead of it if seen
             Vector3 dir = RouteDir(map, caravanAt);
+            // a ford: the kill zone is a stretch of shallow water near the caravan; unspotted, the caravan is caught crossing it
+            if (type == Type.Ford)
+            {
+                IntVec3 ford = FindFord(map, caravanAt);
+                if (!ford.IsValid) type = Type.Linear;
+                else
+                {
+                    if ((ford - caravanAt).ToVector3().magnitude > 1f) dir = (ford - caravanAt).ToVector3().normalized;
+                    if (!detected)
+                    {
+                        foreach (Pawn p in map.mapPawns.SpawnedPawnsInFaction(Faction.OfPlayer).ToList())
+                        {
+                            IntVec3 c = CellFinder.RandomClosewalkCellNear(ford, map, 4, x => x.GetTerrain(map).IsWater || x.GetTerrain(map).defName.Contains("Marsh"));
+                            p.jobs?.StopAll(); p.pather?.StopDead(); p.Position = c;
+                        }
+                        caravanAt = ford;
+                    }
+                }
+            }
             IntVec3 zone = detected ? (caravanAt.ToVector3() + dir * 32f).ToIntVec3().ClampInsideMap(map) : caravanAt;
             Vector3 side = new Vector3(-dir.z, 0f, dir.x);
             if (Rand.Bool) side = -side;
@@ -70,9 +89,13 @@ namespace HSKTacticalAI
                 placed.Add(p);
             }
             Devices(map, f, zone, dir, side, type, tech, out List<IntVec3> commandIeds);
+            if (type == Type.Stampede) Stampede(map, zone, side);
 
-            var job = new LordJob_HSKTAI_Ambush(f, posts, competence, detected ? s.ambushPressTicks : Mathf.RoundToInt(s.ambushPressTicks * 0.5f));
+            int press = detected ? s.ambushPressTicks : Mathf.RoundToInt(s.ambushPressTicks * 0.5f);
+            if (type == Type.Kidnap) press = Mathf.RoundToInt(press * 0.4f);
+            var job = new LordJob_HSKTAI_Ambush(f, posts, competence, press, type, dir, side);
             LordMaker.MakeNewLord(f, job, map, placed);
+            if (type == Type.Toll) Toll(map, f, job);
             if (!detected && commandIeds.Count > 0) FireIeds(map, commandIeds, leader);   // the initiation: the charges go first
             Made++;
             LastType = type;
@@ -87,6 +110,70 @@ namespace HSKTacticalAI
         }
 
         public static string TypeLabel(Type t) => ("HSKTAI_AmbushType_" + t).Translate();
+        public static int TollsPaid;
+
+        private static IntVec3 FindFord(Map map, IntVec3 at)
+        {
+            foreach (IntVec3 c in GenRadial.RadialCellsAround(at, 35f, true))
+            {
+                if (!c.InBounds(map)) continue;
+                TerrainDef t = c.GetTerrain(map);
+                if ((t.IsWater && t.passability != Traversability.Impassable) || t.defName.Contains("Marsh")) return c;
+            }
+            return IntVec3.Invalid;
+        }
+
+        /// <summary>Tribal stampede: a herd of the biome's animals, maddened, driven at the caravan from one side.</summary>
+        private static void Stampede(Map map, IntVec3 zone, Vector3 side)
+        {
+            PawnKindDef kind = map.Biome.AllWildAnimals.Where(k => k.RaceProps.herdAnimal && k.RaceProps.baseBodySize >= 1f).RandomElementWithFallback()
+                               ?? DefDatabase<PawnKindDef>.GetNamedSilentFail("Muffalo");
+            if (kind == null) return;
+            IntVec3 from = CellFinder.RandomClosewalkCellNear((zone.ToVector3() - side * 30f).ToIntVec3().ClampInsideMap(map), map, 6);
+            int n = Rand.RangeInclusive(5, 8);
+            for (int i = 0; i < n; i++)
+            {
+                Pawn a = PawnGenerator.GeneratePawn(kind);
+                GenSpawn.Spawn(a, CellFinder.RandomClosewalkCellNear(from, map, 4), map);
+                a.mindState.mentalStateHandler.TryStartMentalState(MentalStateDefOf.Manhunter, forced: true);
+            }
+        }
+
+        /// <summary>
+        /// Roadblock with a toll: the gang demands a fifth of the caravan's silver (at least 50). Paid, they let it pass (their
+        /// lord leaves); refused, or nothing to pay with, they open fire. In the Lab the answer is -Extra ambushToll (pay / refuse).
+        /// </summary>
+        private static void Toll(Map map, Faction f, LordJob_HSKTAI_Ambush job)
+        {
+            var silverStacks = map.mapPawns.SpawnedPawnsInFaction(Faction.OfPlayer).Where(p => p.inventory != null)
+                .SelectMany(p => p.inventory.innerContainer.Where(t => t.def == ThingDefOf.Silver)).ToList();
+            int have = silverStacks.Sum(t => t.stackCount);
+            int demand = Mathf.Max(50, Mathf.RoundToInt(have * 0.2f));
+            void Pay()
+            {
+                int left = demand;
+                foreach (Thing t in silverStacks.ToList())
+                {
+                    if (left <= 0) break;
+                    int take = Math.Min(left, t.stackCount);
+                    t.SplitOff(take).Destroy();
+                    left -= take;
+                }
+                job.paid = true;
+                TollsPaid++;
+            }
+            if (AILab.Active)
+            {
+                if (AILab.Config.ambushToll == "pay" && have >= demand) Pay();
+                return;
+            }
+            var root = new DiaNode("HSKTAI_TollDemand".Translate(f.Name, demand, have));
+            var pay = new DiaOption("HSKTAI_TollPay".Translate(demand)) { action = Pay, resolveTree = true };
+            if (have < demand) pay.Disable("HSKTAI_TollNotEnough".Translate());
+            root.options.Add(pay);
+            root.options.Add(new DiaOption("HSKTAI_TollRefuse".Translate()) { resolveTree = true });
+            Find.WindowStack.Add(new Dialog_NodeTree(root, true, false, "HSKTAI_TollTitle".Translate()));
+        }
 
         private static float ScoutSkill(Pawn p)
         {
@@ -96,15 +183,34 @@ namespace HSKTacticalAI
             return (shoot * 0.6f + intel * 0.4f) * sight;
         }
 
-        private static Type PickType(TechLevel tech, float competence)
+        /// <summary>
+        /// The faction's style decides: tribes hit and run and stampede herds; Medieval factions hit and run and block
+        /// roads; outlaws (pirates, wasters, bandits) set tolls and take captives; Industrial and Spacer factions use IEDs,
+        /// minefields and snipers; sharp commands the L, dull ones the simple lines; big groups an area ambush; a ford when
+        /// there is water to catch the caravan in.
+        /// </summary>
+        private static Type PickType(Faction f, float competence, int n, bool water)
         {
+            TechLevel tech = f.def.techLevel;
             bool explosives = tech >= TechLevel.Industrial;
+            string fn = f.def.defName;
+            bool outlaw = fn.IndexOf("Pirate", StringComparison.OrdinalIgnoreCase) >= 0 || fn.IndexOf("Waster", StringComparison.OrdinalIgnoreCase) >= 0
+                          || fn.IndexOf("Bandit", StringComparison.OrdinalIgnoreCase) >= 0 || fn.IndexOf("Outlaw", StringComparison.OrdinalIgnoreCase) >= 0
+                          || fn.IndexOf("Raider", StringComparison.OrdinalIgnoreCase) >= 0;
+            bool slaver = fn.IndexOf("Slav", StringComparison.OrdinalIgnoreCase) >= 0;
             var w = new List<(Type t, float w)>
             {
                 (Type.Linear, Mathf.Lerp(1.5f, 0.6f, competence)),
                 (Type.LShaped, Mathf.Lerp(0.4f, 1.5f, competence)),
                 (Type.IED, explosives ? Mathf.Lerp(0.2f, 1.2f, competence) : 0f),
                 (Type.Minefield, Mathf.Lerp(0.2f, 1f, competence) * (explosives ? 1f : 0.4f)),   // tribes: spike bands
+                (Type.HitAndRun, tech <= TechLevel.Medieval ? 1.2f : 0.4f),
+                (Type.Sniper, explosives ? Mathf.Lerp(0.1f, 1f, competence) * (tech >= TechLevel.Spacer ? 1.5f : 1f) : 0f),
+                (Type.Toll, outlaw ? 0.8f : tech == TechLevel.Medieval ? 0.4f : 0.1f),
+                (Type.Stampede, tech <= TechLevel.Neolithic ? 0.8f : 0f),
+                (Type.Area, n >= 10 ? Mathf.Lerp(0.2f, 0.8f, competence) : 0f),
+                (Type.Ford, water ? 0.7f : 0f),
+                (Type.Kidnap, slaver ? 1.5f : outlaw ? 0.4f : 0.1f),
             };
             return w.RandomElementByWeight(x => x.w).t;
         }
@@ -177,19 +283,48 @@ namespace HSKTacticalAI
                     for (int i = 0; i < n; i++) lines.Add(z + side * 20f + dir * Mathf.Lerp(-16f, 16f, (i + 0.5f) / n));
                     break;
                 case Type.Minefield:
-                    // overwatch far down the route with the long guns, a few riflemen by the roadblock
+                case Type.Toll:
+                    // overwatch far down the route with the long guns, a few riflemen by the roadblock (toll: the gang
+                    // stands at the roadblock in sight, the long guns on the flanks)
                     for (int i = 0; i < n; i++)
                     {
-                        if (i < Mathf.Max(2, n / 2)) lines.Add(z + dir * 45f + side * Mathf.Lerp(-10f, 10f, (i + 0.5f) / Mathf.Max(2, n / 2)));
+                        if (type == Type.Toll)
+                            lines.Add(i < Mathf.Max(2, n / 3) ? z + dir * 16f + side * Rand.Range(-4f, 4f) : z + dir * Rand.Range(4f, 18f) + (i % 2 == 0 ? side : -side) * 16f);
+                        else if (i < Mathf.Max(2, n / 2)) lines.Add(z + dir * 45f + side * Mathf.Lerp(-10f, 10f, (i + 0.5f) / Mathf.Max(2, n / 2)));
                         else lines.Add(z + dir * 18f + side * (i % 2 == 0 ? 9f : -9f) + dir * Rand.Range(-3f, 3f));
                     }
+                    break;
+                case Type.HitAndRun:
+                case Type.Stampede:
+                    // one side, a loose line: strike and go (stampede: the herd comes from the other side)
+                    for (int i = 0; i < n; i++) lines.Add(z + side * 19f + dir * Mathf.Lerp(-12f, 12f, (i + 0.5f) / n) + side * Rand.Range(-2f, 2f));
+                    break;
+                case Type.Sniper:
+                    // the long guns 45-55 out down the route, in a wide spread; nobody close
+                    for (int i = 0; i < n; i++) lines.Add(z + dir * Rand.Range(42f, 55f) + side * Mathf.Lerp(-18f, 18f, (i + 0.5f) / n));
+                    break;
+                case Type.Area:
+                    // a first ambush (L) on the caravan, a second one (both sides) 40 cells down the route for when it moves on
+                    for (int i = 0; i < n; i++)
+                    {
+                        if (i < n * 3 / 5) lines.Add(z + side * 18f + dir * Mathf.Lerp(-12f, 12f, (i + 0.5f) / Mathf.Max(1, n * 3 / 5)));
+                        else lines.Add(z + dir * 40f + (i % 2 == 0 ? side : -side) * 15f + dir * Rand.Range(-8f, 8f));
+                    }
+                    break;
+                case Type.Ford:
+                    // on the far bank, along the water; cut-offs on the near bank
+                    for (int i = 0; i < n; i++) lines.Add(z + dir * 16f + side * Mathf.Lerp(-16f, 16f, (i + 0.5f) / n));
+                    break;
+                case Type.Kidnap:
+                    // close in, both sides, to grab and go
+                    for (int i = 0; i < n; i++) lines.Add(z + (i % 2 == 0 ? side : -side) * 12f + dir * Mathf.Lerp(-10f, 10f, (i / 2 + 0.5f) / Mathf.Max(1, (n + 1) / 2)));
                     break;
             }
             for (int i = 0; i < n; i++)
             {
-                Pawn p = type == Type.Minefield ? longGuns[i] : enemies[i];
+                Pawn p = type == Type.Minefield || type == Type.Sniper ? longGuns[i] : enemies[i];
                 Vector3 want = lines[i];
-                if (cut > 0 && i >= n - 2 * cut && type != Type.Minefield)
+                if (cut > 0 && i >= n - 2 * cut && type != Type.Minefield && type != Type.Sniper && type != Type.Toll && type != Type.Area)
                     want = z + dir * ((i - (n - 2 * cut)) < cut ? -26f : 26f) + side * Rand.Range(-4f, 4f);   // cut-offs on the route at both ends
                 posts[p] = Covered(map, want, zone, taken);
             }
@@ -209,8 +344,23 @@ namespace HSKTacticalAI
                 // command charges on the route at the head of the caravan (the lead element), not on all of it - the blast breaks
                 // the caravan, it does not wipe it (Lab: 5 charges along the whole kill zone downed all 6 colonists in 16 s);
                 // a pressure field on the far side, where the cover is
-                for (int k = 7; k <= 15; k += 4) { IntVec3 c = (z + dir * k + side * Rand.Range(-1f, 1f)).ToIntVec3(); if (Place(map, f, ied, c)) command.Add(c); }
-                for (int i = 0; i < 10; i++) Place(map, f, ied, (z - side * Rand.Range(5f, 12f) + dir * Rand.Range(-15f, 15f)).ToIntVec3());
+                // softened (Martin 2026-12-18): 2 charges, smaller blasts, 6 in the pressure field (Lab: 3 charges still broke a
+                // 6-man caravan against Waster pirates)
+                for (int k = 9; k <= 13; k += 4) { IntVec3 c = (z + dir * k + side * Rand.Range(-1f, 1f)).ToIntVec3(); if (Place(map, f, ied, c)) command.Add(c); }
+                for (int i = 0; i < 6; i++) Place(map, f, ied, (z - side * Rand.Range(5f, 12f) + dir * Rand.Range(-15f, 15f)).ToIntVec3());
+            }
+            if (type == Type.Toll)
+            {
+                // the roadblock the toll is taken at; a few mines on its shoulders
+                for (int k = -4; k <= 4; k++)
+                {
+                    IntVec3 c = (z + dir * 14f + side * k).ToIntVec3();
+                    if (!c.InBounds(map) || !c.Standable(map) || c.GetEdifice(map) != null || c.GetFirstPawn(map) != null) continue;
+                    Thing bag = ThingMaker.MakeThing(ThingDefOf.Sandbags, ThingDefOf.Cloth);
+                    bag.SetFaction(f);
+                    GenSpawn.Spawn(bag, c, map);
+                }
+                if (trap != null) for (int i = 0; i < 6; i++) Place(map, f, trap, (z + dir * Rand.Range(10f, 18f) + side * ((i % 2 == 0 ? 1f : -1f) * Rand.Range(6f, 10f))).ToIntVec3());
             }
             if (type == Type.Minefield)
             {
@@ -249,7 +399,7 @@ namespace HSKTacticalAI
                 Thing t = c.GetFirstThing(map, DefDatabase<ThingDef>.GetNamedSilentFail("TrapIED_HighExplosive"));
                 if (t == null) continue;
                 t.Destroy(DestroyMode.Vanish);
-                GenExplosion.DoExplosion(c, map, 3.9f, DamageDefOf.Bomb, instigator);
+                GenExplosion.DoExplosion(c, map, 2.9f, DamageDefOf.Bomb, instigator);   // softened from 3.9
                 IedsFired++;
             }
         }
@@ -257,8 +407,13 @@ namespace HSKTacticalAI
 
     /// <summary>
     /// The ambushers' lord: hold the positions and fire from them (Defend duty at each man's own post) - the volley is the
-    /// moment they see the caravan; then press in (vanilla's assault, kidnapping allowed) once the caravan is half down or
-    /// after pressTicks; withdraw when half of them are down.
+    /// moment they see the caravan - then by type:
+    /// - most: press in (vanilla's assault, kidnapping allowed) once the caravan is half down or after pressTicks;
+    /// - hit and run: after 15 s of fire they go 30 cells on along the route and strike again, then leave;
+    /// - sniper: they never close; when one of the caravan gets within 15 cells of any of them, they break contact;
+    /// - kidnap: they press early, and leave as soon as one of them carries off a captive;
+    /// - toll: paid, they let the caravan pass (leave at once).
+    /// All withdraw when 35-60% of them are down (by the commander).
     /// </summary>
     public class LordJob_HSKTAI_Ambush : LordJob
     {
@@ -266,29 +421,78 @@ namespace HSKTacticalAI
         private Dictionary<Pawn, IntVec3> posts = new Dictionary<Pawn, IntVec3>();
         private float competence;
         private int pressTicks;
+        private Ambush.Type type;
+        private float dirX, dirZ;
+        public bool paid;
+        public int stage;   // hit and run: 0 first position, 1 second
         private List<Pawn> postPawns; private List<IntVec3> postCells;
 
         public LordJob_HSKTAI_Ambush() { }
-        public LordJob_HSKTAI_Ambush(Faction f, Dictionary<Pawn, IntVec3> posts, float competence, int pressTicks)
-        { faction = f; this.posts = posts; this.competence = competence; this.pressTicks = pressTicks; }
+        public LordJob_HSKTAI_Ambush(Faction f, Dictionary<Pawn, IntVec3> posts, float competence, int pressTicks, Ambush.Type type, Vector3 dir, Vector3 side)
+        { faction = f; this.posts = posts; this.competence = competence; this.pressTicks = pressTicks; this.type = type; dirX = dir.x; dirZ = dir.z; }
 
-        public IntVec3 PostOf(Pawn p) => posts.TryGetValue(p, out IntVec3 c) ? c : IntVec3.Invalid;
+        public IntVec3 PostOf(Pawn p)
+        {
+            if (!posts.TryGetValue(p, out IntVec3 c)) return IntVec3.Invalid;
+            if (stage == 0 || Map == null) return c;
+            // hit and run, second strike: the same line 30 cells on along the route
+            return (c.ToVector3() + new Vector3(dirX, 0f, dirZ) * 30f).ToIntVec3().ClampInsideMap(Map);
+        }
 
         public override StateGraph CreateGraph()
         {
             var g = new StateGraph();
             var hold = new LordToil_HSKTAI_AmbushHold();
             g.AddToil(hold);
-            var press = new LordToil_AssaultColony(attackDownedIfStarving: false, canPickUpOpportunisticWeapons: true);
-            g.AddToil(press);
             var leave = new LordToil_ExitMap(LocomotionUrgency.Jog, canDig: false, interruptCurrentJob: true) { useAvoidGrid = true };
-            g.AddToil(leave);
-            var toPress = new Transition(hold, press);
-            toPress.AddTrigger(new Trigger_TicksPassed(pressTicks));
-            toPress.AddTrigger(new Trigger_TickCondition(() => CaravanBroken(), 120));
-            g.AddTransition(toPress);
+            var press = new LordToil_AssaultColony(attackDownedIfStarving: false, canPickUpOpportunisticWeapons: true);
+            if (type == Ambush.Type.HitAndRun)
+            {
+                var hold2 = new LordToil_HSKTAI_AmbushHold();
+                g.AddToil(hold2);
+                g.AddToil(leave);
+                var t1 = new Transition(hold, hold2);
+                t1.AddTrigger(new Trigger_TicksPassed(900));
+                t1.AddPreAction(new TransitionAction_Custom(() => stage = 1));
+                g.AddTransition(t1);
+                var t2 = new Transition(hold2, leave);
+                t2.AddTrigger(new Trigger_TicksPassed(1200));
+                g.AddTransition(t2);
+            }
+            else
+            {
+                g.AddToil(press);
+                g.AddToil(leave);
+                if (type != Ambush.Type.Sniper)
+                {
+                    var toPress = new Transition(hold, press);
+                    toPress.AddTrigger(new Trigger_TicksPassed(pressTicks));
+                    toPress.AddTrigger(new Trigger_TickCondition(() => CaravanBroken(), 120));
+                    g.AddTransition(toPress);
+                }
+                else
+                {
+                    var breakContact = new Transition(hold, leave);
+                    breakContact.AddTrigger(new Trigger_TickCondition(() => Closing(15f), 60));
+                    g.AddTransition(breakContact);
+                }
+                if (type == Ambush.Type.Kidnap)
+                {
+                    var away = new Transition(press, leave);
+                    away.AddSource(hold);
+                    away.AddTrigger(new Trigger_TickCondition(() => lord.ownedPawns.Any(p => p.carryTracker?.CarriedThing is Pawn c && c.Faction == Faction.OfPlayer), 60));
+                    g.AddTransition(away);
+                }
+                if (type == Ambush.Type.Toll)
+                {
+                    var letPass = new Transition(hold, leave);
+                    letPass.AddTrigger(new Trigger_TickCondition(() => paid, 30));
+                    letPass.AddPostAction(new TransitionAction_Message("HSKTAI_TollPaid".Translate(faction?.Name ?? "?")));
+                    g.AddTransition(letPass);
+                }
+            }
             var toLeave = new Transition(hold, leave);
-            toLeave.AddSource(press);
+            if (type != Ambush.Type.HitAndRun) toLeave.AddSource(press);
             toLeave.AddTrigger(new Trigger_FractionPawnsLost(Mathf.Lerp(0.35f, 0.6f, competence)));
             toLeave.AddPostAction(new TransitionAction_Message("HSKTAI_AmbushWithdraws".Translate(faction?.Name ?? "?")));
             g.AddTransition(toLeave);
@@ -302,11 +506,23 @@ namespace HSKTacticalAI
             return mine.Count(p => p.Downed) >= mine.Count * 0.5f;
         }
 
+        private bool Closing(float r)
+        {
+            var mine = Map?.mapPawns.SpawnedPawnsInFaction(Faction.OfPlayer).Where(p => p.RaceProps.Humanlike && !p.Downed).ToList();
+            if (mine == null) return false;
+            return lord.ownedPawns.Any(a => a.Spawned && mine.Any(m => m.Position.DistanceTo(a.Position) <= r));
+        }
+
         public override void ExposeData()
         {
             Scribe_References.Look(ref faction, "faction");
             Scribe_Values.Look(ref competence, "competence", 0.5f);
             Scribe_Values.Look(ref pressTicks, "pressTicks", 2500);
+            Scribe_Values.Look(ref type, "type", Ambush.Type.LShaped);
+            Scribe_Values.Look(ref dirX, "dirX", 1f);
+            Scribe_Values.Look(ref dirZ, "dirZ", 0f);
+            Scribe_Values.Look(ref paid, "paid", false);
+            Scribe_Values.Look(ref stage, "stage", 0);
             Scribe_Collections.Look(ref posts, "posts", LookMode.Reference, LookMode.Value, ref postPawns, ref postCells);
             if (Scribe.mode == LoadSaveMode.PostLoadInit && posts == null) posts = new Dictionary<Pawn, IntVec3>();
         }
