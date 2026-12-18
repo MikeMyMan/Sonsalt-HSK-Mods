@@ -82,49 +82,74 @@ namespace HSKTacticalAI
         private static bool AutoTurret(Building_Turret t) => t.TryGetComp<CompMannable>() == null;
 
         /// <summary>
-        /// Smoke on turrets (Martin 2026-12-17; checked in the 1.7 and CE code): a raider carrying a smoke grenade throws it
-        /// onto a covering auto turret - it cannot pick a target through the cloud - during the approach and the first
-        /// antiTurretSmokeTicks after H-hour, when the raid moves. One order per 300 ticks per raid, each turret again only
-        /// after 900 ticks (the cloud thins).
+        /// Smoke on the turret (Martin 2026-12-17/18: "smoke the turret, not yourself, so it is blind"; 1.7 and CE turrets
+        /// scan with LOSBlockableByGas). A raider carrying a smoke grenade, inside a covering automatic turret's field (its
+        /// range + 8), throws the smoke onto the turret itself - a cloud there blinds it in every direction. Out of throwing
+        /// reach he first closes in to it (sprint). During the approach and the first antiTurretSmokeTicks after H-hour.
+        /// Each turret again after 600 ticks; non-breachers one throw per 300 ticks per raid.
         /// </summary>
-        public static void SmokeOrder(Pawn pawn, AssaultPlan plan)
+        public static Job SmokeOrder(Pawn pawn, AssaultPlan plan)
         {
             var s = TacticalAIMod.Settings;
             int now = Find.TickManager.TicksGame;
             bool window = plan.phase == PlanPhase.Approach || (plan.phase == PlanPhase.Assault && plan.hHourTick >= 0 && now - plan.hHourTick < s.antiTurretSmokeTicks);
-            if (!s.antiTurret || !window || plan.throwOrders.ContainsKey(pawn)) return;
+            if (!s.antiTurret || !window || plan.throwOrders.ContainsKey(pawn)) return null;
             Thing smoke = Grenades.CarriedSmoke(pawn);
-            if (smoke == null) return;
-            // a breacher smokes the turret that can hit him now, the moment he is in its field (no raid-wide pause);
-            // everyone else the nearest covering turret, one order per 300 ticks per raid
+            if (smoke == null) return null;
             bool breacher = plan.breachTeam.Contains(pawn);
-            if (!breacher && plan.turretSmokeTick >= 0 && now - plan.turretSmokeTick < 300) return;
             float reach = Grenades.Range(smoke);
-            // a turret that can hit him now (in its range); the game blocks the shot when any cell of the line of fire is
-            // smoked, so out of throw reach of the turret the cloud goes onto that line a few cells ahead of him
             Map map = pawn.Map;
             Building_Turret target = Threats(map, plan)
                 .Where(t => AutoTurret(t) && (!smokedTick.TryGetValue(t, out int last) || now - last >= 600)
-                            && t.Position.DistanceTo(pawn.Position) <= Outworks.Range(t) + 2f)
+                            && t.Position.DistanceTo(pawn.Position) <= Outworks.Range(t) + 8f)
                 .OrderBy(t => t.Position.DistanceToSquared(pawn.Position)).FirstOrDefault();
-            if (target == null) { SmokeNoTarget++; return; }
-            IntVec3 aim = target.Position;
-            float dist = target.Position.DistanceTo(pawn.Position);
-            if (dist > reach)
+            if (target == null) { SmokeNoTarget++; return null; }
+            if (target.Position.DistanceTo(pawn.Position) > reach)
             {
-                Vector3 dir = (target.Position - pawn.Position).ToVector3().normalized;
-                float ahead = Math.Min(reach * 0.8f, 6f);
-                aim = (pawn.Position.ToVector3Shifted() + dir * ahead).ToIntVec3();
-                if (!aim.InBounds(map) || aim.Impassable(map)) aim = (pawn.Position.ToVector3Shifted() + dir * 3f).ToIntVec3();
-                if (!aim.InBounds(map) || aim.Impassable(map)) { SmokeNoPos++; return; }
-                SmokeScreens++;
+                Job go = CloseIn(pawn, target, reach);
+                if (go == null) { SmokeNoPos++; return null; }
+                SmokeCloseIns++;
+                return go;
             }
-            if (!OrderThrow(pawn, plan, smoke, aim, true)) { SmokeNoPos++; return; }
+            if (!breacher && plan.turretSmokeTick >= 0 && now - plan.turretSmokeTick < 300) return null;
+            if (!OrderThrow(pawn, plan, smoke, target.Position, true)) { SmokeNoPos++; return null; }
             smokedTick[target] = now;
             plan.turretSmokeTick = now;
             SmokeOrders++;
+            return null;   // thrown at once by the anti-turret node
         }
 
+        /// <summary>A sprint to throwing distance of the turret (80 % of reach, on the line from it to the thrower).</summary>
+        private static Job CloseIn(Pawn pawn, Building_Turret target, float reach)
+        {
+            Map map = pawn.Map;
+            Vector3 dir = (pawn.Position - target.Position).ToVector3().normalized;
+            IntVec3 cell = (target.Position.ToVector3Shifted() + dir * (reach * 0.8f)).ToIntVec3();
+            cell = CellFinder.StandableCellNear(cell, map, 3f);
+            if (!cell.IsValid || !pawn.CanReach(cell, PathEndMode.OnCell, Danger.Deadly)) return null;
+            Job go = JobMaker.MakeJob(JobDefOf.Goto, cell);
+            go.locomotionUrgency = LocomotionUrgency.Sprint;
+            go.expiryInterval = 240;
+            go.checkOverrideOnExpire = true;
+            return go;
+        }
+
+        public static int SmokeCloseIns, BlindSeconds, StunSeconds;
+        private static int observedTick = -1;
+
+        /// <summary>Lab: once a second, the covering auto turrets sitting in blinding smoke (own or adjacent cell) or stunned.</summary>
+        public static void Observe(Map map, AssaultPlan plan)
+        {
+            int now = Find.TickManager.TicksGame;
+            if (now - observedTick < 60) return;
+            observedTick = now;
+            foreach (var t in Threats(map, plan))
+            {
+                if (!AutoTurret(t)) continue;
+                if (GenAdj.CellsOccupiedBy(t).Concat(GenAdj.CellsAdjacent8Way(t)).Any(c => c.InBounds(map) && c.AnyGas(map, GasType.BlindSmoke))) BlindSeconds++;
+                if (Stunned(t)) StunSeconds++;
+            }
+        }
         /// <summary>
         /// Fire on the power line (Martin 2026-12-17): conduits burn (PowerConduit flammability 1, 80 HP; HSK's hidden and
         /// heavy conduits do not) and a burning charged battery can explode. A raider carrying a molotov or incendiary
@@ -583,8 +608,9 @@ namespace HSKTacticalAI
             if (plan == null || !TacticalAIMod.Settings.antiTurret) return null;
             try
             {
-                AntiTurret.SmokeOrder(pawn, plan);     // approach and the first moments of the assault
-                Job j = AntiTurret.RushJob(pawn, plan) ?? AntiTurret.EmpOrder(pawn, plan);
+                AntiTurret.Observe(pawn.Map, plan);    // Lab: blind / stunned turret-seconds
+                // stunned turret: run in; smoke onto the turret (closing in first); EMP carriers close in and EMP it
+                Job j = AntiTurret.RushJob(pawn, plan) ?? AntiTurret.SmokeOrder(pawn, plan) ?? AntiTurret.EmpOrder(pawn, plan);
                 // an order just given (smoke, EMP) is thrown now - this node comes before the throw node, and the cut or
                 // shoot jobs below would otherwise take the thrower until the order expires (Lab emp051: 3 EMP orders, 0 stuns)
                 if (j == null && plan.throwOrders.ContainsKey(pawn)) j = Grenades.TryThrowJob(pawn, plan);   // stunned turret: run in; EMP carriers close in
