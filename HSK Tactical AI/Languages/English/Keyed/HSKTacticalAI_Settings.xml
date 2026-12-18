@@ -362,7 +362,7 @@
   <HSKTAI_S_defenceEvacuateLoss>Faction bases: evacuate at (defenders down)</HSKTAI_S_defenceEvacuateLoss>
   <HSKTAI_S_defenceEvacuateLoss_Tip>When this share of the defenders is down and the rest are badly outmatched, the survivors leave the map.</HSKTAI_S_defenceEvacuateLoss_Tip>
   <HSKTAI_S_fortifyScale>Faction bases: fortification scale</HSKTAI_S_fortifyScale>
-  <HSKTAI_S_fortifyScale_Tip>Multiplies the crew guns, extra mortars and traps a base gets per defender, and their caps (at 1.5: up to 6 crew guns, 4 extra mortars, 45 traps).</HSKTAI_S_fortifyScale_Tip>
+  <HSKTAI_S_fortifyScale_Tip>Multiplies the crew guns, extra mortars and traps a base gets per defender, and their caps (1 = up to 4 crew guns, 3 extra mortars, 30 traps).</HSKTAI_S_fortifyScale_Tip>
   <HSKTAI_S_fortifyMinDefendersForGuns>Faction bases: crew guns from (defenders)</HSKTAI_S_fortifyMinDefendersForGuns>
   <HSKTAI_S_fortifyMinDefendersForGuns_Tip>Crew-served guns and extra mortars go only into proper settlements with at least this many defenders, so they cannot simply be stolen. Outposts, camps and small bases get traps only.</HSKTAI_S_fortifyMinDefendersForGuns_Tip>
   <HSKTAI_S_defenceKeepAttackers>Faction bases: fall back when (attackers inside)</HSKTAI_S_defenceKeepAttackers>
@@ -379,6 +379,8 @@
   <HSKTAI_S_approachSnapShots_Tip>While closing in, a raider with one of your people in range and in sight stops for one short burst, then keeps moving. Without it the approach is a silent walk until the assault starts.</HSKTAI_S_approachSnapShots_Tip>
   <HSKTAI_S_approachSnapTicks>Raiders fire on the move: at most every</HSKTAI_S_approachSnapTicks>
   <HSKTAI_S_approachSnapTicks_Tip>The shortest time between two such bursts for one raider (60 ticks = 1 second).</HSKTAI_S_approachSnapTicks_Tip>
+  <HSKTAI_S_scoutCallPointsFactor>Scout-called raid: at most (x storyteller points)</HSKTAI_S_scoutCallPointsFactor>
+  <HSKTAI_S_scoutCallPointsFactor_Tip>A raid called in by scouts is sized to what they saw, but never larger than this many times the raid points the storyteller would use against you right now.</HSKTAI_S_scoutCallPointsFactor_Tip>
   <HSKTAI_S_defenceHold>Faction bases: defenders hold instead of charging out</HSKTAI_S_defenceHold>
   <HSKTAI_S_defenceHold_Tip>When you attack a faction's settlement or outpost, its defenders no longer all charge out at the first casualty. They weigh the odds like raiders do (their fighters and ready turrets against your attackers near the base) and hold the base until they are strong enough to counterattack. Human-wave factions and dull commanders still charge.</HSKTAI_S_defenceHold_Tip>
   <HSKTAI_S_defenceCounterRatio>Faction bases: counterattack from (x your strength)</HSKTAI_S_defenceCounterRatio>

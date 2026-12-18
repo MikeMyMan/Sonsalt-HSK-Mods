@@ -259,6 +259,7 @@ namespace HSKTacticalAI
             Num("siegeAssaultRatio", 0.5f, 2f, 2, "x", 1f, "siegeGuards");
             Check("scoutCallIn", "raidGoals");
             Num("scoutCallRatio", 1f, 8f, 1, ":1", 1f, "raidGoals", "scoutCallIn");
+            Num("scoutCallPointsFactor", 1f, 5f, 1, "x", 1f, "raidGoals", "scoutCallIn");
             Num("scoutCallFortifiedRatio", 1f, 10f, 1, ":1", 1f, "raidGoals", "scoutCallIn");
             Check("reinforcements", "assaultPlanner");
             Num("reinforceMaxWaves", 0f, 6f, 0, "", 1f, "assaultPlanner", "reinforcements");
