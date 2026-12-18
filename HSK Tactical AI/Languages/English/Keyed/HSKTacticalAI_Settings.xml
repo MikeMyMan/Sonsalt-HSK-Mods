@@ -339,6 +339,14 @@
   <HSKTAI_S_scoutCallFortifiedRatio_Tip>The same against a fortified base: 2 or more ready turrets, or walls around it.</HSKTAI_S_scoutCallFortifiedRatio_Tip>
   <HSKTAI_S_waveNeolithic>Human waves: every tribal faction</HSKTAI_S_waveNeolithic>
   <HSKTAI_S_waveNeolithic_Tip>Every Neolithic faction fights as a human wave (as well as the factions named in the list). Off: only the named ones.</HSKTAI_S_waveNeolithic_Tip>
+  <HSKTAI_S_baseFortify>Faction bases: fortified (crew guns, mortars, traps)</HSKTAI_S_baseFortify>
+  <HSKTAI_S_baseFortify_Tip>Hostile faction settlements are built stronger, scaled by the number of defenders: manned crew-weapon posts behind sandbags at the sides facing out (Industrial and later), extra defensive mortars inside (Industrial and later), and traps on the approaches (spike traps for low-tech factions, IEDs from Industrial). Applies to bases generated after the setting is on.</HSKTAI_S_baseFortify_Tip>
+  <HSKTAI_S_fortifyPawnsPerGun>Faction bases: one crew gun per (defenders)</HSKTAI_S_fortifyPawnsPerGun>
+  <HSKTAI_S_fortifyPawnsPerGun_Tip>One manned crew-weapon post per this many defenders, at most 4.</HSKTAI_S_fortifyPawnsPerGun_Tip>
+  <HSKTAI_S_fortifyPawnsPerMortar>Faction bases: one extra mortar per (defenders)</HSKTAI_S_fortifyPawnsPerMortar>
+  <HSKTAI_S_fortifyPawnsPerMortar_Tip>One extra manned mortar per this many defenders, at most 3.</HSKTAI_S_fortifyPawnsPerMortar_Tip>
+  <HSKTAI_S_fortifyTrapsPerPawn>Faction bases: traps per defender</HSKTAI_S_fortifyTrapsPerPawn>
+  <HSKTAI_S_fortifyTrapsPerPawn_Tip>Traps on the approaches per defender (4 to 30 in all).</HSKTAI_S_fortifyTrapsPerPawn_Tip>
   <HSKTAI_S_defenceHold>Faction bases: defenders hold instead of charging out</HSKTAI_S_defenceHold>
   <HSKTAI_S_defenceHold_Tip>When you attack a faction's settlement or outpost, its defenders no longer all charge out at the first casualty. They weigh the odds like raiders do (their fighters and ready turrets against your attackers near the base) and hold the base until they are strong enough to counterattack. Human-wave factions and dull commanders still charge.</HSKTAI_S_defenceHold_Tip>
   <HSKTAI_S_defenceCounterRatio>Faction bases: counterattack from (x your strength)</HSKTAI_S_defenceCounterRatio>

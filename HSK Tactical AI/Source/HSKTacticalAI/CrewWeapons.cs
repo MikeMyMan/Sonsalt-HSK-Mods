@@ -48,6 +48,9 @@ namespace HSKTacticalAI
         public static string Seen = "";
         private static List<ThingDef> candidates;
 
+        /// <summary>Crew weapons a faction of this tech level can field (no higher than its own level).</summary>
+        internal static List<ThingDef> CandidatesFor(TechLevel tech) => Candidates().Where(d => d.techLevel == TechLevel.Undefined || d.techLevel <= tech).ToList();
+
         private static List<ThingDef> Candidates()
         {
             if (candidates != null) return candidates;

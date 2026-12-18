@@ -227,6 +227,10 @@ namespace HSKTacticalAI
             Num("siegePawnsPerGun", 2f, 20f, 0, "", 1f, "siegeGuards");
             Num("siegeMaxGuns", 1f, 8f, 0, "", 1f, "siegeGuards");
             Check("siegeDigIn", "siegeGuards");
+            Check("baseFortify");
+            Num("fortifyPawnsPerGun", 2f, 15f, 0, "", 1f, "baseFortify");
+            Num("fortifyPawnsPerMortar", 3f, 20f, 0, "", 1f, "baseFortify");
+            Num("fortifyTrapsPerPawn", 0f, 3f, 1, "", 0.1f, "baseFortify");
             Check("defenceHold");
             Num("defenceCounterRatio", 0.5f, 4f, 2, "x", 1f, "defenceHold");
             Num("siegeMaxDays", 0f, 15f, 1, " d", 1f, "siegeGuards", "siegeDigIn");

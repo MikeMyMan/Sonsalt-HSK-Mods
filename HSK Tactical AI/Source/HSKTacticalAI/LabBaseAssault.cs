@@ -269,6 +269,8 @@ namespace HSKTacticalAI
                 ["defendersChargeTick"] = chargeTick,
                 ["ticksToFirstDefenderDown"] = firstDefenderDown,
                 ["ticksToFirstSquadDown"] = firstSquadDown,
+                ["fortify"] = BaseFortify.LastWhy,
+                ["fortifyCrews"] = BaseFortify.Crews,
                 ["defenceHeld"] = DefenceHold.Held,
                 ["defenceCounterattacks"] = DefenceHold.Counterattacks,
                 ["defenceLastWhy"] = DefenceHold.LastWhy,

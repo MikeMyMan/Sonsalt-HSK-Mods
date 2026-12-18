@@ -1,0 +1,203 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using HarmonyLib;
+using RimWorld;
+using RimWorld.BaseGen;
+using UnityEngine;
+using Verse;
+using Verse.AI;
+using Verse.AI.Group;
+
+namespace HSKTacticalAI
+{
+    /// <summary>
+    /// Fortified faction bases (Martin 2026-12-18: "use CSW weapons and keep them manned ... making the bases even more
+    /// elaborate and the defensive structures better, including potential uses of mines and defensive mortars, etc.
+    /// Depending on the amount of defenders").
+    ///
+    /// After vanilla's base generator has built a hostile settlement ("settlement" symbol), it is fortified by the number of
+    /// its defenders (n) and its tech level:
+    /// - crew-weapon posts (Industrial and up): ceil(n / fortifyPawnsPerGun) guns (at most 4) from the crew weapons the
+    ///   faction can field (CrewWeapons candidates: MGs, AGS ...), at the middles of the base's sides facing out, each
+    ///   behind a sandbag arc, with a stack of its ammo; the nearest defender becomes its gunner (his own ManTurrets lord,
+    ///   as vanilla does for its manned mortars) and carries more ammo;
+    /// - defensive mortars (Industrial and up): one per fortifyPawnsPerMortar defenders (at most 3), vanilla's own
+    ///   "mannedMortar" inside the base (a gunner and shells come with it);
+    /// - traps on the approaches: fortifyTrapsPerPawn per defender (4-30), 4-14 cells outside the base on open ground -
+    ///   spike traps below Industrial, IEDs from Industrial; theirs, so they hurt the attackers.
+    /// Not on player-owned maps.
+    /// </summary>
+    public static class BaseFortify
+    {
+        public static int Fortified, Guns, Mortars, Traps, Crews;
+        public static string LastWhy = "";
+        private static readonly List<(Map map, CellRect rect, Faction faction)> pending = new List<(Map, CellRect, Faction)>();
+        [ThreadStatic] private static bool inside;
+
+        public static void Note(ResolveParams rp)
+        {
+            var s = TacticalAIMod.Settings;
+            Map map = BaseGen.globalSettings.map;
+            if (s == null || !s.baseFortify || inside || map == null || rp.faction == null || rp.faction.IsPlayer || !rp.faction.HostileTo(Faction.OfPlayer)) return;
+            pending.Add((map, rp.rect, rp.faction));
+        }
+
+        public static void AfterGenerate()
+        {
+            if (inside || pending.Count == 0) return;
+            var todo = pending.ToList();
+            pending.Clear();
+            inside = true;
+            try { foreach (var p in todo) Fortify(p.map, p.rect, p.faction); }
+            catch (Exception e) { TaiLog.Caught("BaseFortify", e); }
+            finally { inside = false; }
+        }
+
+        private static void Fortify(Map map, CellRect rect, Faction f)
+        {
+            var s = TacticalAIMod.Settings;
+            TechLevel tech = f.def.techLevel;
+            var defenders = map.mapPawns.SpawnedPawnsInFaction(f).Where(p => p.RaceProps.Humanlike && rect.ExpandedBy(6).Contains(p.Position)).ToList();
+            int n = defenders.Count;
+            if (n == 0) return;
+            int guns = 0, mortars = 0, traps = 0;
+            if (tech >= TechLevel.Industrial) guns = PlaceGuns(map, rect, f, defenders, Mathf.Clamp(Mathf.CeilToInt(n / Mathf.Max(1f, s.fortifyPawnsPerGun)), 1, 4));
+            if (tech >= TechLevel.Industrial) mortars = PlaceMortars(map, rect, f, Mathf.Clamp(Mathf.FloorToInt(n / Mathf.Max(1f, s.fortifyPawnsPerMortar)), 0, 3));
+            traps = PlaceTraps(map, rect, f, Mathf.Clamp(Mathf.RoundToInt(n * s.fortifyTrapsPerPawn), 4, 30));
+            Fortified++;
+            LastWhy = f.def.defName + " (" + tech + ", " + n + " defenders): " + guns + " crew guns, " + mortars + " mortars, " + traps + " traps";
+            if (TaiLog.Summary) TaiLog.Msg("base fortified: " + LastWhy);
+        }
+
+        // ---------------- crew guns ----------------
+
+        private static int PlaceGuns(Map map, CellRect rect, Faction f, List<Pawn> defenders, int want)
+        {
+            var candidates = CrewWeapons.CandidatesFor(f.def.techLevel);
+            if (candidates.Count == 0) return 0;
+            // the middles of the four sides, just outside the walls, facing out
+            var sides = new List<(IntVec3 c, Rot4 rot, IntVec3 outward)>
+            {
+                (new IntVec3(rect.CenterCell.x, 0, rect.maxZ + 2), Rot4.North, IntVec3.North),
+                (new IntVec3(rect.CenterCell.x, 0, rect.minZ - 2), Rot4.South, IntVec3.South),
+                (new IntVec3(rect.maxX + 2, 0, rect.CenterCell.z), Rot4.East, IntVec3.East),
+                (new IntVec3(rect.minX - 2, 0, rect.CenterCell.z), Rot4.West, IntVec3.West),
+            };
+            int placed = 0;
+            var free = new List<Pawn>(defenders);
+            foreach (var side in sides.OrderBy(x => Rand.Value))
+            {
+                if (placed >= want) break;
+                IntVec3 c = CellFinder.StandableCellNear(side.c, map, 4f, x => x.InBounds(map) && x.GetEdifice(map) == null && !x.Roofed(map) && !rect.Contains(x));
+                if (!c.IsValid) continue;
+                ThingDef def = candidates.RandomElement();
+                Thing gun = ThingMaker.MakeThing(def, def.MadeFromStuff ? GenStuff.DefaultStuffFor(def) : null);
+                gun.SetFaction(f);
+                GenSpawn.Spawn(gun, c, map, side.rot);
+                Guns++;
+                placed++;
+                // sandbags in an arc in front
+                foreach (IntVec3 sb in SandbagArc(c, side.outward))
+                    if (sb.InBounds(map) && sb.Standable(map) && sb.GetEdifice(map) == null && sb.GetFirstPawn(map) == null)
+                    {
+                        Thing bag = ThingMaker.MakeThing(ThingDefOf.Sandbags, ThingDefOf.Cloth);
+                        bag.SetFaction(f);
+                        GenSpawn.Spawn(bag, sb, map);
+                    }
+                // ammo beside it
+                ThingDef ammo = Launchers.TurretAmmo(def.building?.turretGunDef, out int mag);
+                if (ammo != null)
+                {
+                    Thing a = ThingMaker.MakeThing(ammo);
+                    a.stackCount = Mathf.Min(ammo.stackLimit, Math.Max(50, mag * 4));
+                    GenPlace.TryPlaceThing(a, c - side.outward, map, ThingPlaceMode.Near);
+                }
+                // the nearest defender mans it, in his own ManTurrets lord (as vanilla's manned mortars)
+                Pawn crew = free.OrderBy(p => p.Position.DistanceToSquared(c)).FirstOrDefault();
+                if (crew == null) continue;
+                free.Remove(crew);
+                crew.GetLord()?.RemovePawn(crew);
+                if (ammo != null && crew.inventory?.innerContainer != null)
+                {
+                    Thing more = ThingMaker.MakeThing(ammo);
+                    more.stackCount = Mathf.Min(ammo.stackLimit, Math.Max(30, mag * 3));
+                    crew.inventory.innerContainer.TryAdd(more);
+                }
+                crew.Position = ThingUtility.InteractionCellWhenAt(def, c, side.rot, map).IsValid ? ThingUtility.InteractionCellWhenAt(def, c, side.rot, map) : crew.Position;
+                LordMaker.MakeNewLord(f, new LordJob_ManTurrets(), map, new[] { crew });
+                Crews++;
+            }
+            return placed;
+        }
+
+        private static IEnumerable<IntVec3> SandbagArc(IntVec3 c, IntVec3 outward)
+        {
+            IntVec3 side = new IntVec3(outward.z, 0, outward.x);
+            IntVec3 front = c + outward;
+            yield return front;
+            yield return front + side;
+            yield return front - side;
+            yield return c + side + side;
+            yield return c - side - side;
+        }
+
+        // ---------------- mortars ----------------
+
+        private static int PlaceMortars(Map map, CellRect rect, Faction f, int want)
+        {
+            int placed = 0;
+            for (int i = 0; i < want; i++)
+            {
+                CellRect inner = rect.ContractedBy(3);
+                if (inner.Width < 6 || inner.Height < 6) break;
+                IntVec3 c = inner.Cells.Where(x => x.Standable(map) && x.GetEdifice(map) == null && !x.Roofed(map)).InRandomOrder().FirstOrDefault();
+                if (!c.IsValid || c == default) break;
+                int before = map.listerBuildings.allBuildingsNonColonist.Count(b => b.def.building?.IsMortar == true);
+                BaseGen.globalSettings.map = map;
+                BaseGen.symbolStack.Push("mannedMortar", new ResolveParams { rect = CellRect.CenteredOn(c, 2).ClipInsideMap(map), faction = f });
+                BaseGen.Generate();
+                if (map.listerBuildings.allBuildingsNonColonist.Count(b => b.def.building?.IsMortar == true) > before) { placed++; Mortars++; }
+            }
+            return placed;
+        }
+
+        // ---------------- traps ----------------
+
+        private static int PlaceTraps(Map map, CellRect rect, Faction f, int want)
+        {
+            ThingDef trap = f.def.techLevel >= TechLevel.Industrial
+                ? DefDatabase<ThingDef>.GetNamedSilentFail("TrapIED_HighExplosive")
+                : DefDatabase<ThingDef>.GetNamedSilentFail("TrapSpike");
+            if (trap == null) return 0;
+            var ring = rect.ExpandedBy(14).ClipInsideMap(map).Cells.Where(c => !rect.ExpandedBy(3).Contains(c) && c.Standable(map) && c.GetEdifice(map) == null
+                                                                            && !c.Roofed(map) && c.GetFirstPawn(map) == null).InRandomOrder().ToList();
+            int placed = 0;
+            var used = new List<IntVec3>();
+            foreach (IntVec3 c in ring)
+            {
+                if (placed >= want) break;
+                if (used.Any(u => u.DistanceToSquared(c) < 9)) continue;   // spread out
+                Thing t = ThingMaker.MakeThing(trap, trap.MadeFromStuff ? (GenStuff.DefaultStuffFor(trap) ?? ThingDefOf.WoodLog) : null);
+                t.SetFaction(f);
+                GenSpawn.Spawn(t, c, map);
+                used.Add(c);
+                placed++;
+                Traps++;
+            }
+            return placed;
+        }
+    }
+
+    [HarmonyPatch(typeof(SymbolResolver_Settlement), nameof(SymbolResolver_Settlement.Resolve))]
+    public static class Patch_FortifyNote
+    {
+        public static void Prefix(ResolveParams rp) { try { BaseFortify.Note(rp); } catch (Exception e) { TaiLog.Caught("BaseFortify.Note", e); } }
+    }
+
+    [HarmonyPatch(typeof(BaseGen), nameof(BaseGen.Generate))]
+    public static class Patch_FortifyAfterGenerate
+    {
+        public static void Postfix() => BaseFortify.AfterGenerate();
+    }
+}
