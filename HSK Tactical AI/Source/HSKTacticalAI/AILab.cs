@@ -2842,6 +2842,7 @@ namespace HSKTacticalAI
                 ["raiderStates"] = RaiderStates(),
                 ["timeline"] = timeline
             };
+            foreach (var kv in LabMortarAim.Result()) r[kv.Key] = kv.Value;   // enemy mortar scatter, broken down
             try
             {
                 Directory.CreateDirectory(cfg.outDir);

@@ -363,6 +363,7 @@ namespace HSKTacticalAI
                 ["unpoweredAtStart"] = unpowered,
                 ["notes"] = notes,
             };
+            foreach (var kv in LabMortarAim.Result()) r[kv.Key] = kv.Value;
             Directory.CreateDirectory(cfg.outDir);
             string path = Path.Combine(cfg.outDir, cfg.runId + ".json");
 #if RW16
