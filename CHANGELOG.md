@@ -172,6 +172,16 @@ When you attack a faction's settlement or outpost, the defenders now fight it as
 - **Evacuation:** a base that is clearly lost evacuates, leader first. In 60% of cases it first wrecks its guns and sets
   its rooms and stores on fire.
 - **Settings:** every part has its own setting.
+- **Mortars that hit:** enemy spotters mark what they can see of you, turrets first, then groups of your people. Enemy mortars fire at marked targets, so Combat Extended uses the spotter's aim and drops its huge indirect-fire scatter.
+  - Lab: siege scatter went from 78 to 11 cells, base mortars from 107 to 2 cells.
+  - A base mortar with nothing marked holds back hopeless long shots.
+  - Spotting depends on tech level: tribes have none, Medieval spotters give half aim.
+- **Raiders fire on the move:** while closing in, a raider with one of your people in range and in sight stops for a short burst, then moves on. Before this the approach was a silent walk.
+- **Prone under fire:** prone now starts at 3x a pawn's suppression threshold (a setting) instead of waiting for Combat Extended's hunkering at 10x, which almost never happened. Base defenders go prone too.
+- **Fixes:**
+  - A base no longer sorties at a squad that is still far off: with no attackers near, it holds.
+  - Guns and mortars are placed by their whole footprint and never overlap walls.
+  - The raid planner never treats a base's own defenders as a raid.
 - **AI Lab:** a new "assaultbase" scenario, in which a player squad attacks a generated faction base. It takes pictures
   of the base and wires its power as a real base map does.
 ## 1.10.1 (2026-12-17): HSK Tactical AI 0.4.1
