@@ -118,6 +118,13 @@ namespace HSKTacticalAI
             // the ambush group as vanilla's ambush makes it
             var parms = new PawnGroupMakerParms { groupKind = PawnGroupKindDefOf.Combat, faction = enemy, points = cfg.points, tile = map.Tile, generateFightersOnly = true, dontUseSingleUseRocketLaunchers = true };
             ambushers = PawnGroupMakerUtility.GeneratePawns(parms).ToList();
+            // a group maker sometimes yields almost nobody for these points (Lab: 0 and 1 ambusher): roll again, up to 5 times
+            for (int tries = 0; tries < 5 && ambushers.Count(p => p.RaceProps.Humanlike) < 4; tries++)
+            {
+                foreach (Pawn x in ambushers) Find.WorldPawns.PassToWorld(x, RimWorld.Planet.PawnDiscardDecideMode.Discard);
+                ambushers = PawnGroupMakerUtility.GeneratePawns(parms).ToList();
+            }
+            notes += "ambushersGenerated=" + ambushers.Count + " ";
             Ambush.Type? type = null;
             if (!string.IsNullOrEmpty(cfg.ambushType) && Enum.TryParse(cfg.ambushType, true, out Ambush.Type t)) type = t;
             bool? det = cfg.ambushDetected == "yes" ? true : cfg.ambushDetected == "no" ? (bool?)false : null;
