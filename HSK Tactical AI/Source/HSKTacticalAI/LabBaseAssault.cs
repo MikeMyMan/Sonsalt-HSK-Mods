@@ -398,6 +398,7 @@ namespace HSKTacticalAI
                 ["fortify"] = BaseFortify.LastWhy,
                 ["bareOutposts"] = BaseFortify.Bare,
                 ["trapsSpotted"] = TrapConcealment.Spotted,
+                ["trapDrawsSkipped"] = TrapConcealment.DrawSkips,
                 ["trapsStillHidden"] = map.listerBuildings.allBuildingsNonColonist.Count(b => TrapConcealment.Hidden(b)),
                 ["baseKind"] = BaseFortify.LastKind,
                 ["edgeTurretsMoved"] = BaseFortify.EdgeTurretsMoved,

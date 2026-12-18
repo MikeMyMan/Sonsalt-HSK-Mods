@@ -24,7 +24,7 @@ namespace HSKTacticalAI
     public static class TrapConcealment
     {
         internal static readonly HashSet<Thing> revealed = new HashSet<Thing>();
-        public static int Spotted;
+        public static int Spotted, DrawSkips;
 
         public static bool Hidden(Thing t)
         {
@@ -71,13 +71,26 @@ namespace HSKTacticalAI
     [HarmonyPatch(typeof(Thing), nameof(Thing.Print))]
     public static class Patch_TrapHiddenPrint
     {
-        public static bool Prefix(Thing __instance) => !(__instance is Building_Trap) || !TrapConcealment.Hidden(__instance);
+        public static bool Prefix(Thing __instance) { if (__instance is Building_Trap && TrapConcealment.Hidden(__instance)) { TrapConcealment.DrawSkips++; return false; } return true; }
     }
 
     [HarmonyPatch(typeof(Thing), nameof(Thing.DynamicDrawPhaseAt))]
     public static class Patch_TrapHiddenDraw
     {
-        public static bool Prefix(Thing __instance) => !(__instance is Building_Trap) || !TrapConcealment.Hidden(__instance);
+        public static bool Prefix(Thing __instance) { if (__instance is Building_Trap && TrapConcealment.Hidden(__instance)) { TrapConcealment.DrawSkips++; return false; } return true; }
+    }
+
+    // ThingWithComps overrides both (comps print and draw on top): those paths too
+    [HarmonyPatch(typeof(ThingWithComps), nameof(ThingWithComps.Print))]
+    public static class Patch_TrapHiddenPrintComps
+    {
+        public static bool Prefix(Thing __instance) { if (__instance is Building_Trap && TrapConcealment.Hidden(__instance)) { TrapConcealment.DrawSkips++; return false; } return true; }
+    }
+
+    [HarmonyPatch(typeof(ThingWithComps), "DrawAt")]
+    public static class Patch_TrapHiddenDrawComps
+    {
+        public static bool Prefix(Thing __instance) { if (__instance is Building_Trap && TrapConcealment.Hidden(__instance)) { TrapConcealment.DrawSkips++; return false; } return true; }
     }
 
     [HarmonyPatch(typeof(ThingSelectionUtility), nameof(ThingSelectionUtility.SelectableByMapClick))]
