@@ -2383,6 +2383,8 @@ namespace HSKTacticalAI
                 ["turretEmpCloseIns"] = AntiTurret.EmpCloseIns,
                 ["turretRushJobs"] = AntiTurret.RushJobs,
                 ["turretShootLineJobs"] = AntiTurret.ShootLineJobs,
+                ["turretStunsSeen"] = AntiTurret.StunsSeen,
+                ["lineDamage"] = AntiTurret.LineDamage(),
                 ["turretSmokeScreens"] = AntiTurret.SmokeScreens,
                 ["turretSmokeMiss"] = "noTarget " + AntiTurret.SmokeNoTarget + ", noPos " + AntiTurret.SmokeNoPos + "; burn noTarget " + AntiTurret.BurnNoTarget + ", noPos " + AntiTurret.BurnNoPos,
                 ["peripheryJobs"] = JobGiver_HSKTAI_Periphery.Jobs,

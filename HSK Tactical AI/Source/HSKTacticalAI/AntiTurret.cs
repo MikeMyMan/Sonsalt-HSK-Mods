@@ -162,7 +162,18 @@ namespace HSKTacticalAI
 
         // ---------------- EMP, stun rush, shooting the line ----------------
 
-        public static int EmpOrders, EmpCloseIns, RushJobs, ShootLineJobs, EmpGiven;
+        public static int EmpOrders, EmpCloseIns, RushJobs, ShootLineJobs, EmpGiven, StunsSeen;
+        private static readonly HashSet<Thing> stunnedNow = new HashSet<Thing>();
+        /// <summary>Lab: the pieces of line shot at or rushed, to read the damage done at the end.</summary>
+        public static readonly HashSet<Thing> LineTargets = new HashSet<Thing>();
+
+        /// <summary>Lab: "targets n, destroyed d, damage x" over LineTargets.</summary>
+        public static string LineDamage()
+        {
+            int destroyed = LineTargets.Count(t => t.Destroyed);
+            int dmg = LineTargets.Where(t => !t.Destroyed).Sum(t => t.MaxHitPoints - t.HitPoints);
+            return "targets " + LineTargets.Count + ", destroyed " + destroyed + ", damage on the rest " + dmg;
+        }
         private static readonly Dictionary<Thing, int> empTick = new Dictionary<Thing, int>();
         private static readonly Dictionary<Thing, HashSet<Pawn>> rushers = new Dictionary<Thing, HashSet<Pawn>>();
 
@@ -253,6 +264,7 @@ namespace HSKTacticalAI
             var s = TacticalAIMod.Settings;
             if (!s.antiTurret || s.antiTurretRushers <= 0 || pawn.Downed) return null;
             Map map = pawn.Map;
+            foreach (var t in Threats(map, plan)) { if (Stunned(t)) { if (stunnedNow.Add(t)) StunsSeen++; } else stunnedNow.Remove(t); }
             foreach (var t in Threats(map, plan).Where(Stunned).OrderBy(t => t.Position.DistanceToSquared(pawn.Position)))
             {
                 if (t.Position.DistanceTo(pawn.Position) > 30f) continue;
@@ -272,6 +284,7 @@ namespace HSKTacticalAI
                     if (piece != null) target = piece;
                 }
                 if (!pawn.CanReach(target, PathEndMode.Touch, Danger.Deadly)) continue;
+                LineTargets.Add(target);
                 Job hit = JobMaker.MakeJob(JobDefOf.AttackMelee, target);
                 hit.expiryInterval = 240;
                 hit.checkOverrideOnExpire = true;
@@ -312,6 +325,7 @@ namespace HSKTacticalAI
                 }
             }
             if (best == null) return null;
+            LineTargets.Add(best);
             Job shoot = JobMaker.MakeJob(JobDefOf.AttackStatic, best);
             shoot.maxNumStaticAttacks = 3;
             shoot.endIfCantShootTargetFromCurPos = true;
