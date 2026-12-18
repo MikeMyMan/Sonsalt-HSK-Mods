@@ -96,6 +96,7 @@ namespace HSKTacticalAI
         public float attackRatio = 3f;   // raiders per defender (playtest: "the attack ratio should be about 3 to 1"); 0 = keep `defenders`
         public string defenderSizing = "attackRatio";   // attackRatio: defenders = raid / attackRatio (as before) | colony: colonyDefenders colonists and turrets, whatever the raid
         public int colonyDefenders = 8;   // colony sizing: this many colonists
+        public string baseKind = "";       // assaultbase: camp, outpost, town or city (empty: by its defenders, as a settlement)
         public int baseSize = 40;         // assaultbase: the settlement's size in cells (colonyDefenders: the attacking squad)
         public int turrets = -1;          // powered turrets facing the raid: -1 = 4 in colony sizing, 0 otherwise
         public string turretDef = "";     // "" = Turret_MiniTurret, else the cheapest 1x1 unmanned gun turret

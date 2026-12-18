@@ -363,6 +363,8 @@
   <HSKTAI_S_defenceEvacuateLoss_Tip>When this share of the defenders is down and the rest are badly outmatched, the survivors leave the map.</HSKTAI_S_defenceEvacuateLoss_Tip>
   <HSKTAI_S_fortifyScale>Faction bases: fortification scale</HSKTAI_S_fortifyScale>
   <HSKTAI_S_fortifyScale_Tip>Multiplies the crew guns, extra mortars and traps a base gets per defender, and their caps (1 = up to 4 crew guns, 3 extra mortars, 30 traps).</HSKTAI_S_fortifyScale_Tip>
+  <HSKTAI_S_fortifyCityDefenders>Faction bases: a city from (defenders)</HSKTAI_S_fortifyCityDefenders>
+  <HSKTAI_S_fortifyCityDefenders_Tip>A settlement with at least this many defenders is a city and gets the full defences (crew guns all round, mortars, many traps). A smaller settlement is a town: at most 2 crew guns and 1 extra mortar. Outposts get at most 1 crew gun and a few traps, often none; camps (lumber, mining, hunting, bandit camps) get no emplacements at all.</HSKTAI_S_fortifyCityDefenders_Tip>
   <HSKTAI_S_fortifyMinDefendersForGuns>Faction bases: crew guns from (defenders)</HSKTAI_S_fortifyMinDefendersForGuns>
   <HSKTAI_S_fortifyMinDefendersForGuns_Tip>Crew-served guns and extra mortars go only into proper settlements with at least this many defenders, so they cannot simply be stolen. Outposts, camps and small bases get traps only.</HSKTAI_S_fortifyMinDefendersForGuns_Tip>
   <HSKTAI_S_defenceKeepAttackers>Faction bases: fall back when (attackers inside)</HSKTAI_S_defenceKeepAttackers>

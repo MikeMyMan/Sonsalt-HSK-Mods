@@ -62,24 +62,36 @@ namespace HSKTacticalAI
             int n = defenders.Count;
             if (n == 0) return;
             int guns = 0, mortars = 0, traps = 0;
-            // crew-served guns and extra mortars only in a proper settlement with enough defenders to hold them (Martin:
-            // "otherwise they're going to be stolen too easily") - outposts, camps and small sites get traps only
-            bool major = (map.Parent is RimWorld.Planet.Settlement || AILab.Active) && n >= s.fortifyMinDefendersForGuns;
-            if (major && tech >= TechLevel.Medieval) guns = PlaceGuns(map, rect, f, defenders, Mathf.Clamp(Mathf.CeilToInt(s.fortifyScale * n / Mathf.Max(1f, s.fortifyPawnsPerGun)), 1, Mathf.RoundToInt(4 * s.fortifyScale)));
-            if (major && tech >= TechLevel.Medieval) mortars = PlaceMortars(map, rect, f, Mathf.Clamp(Mathf.FloorToInt(s.fortifyScale * n / Mathf.Max(1f, s.fortifyPawnsPerMortar)), 0, Mathf.FloorToInt(3 * s.fortifyScale)));
-            // how much is there worth defending (Martin: "very small outposts and outer cabins should often have no static
-            // defences. It really depends on the size and the value which is there, and the amount of defenders"):
-            // worth = defenders / 8 + stored goods / 10000 + area / 3200. Below 1 a base may be bare: with chance 1 - worth it
-            // has no static defences at all (vanilla's turrets and mortars removed, no traps); otherwise its traps scale with worth.
+            // what kind of place it is decides its defences (Martin 2026-12-18: "camps shouldn't have any emplacements.
+            // Outposts should have some emplacements, and only cities and large areas should have full type of defenses
+            // and a lot of defenders"):
+            // - camp (lumber, mining, farming, hunting work sites, bandit and other camps): none at all - vanilla's turrets go too;
+            // - outpost (any other site): at most one crew gun with 4+ defenders, no extra mortars, a few traps; a small one is
+            //   often bare (worth below);
+            // - town (a settlement under fortifyCityDefenders, 15): at most 2 crew guns and 1 extra mortar, traps;
+            // - city (a settlement with 15+ defenders): the full set, scaled by its defenders.
+            Kind kind = KindOf(map, n);
             float wealth = 0f;
             foreach (IntVec3 c in rect.ExpandedBy(4).ClipInsideMap(map))
                 foreach (Thing t in c.GetThingList(map))
                     if (t.def.category == ThingCategory.Item) wealth += t.MarketValue * t.stackCount;   // goods stored there, not the buildings
             float worth = n / 8f + wealth / 10000f + rect.Area / 3200f;
-            bool bare = !major && worth < 1f && Rand.Chance(1f - worth);
+            bool bare = kind == Kind.Camp || (kind == Kind.Outpost && worth < 1f && Rand.Chance(1f - worth));
             int stripped = 0;
+            int gunCap = kind == Kind.City ? Mathf.RoundToInt(4 * s.fortifyScale) : kind == Kind.Town ? 2 : (kind == Kind.Outpost && n >= 4 ? 1 : 0);
+            int mortarCap = kind == Kind.City ? Mathf.FloorToInt(3 * s.fortifyScale) : kind == Kind.Town ? 1 : 0;
+            int trapCap = kind == Kind.City ? Mathf.RoundToInt(30 * s.fortifyScale) : kind == Kind.Town ? 15 : 8;
             if (bare) stripped = Strip(map, rect, f);
-            else traps = PlaceTraps(map, rect, f, Mathf.Clamp(Mathf.RoundToInt(s.fortifyScale * n * s.fortifyTrapsPerPawn * Mathf.Min(1f, worth)), major ? 4 : 0, Mathf.RoundToInt(30 * s.fortifyScale)));
+            else
+            {
+                if (gunCap > 0 && tech >= TechLevel.Medieval && n >= Math.Min(s.fortifyMinDefendersForGuns, kind == Kind.Outpost ? 4 : s.fortifyMinDefendersForGuns))
+                    guns = PlaceGuns(map, rect, f, defenders, Mathf.Clamp(Mathf.CeilToInt(s.fortifyScale * n / Mathf.Max(1f, s.fortifyPawnsPerGun)), 1, gunCap));
+                if (mortarCap > 0 && tech >= TechLevel.Medieval)
+                    mortars = PlaceMortars(map, rect, f, Mathf.Clamp(Mathf.FloorToInt(s.fortifyScale * n / Mathf.Max(1f, s.fortifyPawnsPerMortar)), 0, mortarCap));
+                float trapShare = kind == Kind.City ? 1f : kind == Kind.Town ? 0.75f : 0.5f;
+                traps = PlaceTraps(map, rect, f, Mathf.Clamp(Mathf.RoundToInt(s.fortifyScale * n * s.fortifyTrapsPerPawn * trapShare * Mathf.Min(1f, worth)), kind == Kind.City ? 4 : 0, trapCap));
+            }
+            LastKind = kind.ToString();
             if (!bare) EdgeTurretsInside(map, rect, f);
             // CE guns are generated empty: the base's guns start loaded, and every crew gun and mortar has a stack of its own
             // ammo beside it (vanilla's manned mortar shells are often missing under CE: Martin's screenshot, mortars idle)
@@ -101,12 +113,31 @@ namespace HSKTacticalAI
                 AmmoStacks++;
             }
             Fortified++;
-            LastWhy = f.def.defName + " (" + tech + ", " + n + " defenders, worth " + worth.ToString("0.00") + ", wealth " + wealth.ToString("0") + "): "
+            LastWhy = f.def.defName + " " + kind + " (" + tech + ", " + n + " defenders, worth " + worth.ToString("0.00") + ", wealth " + wealth.ToString("0") + "): "
                       + (bare ? "no static defences (" + stripped + " removed)" : guns + " crew guns, " + mortars + " mortars, " + traps + " traps");
             if (TaiLog.Summary) TaiLog.Msg("base fortified: " + LastWhy);
         }
 
         public static int Bare, EdgeTurretsMoved;
+        public enum Kind { Camp, Outpost, Town, City }
+        public static string LastKind = "";
+
+        /// <summary>Camp, outpost, town or city: a settlement by its defenders (fortifyCityDefenders), a site by its parts.</summary>
+        public static Kind KindOf(Map map, int defenders)
+        {
+            var s = TacticalAIMod.Settings;
+            if (AILab.Active && !string.IsNullOrEmpty(AILab.Config.baseKind) && Enum.TryParse(AILab.Config.baseKind, true, out Kind forced)) return forced;
+            if (map.Parent is RimWorld.Planet.Settlement || AILab.Active) return defenders >= s.fortifyCityDefenders ? Kind.City : Kind.Town;
+            if (map.Parent is RimWorld.Planet.Site site)
+                foreach (var part in site.parts)
+                {
+                    string n = part.def.defName;
+                    if (n.IndexOf("Camp", StringComparison.OrdinalIgnoreCase) >= 0 || n.IndexOf("WorkSite", StringComparison.OrdinalIgnoreCase) >= 0
+                        || n.IndexOf("Logging", StringComparison.OrdinalIgnoreCase) >= 0 || n.IndexOf("Mining", StringComparison.OrdinalIgnoreCase) >= 0
+                        || n.IndexOf("Hunting", StringComparison.OrdinalIgnoreCase) >= 0 || n.IndexOf("Farming", StringComparison.OrdinalIgnoreCase) >= 0) return Kind.Camp;
+                }
+            return Kind.Outpost;
+        }
 
         /// <summary>
         /// Vanilla's edge defence sets its turrets out by the walls; some end up outside the base's sandbag ring, in the open
@@ -507,6 +538,35 @@ namespace HSKTacticalAI
             catch (Exception e) { TaiLog.Caught("Patch_BaseMortarTech", e); }
         }
     }
+    /// <summary>
+    /// Camps that are not built through the settlement symbol (work sites and the like) still get their emplacements
+    /// removed: after a site map is generated, a camp's hostile turrets and mortars go (their gunners rejoin the defence).
+    /// </summary>
+    [HarmonyPatch(typeof(MapGenerator), nameof(MapGenerator.GenerateMap))]
+    public static class Patch_CampsBare
+    {
+        public static void Postfix(Map __result)
+        {
+            try
+            {
+                var s = TacticalAIMod.Settings;
+                if (s == null || !s.baseFortify || __result == null || !(__result.Parent is RimWorld.Planet.Site)) return;
+                if (BaseFortify.KindOf(__result, 0) != BaseFortify.Kind.Camp) return;
+                int n = 0;
+                foreach (Building b in __result.listerBuildings.allBuildingsNonColonist.ToList())
+                    if (b is Building_Turret && b.Faction != null && b.Faction.HostileTo(Faction.OfPlayer)) { b.Destroy(DestroyMode.Vanish); n++; }
+                foreach (Lord l in __result.lordManager.lords.ToList())
+                    if (l.LordJob is LordJob_ManTurrets && l.faction != null && l.faction.HostileTo(Faction.OfPlayer))
+                    {
+                        Lord defend = __result.lordManager.lords.FirstOrDefault(x => x.faction == l.faction && x != l && !(x.LordJob is LordJob_ManTurrets));
+                        foreach (Pawn p in l.ownedPawns.ToList()) { l.RemovePawn(p); defend?.AddPawn(p); }
+                    }
+                if (n > 0 && TaiLog.Summary) TaiLog.Msg("camp without emplacements: " + n + " turrets removed (" + __result.Parent.Label + ")");
+            }
+            catch (Exception e) { TaiLog.Caught("Patch_CampsBare", e); }
+        }
+    }
+
     [HarmonyPatch(typeof(SymbolResolver_Settlement), nameof(SymbolResolver_Settlement.Resolve))]
     public static class Patch_FortifyNote
     {
