@@ -146,10 +146,7 @@ namespace HSKTacticalAI
         /// </summary>
         public static float SiegeReach(Faction f)
         {
-            var defs = DefDatabase<ThingDef>.AllDefs.Where(d => d.building?.buildingTags != null && d.building.turretGunDef != null
-                                                              && d.building.buildingTags.Contains("Artillery_BaseDestroyer")).ToList();
-            var mine = f == null ? defs : defs.Where(d => d.techLevel <= f.def.techLevel).ToList();
-            if (mine.Count == 0) mine = defs;
+            var mine = SiegeCampDepth.Pool(f);   // the guns it will roll (its own tech level first)
             float reach = float.MaxValue;
             foreach (var d in mine)
             {

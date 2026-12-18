@@ -39,11 +39,23 @@ namespace HSKTacticalAI
             artyDef?.building?.turretGunDef?.Verbs?.FirstOrDefault(v => !v.IsMeleeAttack)?.range ?? 0f;
 
         /// <summary>The guns this siege will build (vanilla's rule, faction tech or below).</summary>
+        /// <summary>
+        /// The siege guns a faction brings: those of its own tech level, else of the highest level below it (Lab camp_pirate:
+        /// Industrial pirates rolled a Tsar cannon and a medieval catapult from "this tech or below"), else all.
+        /// </summary>
+        public static List<ThingDef> Pool(Faction f)
+        {
+            var all = DefDatabase<ThingDef>.AllDefs.Where(d => d.building?.buildingTags != null && d.building.turretGunDef != null && d.building.buildingTags.Contains("Artillery_BaseDestroyer")).ToList();
+            if (f == null) return all;
+            var below = all.Where(d => d.techLevel <= f.def.techLevel).ToList();
+            if (below.Count == 0) return all;
+            TechLevel top = below.Max(d => d.techLevel);
+            return below.Where(d => d.techLevel == top).ToList();
+        }
+
         public static List<ThingDef> Roll(Faction f, float points)
         {
-            var all = DefDatabase<ThingDef>.AllDefs.Where(d => d.building?.buildingTags != null && d.building.buildingTags.Contains("Artillery_BaseDestroyer")).ToList();
-            var mine = f == null ? all : all.Where(d => d.techLevel <= f.def.techLevel).ToList();
-            if (mine.Count == 0) mine = all;
+            var mine = Pool(f);
             int n = Mathf.Clamp(Mathf.RoundToInt(points / 60f), 1, 2);
             var picks = new List<ThingDef>();
             for (int i = 0; i < n && mine.Count > 0; i++) picks.Add(mine.RandomElement());
