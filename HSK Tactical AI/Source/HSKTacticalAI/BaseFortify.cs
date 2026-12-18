@@ -76,12 +76,20 @@ namespace HSKTacticalAI
                 foreach (Thing t in c.GetThingList(map))
                     if (t.def.category == ThingCategory.Item) wealth += t.MarketValue * t.stackCount;   // goods stored there, not the buildings
             float worth = n / 8f + wealth / 10000f + rect.Area / 3200f;
-            bool bare = kind == Kind.Camp || (kind == Kind.Outpost && worth < 1f && Rand.Chance(1f - worth));
+            bool bare = kind == Kind.Outpost && worth < 1f && Rand.Chance(1f - worth);
             int stripped = 0;
             int gunCap = kind == Kind.City ? Mathf.RoundToInt(4 * s.fortifyScale) : kind == Kind.Town ? 2 : (kind == Kind.Outpost && n >= 4 ? 1 : 0);
             int mortarCap = kind == Kind.City ? Mathf.FloorToInt(3 * s.fortifyScale) : kind == Kind.Town ? 1 : 0;
             int trapCap = kind == Kind.City ? Mathf.RoundToInt(30 * s.fortifyScale) : kind == Kind.Town ? 15 : 8;
-            if (bare) stripped = Strip(map, rect, f);
+            int campKit = 0;
+            if (kind == Kind.Camp)
+            {
+                // a camp: no emplacements (turrets, mortars go), but what a mobile camp sets up quickly - mines around it,
+                // a few sandbag arcs, guard animals - and its people (Martin 2026-12-18)
+                stripped = Strip(map, rect, f);
+                campKit = CampKit(map, rect.CenterCell, Mathf.Max(rect.Width, rect.Height) / 2, f, n);
+            }
+            else if (bare) stripped = Strip(map, rect, f);
             else
             {
                 // vanilla's own edge defence (mini turrets, manned mortars) is cut down to the kind of place first: an
@@ -120,11 +128,69 @@ namespace HSKTacticalAI
             }
             Fortified++;
             LastWhy = f.def.defName + " " + kind + " (" + tech + ", " + n + " defenders, worth " + worth.ToString("0.00") + ", wealth " + wealth.ToString("0") + "): "
-                      + (bare ? "no static defences (" + stripped + " removed)" : guns + " crew guns, " + mortars + " mortars, " + traps + " traps" + (stripped > 0 ? ", " + stripped + " of vanilla's guns removed" : ""));
+                      + (kind == Kind.Camp ? "camp kit: " + CampLast + " (" + stripped + " emplacements removed)" : bare ? "no static defences (" + stripped + " removed)" : guns + " crew guns, " + mortars + " mortars, " + traps + " traps" + (stripped > 0 ? ", " + stripped + " of vanilla's guns removed" : ""));
             if (TaiLog.Summary) TaiLog.Msg("base fortified: " + LastWhy);
         }
 
         public static int Bare, EdgeTurretsMoved;
+        public static string CampLast = "";
+
+        /// <summary>
+        /// A mobile camp's quick defences: mines in a loose ring 4-12 cells out (IEDs from Industrial, spike traps below;
+        /// about one per defender, at most 15), two or three short sandbag arcs on the sides, and guard animals by tech
+        /// (dogs from Industrial, timber wolves for Medieval, wargs for tribes; one per three defenders, at most 4) that join
+        /// the camp's defenders. Returns the number of things placed.
+        /// </summary>
+        public static int CampKit(Map map, IntVec3 center, int radius, Faction f, int n)
+        {
+            if (map == null || f == null || n <= 0) return 0;
+            TechLevel tech = f.def.techLevel;
+            ThingDef mine = DefDatabase<ThingDef>.GetNamedSilentFail(tech >= TechLevel.Industrial ? "TrapIED_HighExplosive" : "TrapSpike");
+            int mines = 0, bags = 0, dogs = 0;
+            if (mine != null)
+            {
+                var ring = GenRadial.RadialCellsAround(center, radius + 12, true).Where(c => c.InBounds(map) && c.DistanceTo(center) >= radius + 4 && c.Standable(map)
+                               && c.GetEdifice(map) == null && !c.Roofed(map) && c.GetFirstPawn(map) == null && c.GetFirstItem(map) == null).InRandomOrder().ToList();
+                var used = new List<IntVec3>();
+                foreach (IntVec3 c in ring)
+                {
+                    if (mines >= Mathf.Clamp(n, 4, 15)) break;
+                    if (used.Any(x => x.DistanceToSquared(c) < 9)) continue;
+                    Thing t = ThingMaker.MakeThing(mine, mine.MadeFromStuff ? (GenStuff.DefaultStuffFor(mine) ?? ThingDefOf.WoodLog) : null);
+                    t.SetFaction(f);
+                    GenSpawn.Spawn(t, c, map);
+                    used.Add(c); mines++; Traps++;
+                }
+            }
+            // short sandbag arcs on two or three sides, just outside the camp
+            foreach (IntVec3 dir in new[] { IntVec3.North, IntVec3.South, IntVec3.East, IntVec3.West }.InRandomOrder().Take(Rand.RangeInclusive(2, 3)))
+            {
+                IntVec3 mid = center + dir * (radius + 2);
+                IntVec3 across = new IntVec3(dir.z, 0, dir.x);
+                for (int k = -2; k <= 2; k++)
+                {
+                    IntVec3 c = mid + across * k;
+                    if (!c.InBounds(map) || !c.Standable(map) || c.GetEdifice(map) != null || c.GetFirstPawn(map) != null) continue;
+                    Thing bag = ThingMaker.MakeThing(ThingDefOf.Sandbags, ThingDefOf.Cloth);
+                    bag.SetFaction(f);
+                    GenSpawn.Spawn(bag, c, map);
+                    bags++;
+                }
+            }
+            // guard animals
+            PawnKindDef kindDef = DefDatabase<PawnKindDef>.GetNamedSilentFail(tech >= TechLevel.Industrial ? "Husky" : tech >= TechLevel.Medieval ? "Wolf_Timber" : "Warg");
+            Lord defend = map.lordManager.lords.FirstOrDefault(l => l.faction == f && l.LordJob is LordJob_DefendBase);
+            if (kindDef != null)
+                for (int i = 0; i < Mathf.Clamp(n / 3, 1, 4); i++)
+                {
+                    Pawn a = PawnGenerator.GeneratePawn(new PawnGenerationRequest(kindDef, f));
+                    GenSpawn.Spawn(a, CellFinder.RandomClosewalkCellNear(center, map, Mathf.Max(3, radius / 2)), map);
+                    defend?.AddPawn(a);
+                    dogs++;
+                }
+            CampLast = mines + " " + (mine?.label ?? "mines") + ", " + bags + " sandbags, " + dogs + " " + (kindDef?.label ?? "animals");
+            return mines + bags + dogs;
+        }
         public enum Kind { Camp, Outpost, Town, City }
         public static string LastKind = "";
 
@@ -587,7 +653,17 @@ namespace HSKTacticalAI
                         Lord defend = __result.lordManager.lords.FirstOrDefault(x => x.faction == l.faction && x != l && !(x.LordJob is LordJob_ManTurrets));
                         foreach (Pawn p in l.ownedPawns.ToList()) { l.RemovePawn(p); defend?.AddPawn(p); }
                     }
-                if (n > 0 && TaiLog.Summary) TaiLog.Msg("camp without emplacements: " + n + " turrets removed (" + __result.Parent.Label + ")");
+                // and the camp kit for the camp's faction (mines, sandbag arcs, guard animals), unless the settlement path gave it one
+                var people = __result.mapPawns.AllPawnsSpawned.Where(p => p.RaceProps.Humanlike && p.Faction != null && p.Faction.HostileTo(Faction.OfPlayer)).ToList();
+                Faction cf = people.GroupBy(p => p.Faction).OrderByDescending(g => g.Count()).FirstOrDefault()?.Key;
+                string kit = "";
+                if (cf != null && !__result.listerThings.ThingsOfDef(ThingDefOf.Sandbags).Any(b => b.Faction == cf))
+                {
+                    IntVec3 c = new IntVec3((int)people.Where(p => p.Faction == cf).Average(p => p.Position.x), 0, (int)people.Where(p => p.Faction == cf).Average(p => p.Position.z));
+                    BaseFortify.CampKit(__result, c, 10, cf, people.Count(p => p.Faction == cf));
+                    kit = ", camp kit: " + BaseFortify.CampLast;
+                }
+                if (TaiLog.Summary) TaiLog.Msg("camp: " + n + " emplacements removed" + kit + " (" + __result.Parent.Label + ")");
             }
             catch (Exception e) { TaiLog.Caught("Patch_CampsBare", e); }
         }
