@@ -401,8 +401,11 @@ namespace HSKTacticalAI
             {
                 if (crewed.Contains(g)) continue;
                 if ((crewCount + 1) * 2 > crewCount + free) { CapHit++; break; }   // at most half the able defenders on guns
-                Pawn crew = able.Where(p => p.Position.DistanceTo(g.Position) <= 45f && p.CanReach(g, PathEndMode.Touch, Danger.Deadly))
-                                .OrderBy(p => p.Position.DistanceToSquared(g.Position)).FirstOrDefault();
+                // a mortar gets the best shot within reach (Lab: base mortar gunners with Shooting 3-4), a direct-fire gun the nearest man
+                var cand = able.Where(p => p.Position.DistanceTo(g.Position) <= 45f && p.CanReach(g, PathEndMode.Touch, Danger.Deadly));
+                Pawn crew = g.def.building?.IsMortar == true
+                    ? cand.OrderByDescending(p => p.skills?.GetSkill(SkillDefOf.Shooting)?.Level ?? 0).ThenBy(p => p.Position.DistanceToSquared(g.Position)).FirstOrDefault()
+                    : cand.OrderBy(p => p.Position.DistanceToSquared(g.Position)).FirstOrDefault();
                 if (crew == null) { NoCrew++; continue; }
                 able.Remove(crew);
                 free--;

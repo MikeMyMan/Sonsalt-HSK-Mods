@@ -57,6 +57,7 @@ namespace HSKTacticalAI
                 ["mortarAimSamples"] = Samples, ["mortarAimMarked"] = Marked, ["mortarAimIndirect"] = Indirect,
                 ["mortarAvgDist"] = Math.Round(SumDist / n, 1), ["mortarAvgScatter"] = Math.Round(SumTotal / n, 1),
                 ["mortarAvgGunError"] = Math.Round(SumCircular / n, 1), ["mortarAvgIndirect"] = Math.Round(SumIndirect / n, 1),
+                ["spotterMarks"] = ArtillerySpotting.Marks, ["mortarMarkedPicks"] = ArtillerySpotting.MarkedPicks, ["baseMortarHeldUnmarked"] = ArtillerySpotting.HeldUnmarked,
                 ["mortarAvgVisibility"] = Math.Round(SumVisibility / n, 1), ["mortarAvgAim"] = Math.Round(SumAim / n, 2), ["mortarAvgGunnerSkill"] = Math.Round(SumSkill / n, 1),
             };
         }

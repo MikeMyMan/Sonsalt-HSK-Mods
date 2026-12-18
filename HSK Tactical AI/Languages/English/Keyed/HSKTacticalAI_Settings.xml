@@ -373,6 +373,8 @@
   <HSKTAI_S_defenceScorchChance_Tip>The chance an evacuating base burns itself. Human-wave factions fight to the end instead.</HSKTAI_S_defenceScorchChance_Tip>
   <HSKTAI_S_proneSuppressionLevel>Prone from suppression (x threshold)</HSKTAI_S_proneSuppressionLevel>
   <HSKTAI_S_proneSuppressionLevel_Tip>Raiders and base defenders without cover drop prone once their Combat Extended suppression reaches this multiple of their threshold (1 = just suppressed; CE itself makes them hunker down only at 10).</HSKTAI_S_proneSuppressionLevel_Tip>
+  <HSKTAI_S_artillerySpotting>Enemy mortars use spotters</HSKTAI_S_artillerySpotting>
+  <HSKTAI_S_artillerySpotting_Tip>Raider and base spotters mark what they can see of you (turrets first, then groups of your people), and enemy mortars fire at marked targets. Under Combat Extended an unmarked target over 75 cells away or out of sight gets a huge scatter; a marked one uses the spotter's aim.</HSKTAI_S_artillerySpotting_Tip>
   <HSKTAI_S_approachSnapShots>Raiders fire on the move</HSKTAI_S_approachSnapShots>
   <HSKTAI_S_approachSnapShots_Tip>While closing in, a raider with one of your people in range and in sight stops for one short burst, then keeps moving. Without it the approach is a silent walk until the assault starts.</HSKTAI_S_approachSnapShots_Tip>
   <HSKTAI_S_approachSnapTicks>Raiders fire on the move: at most every</HSKTAI_S_approachSnapTicks>
