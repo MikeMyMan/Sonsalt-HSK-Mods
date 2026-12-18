@@ -2316,6 +2316,7 @@ namespace HSKTacticalAI
                 ["wave"] = Temperament.IsWave(raidFaction),
                 ["memoryPreset"] = cfg.memoryPreset,
                 ["siegesInstead"] = AssaultPlanner.SiegesInstead,
+                ["waveCharges"] = AssaultPlanner.WaveCharges,
                 ["heCrewGuns"] = CrewWeapons.HeGunsPicked,
                 ["tickReseeds"] = Patch_LabTickSeed.Reseeds,
                 ["points"] = cfg.points,

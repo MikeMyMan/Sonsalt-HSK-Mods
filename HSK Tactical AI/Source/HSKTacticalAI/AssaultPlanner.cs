@@ -593,7 +593,7 @@ namespace HSKTacticalAI
         internal static bool TrySiegeInstead(Map map, Lord lord, AssaultPlan plan, List<Pawn> alive, string why)
         {
             var s = TacticalAIMod.Settings;
-            if (!s.siegeOnNoWayIn || plan.wave || !MaySiege(lord) || !Competence.Knows(plan, Doctrine.BreachFallback)) return false;
+            if (!s.siegeOnNoWayIn || plan.wave || !MaySiege(lord) || !Competence.Knows(plan, Doctrine.PlannedWithdrawal)) return false;   // as basic as an orderly retreat (Lab lrn_mem_nofc: BreachFallback kept an ordinary 0.55 command from it)
             if (alive.Count(p => p.RaceProps.Humanlike && !p.Downed) < 4) return false;
             int now = Find.TickManager.TicksGame;
             float points = Mathf.Max(60f, alive.Sum(p => p.kindDef?.combatPower ?? 50f) * 0.25f);
@@ -603,6 +603,22 @@ namespace HSKTacticalAI
             SiegesInstead++;
             if (TaiLog.Summary) TaiLog.Raid(plan, why + ": falls back to a siege camp instead of leaving");
             Convert(lord, plan, new LordJob_Siege(lord.faction, SiegeGuards.SiegeSpot(plan, map), points), why + " -> siege");
+            return true;
+        }
+
+        public static int WaveCharges;
+
+        /// <summary>
+        /// Human wave (Temperament): the way in failed (breach teams lost, no way in) but the wave does not turn back - the
+        /// whole raid charges the colony (vanilla assault; it still flees at the vanilla losses). True if it did.
+        /// </summary>
+        internal static bool TryWaveCharge(Lord lord, AssaultPlan plan, string why)
+        {
+            if (!plan.wave) return false;
+            WaveCharges++;
+            plan.capability += "; " + why + " -> human wave charges on";
+            if (TaiLog.Summary) TaiLog.Raid(plan, why + ": the human wave charges on");
+            Convert(lord, plan, new LordJob_AssaultColony(lord.faction, true, true, false, false, true, false, true), why + " -> charge");
             return true;
         }
 
@@ -1625,7 +1641,7 @@ namespace HSKTacticalAI
             string reason = why + ", " + (losing ? Mathf.RoundToInt(lost * 100f) + "% lost" : "force " + ratio.ToString("0.00") + " < " + (required * s.commitRatioTolerance).ToString("0.00"));
             plan.capability += "; " + reason + " -> withdraw (not vanilla breaching)";
             var cause = losing ? WithdrawCause.CombatLoss : WithdrawCause.NoWayIn;
-            if (TrySiegeInstead(map, lord, plan, alive, reason)) return;
+            if (TrySiegeInstead(map, lord, plan, alive, reason) || TryWaveCharge(lord, plan, reason)) return;
             if (Competence.PlannedWithdrawal(plan)) { Withdrawal.Begin(map, lord, plan, alive, reason, cause); Log(plan); lord.CurLordToil?.UpdateAllDuties(); }
             else Convert(lord, plan, new LordJob_ExitMapBest(LocomotionUrgency.Jog, false, true), reason, cause);
         }
@@ -2573,7 +2589,7 @@ namespace HSKTacticalAI
                 }
                 // every breach team gone with the walls still standing: nobody else can do it -> withdraw
                 plan.capability += "; all breach teams lost";
-                if (TrySiegeInstead(map, lord, plan, alive, "all breach teams lost")) return false;
+                if (TrySiegeInstead(map, lord, plan, alive, "all breach teams lost") || TryWaveCharge(lord, plan, "all breach teams lost")) return false;
                 if (Competence.PlannedWithdrawal(plan)) { Withdrawal.Begin(map, lord, plan, alive, "all breach teams lost", WithdrawCause.CombatLoss); Log(plan); lord.CurLordToil?.UpdateAllDuties(); }
                 else Convert(lord, plan, new LordJob_ExitMapBest(LocomotionUrgency.Jog, false, true), "all breach teams lost", WithdrawCause.CombatLoss);
                 return false;
