@@ -51,6 +51,25 @@ namespace HSKTacticalAI
         /// <summary>Crew weapons a faction of this tech level can field (no higher than its own level).</summary>
         internal static List<ThingDef> CandidatesFor(TechLevel tech) => Candidates().Where(d => d.techLevel == TechLevel.Undefined || d.techLevel <= tech).ToList();
 
+        /// <summary>
+        /// Crew weapons a base of this tech level can build in place (BaseFortify): no carry-weight limit, at most 2x2, no
+        /// mortars or anti-air, and from the highest tech level the faction has any of (a pirate base does not get a culverin
+        /// when it can have an MG).
+        /// </summary>
+        internal static List<ThingDef> BaseCandidatesFor(TechLevel tech)
+        {
+            var all = DefDatabase<ThingDef>.AllDefs
+                .Where(d => d.building?.turretGunDef != null && d.minifiedDef != null && d.HasComp(typeof(CompMannable))
+                            && d.size.x <= 2 && d.size.z <= 2 && d.techLevel != TechLevel.Undefined && d.techLevel <= tech
+                            && d.building.buildingTags?.Contains("Artillery_MannedMortar") != true
+                            && !d.building.turretGunDef.Verbs.Any(v => v.verbClass != null && v.verbClass.Name.Contains("Mortar"))
+                            && d.defName.IndexOf("AA", System.StringComparison.Ordinal) < 0 && d.defName.IndexOf("Flak", System.StringComparison.OrdinalIgnoreCase) < 0)
+                .ToList();
+            if (all.Count == 0) return all;
+            TechLevel top = all.Max(d => d.techLevel);
+            return all.Where(d => d.techLevel == top).ToList();
+        }
+
         private static List<ThingDef> Candidates()
         {
             if (candidates != null) return candidates;

@@ -74,7 +74,7 @@ namespace HSKTacticalAI
 
         private static int PlaceGuns(Map map, CellRect rect, Faction f, List<Pawn> defenders, int want)
         {
-            var candidates = CrewWeapons.CandidatesFor(f.def.techLevel);
+            var candidates = CrewWeapons.BaseCandidatesFor(f.def.techLevel);
             if (candidates.Count == 0) return 0;
             // the middles of the four sides, just outside the walls, facing out
             var sides = new List<(IntVec3 c, Rot4 rot, IntVec3 outward)>
