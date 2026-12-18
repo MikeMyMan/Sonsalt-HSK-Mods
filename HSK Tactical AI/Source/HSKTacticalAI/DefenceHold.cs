@@ -58,7 +58,9 @@ namespace HSKTacticalAI
                 if (!p.Downed && !p.Dead && (p.RaceProps.Humanlike || p.RaceProps.IsMechanoid) && (!center.IsValid || p.Position.DistanceTo(center) <= 80f))
                     att += ForceEstimate.PawnScore(p);
             float ratio = att > 0f ? def / att : 99f;
-            bool hold = ratio < s.defenceCounterRatio;
+            // nobody near enough to counterattack: hold (full_base Lab run: "defence 772 vs attackers 0 -> may counterattack",
+            // then a random charge trigger sent the whole base out at a squad still 60+ cells away)
+            bool hold = att <= 0f || ratio < s.defenceCounterRatio;
             cache[lord.loadID] = (now, hold);
             LastWhy = "defence " + def.ToString("0") + " vs attackers " + att.ToString("0") + " = " + ratio.ToString("0.00") + (hold ? " -> hold" : " -> may counterattack");
             if (!hold && counterLogged.Add(lord.loadID)) { Counterattacks++; if (TaiLog.Summary) TaiLog.Msg(lord.faction.Name + " defenders: " + LastWhy); }
