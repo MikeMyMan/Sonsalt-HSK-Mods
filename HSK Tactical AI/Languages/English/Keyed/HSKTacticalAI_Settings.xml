@@ -315,6 +315,8 @@
   <HSKTAI_S_siegeMaxDays_Tip>After this many days the siege's own clock counts again (vanilla: an assault after 1.5 to 3 days).</HSKTAI_S_siegeMaxDays_Tip>
   <HSKTAI_S_breachHoldTicks>Breach into a killing ground: wait at the opening up to</HSKTAI_S_breachHoldTicks>
   <HSKTAI_S_breachHoldTicks_Tip>If the inside of a breach lies under heavy fire from your defenders, the raiders hold at the opening instead of running in: they shoot through the gap and throw a frag and smoke volley through it every 10 seconds. They go in when the fire there drops, or after this long. Human waves and dull commanders go straight in. 0: never wait.</HSKTAI_S_breachHoldTicks_Tip>
+  <HSKTAI_S_goWhenBleeding>Breach: go at once after losing</HSKTAI_S_goWhenBleeding>
+  <HSKTAI_S_goWhenBleeding_Tip>A raid waits for its breach teams to reach their stack points before it goes. If it loses this share of its men while waiting, it goes at once from where the teams are: waiting costs more than going. 0: off.</HSKTAI_S_goWhenBleeding_Tip>
   <HSKTAI_S_breachLauncherTeam>Breach team: launcher men per breach</HSKTAI_S_breachLauncherTeam>
   <HSKTAI_S_breachLauncherTeam_Tip>How many raiders with wall-breaking launchers form a breach team (the best shots first). With one, losing that man ended the breach.</HSKTAI_S_breachLauncherTeam_Tip>
   <HSKTAI_S_breachTeamReplacements>Breach team: replacements</HSKTAI_S_breachTeamReplacements>

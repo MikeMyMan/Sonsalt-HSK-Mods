@@ -228,6 +228,7 @@ namespace HSKTacticalAI
             Num("breachHoldTicks", 0f, 60f, 0, " s", 60f, "assaultPlanner");
             Check("holdBackOutOfFire", "assaultPlanner");
             Num("breachLauncherTeam", 1f, 5f, 0, "", 1f, "assaultPlanner");
+            Num("goWhenBleeding", 0f, 50f, 0, "%", 0.01f, "assaultPlanner");
             Num("breachTeamReplacements", 0f, 5f, 0, "", 1f, "assaultPlanner");
             Check("pushOnProgress", "assaultPlanner");
             Num("siegeAssaultRatio", 0.5f, 2f, 2, "x", 1f, "siegeGuards");

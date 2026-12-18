@@ -1174,7 +1174,7 @@ namespace HSKTacticalAI
             return true;
         }
 
-        public static int TeamsReplaced;
+        public static int TeamsReplaced, BleedingGos;
 
         /// <summary>
         /// A breach team is down but the raid still carries the means (a launcher that breaks walls, wall charges): up to
@@ -2683,11 +2683,15 @@ namespace HSKTacticalAI
                 // nobody reached a stack point at all (s3_comp_off: the stack point was on the defended face and every
                 // breacher held in cover out of its fire - the raid waited 6000 ticks): go anyway, from where they are
                 bool neverReady = plan.firstReadyTick < 0 && now - plan.ApproachStart > 2 * Competence.SyncTimeout(plan, s.syncTimeoutTicks);
-                if ((allReady || neverReady || (plan.firstReadyTick >= 0 && now - plan.firstReadyTick > s.breachSyncTicks)) && !Outworks.Holding(map, lord, plan, alive, now))
+                // bleeding while waiting (Lab bt3_s2: 25 of 38 lost before the go, which came by timeout after 13000 ticks):
+                // waiting costs more than going - go now, from where they are
+                bool bleeding = s.goWhenBleeding > 0f && LostShare(lord, plan) >= s.goWhenBleeding;
+                if (bleeding || ((allReady || neverReady || (plan.firstReadyTick >= 0 && now - plan.firstReadyTick > s.breachSyncTicks)) && !Outworks.Holding(map, lord, plan, alive, now)))
                 {
                     plan.goTick = now;
                     plan.lastBreachProgressTick = now;
-                    plan.hHourReason = allReady ? "go: all breach teams ready" : neverReady ? "go: stack points never reached" : "go: sync timeout";
+                    plan.hHourReason = allReady ? "go: all breach teams ready" : bleeding ? "go: losing men while waiting (" + Mathf.RoundToInt(LostShare(lord, plan) * 100f) + "%)" : neverReady ? "go: stack points never reached" : "go: sync timeout";
+                    if (bleeding && !allReady) BleedingGos++;
                     Log(plan);
                 }
             }
