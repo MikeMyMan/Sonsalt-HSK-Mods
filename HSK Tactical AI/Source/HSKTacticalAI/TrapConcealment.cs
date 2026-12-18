@@ -99,9 +99,11 @@ namespace HSKTacticalAI
         public static void Postfix(Thing t, ref bool __result) { if (__result && t is Building_Trap && TrapConcealment.Hidden(t)) __result = false; }
     }
 
-    [HarmonyPatch(typeof(Thing), nameof(Thing.LabelMouseover), MethodType.Getter)]
+    // LabelMouseover is declared on Entity, not Thing: patch the getter Thing inherits (the gate log: "Undefined target method")
+    [HarmonyPatch]
     public static class Patch_TrapHiddenLabel
     {
+        public static System.Reflection.MethodBase TargetMethod() => AccessTools.PropertyGetter(typeof(Thing), nameof(Thing.LabelMouseover));
         public static void Postfix(Thing __instance, ref string __result) { if (__instance is Building_Trap && TrapConcealment.Hidden(__instance)) __result = ""; }
     }
 
