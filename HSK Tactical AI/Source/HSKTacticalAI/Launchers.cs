@@ -339,6 +339,59 @@ namespace HSKTacticalAI
             return ammo != null ? SwitchJob(comp, ammo) : null;
         }
 
+        // ---------------- smoke / EMP rounds against turrets (Martin 2026-12-18) ----------------
+
+        public static bool IsSmokeRound(ThingDef proj)
+        {
+            var pp = proj?.projectile;
+            return pp != null && (pp.damageDef?.defName == "Smoke" || pp.postExplosionGasType == GasType.BlindSmoke);
+        }
+
+        public static bool IsEmpRound(ThingDef proj) => proj?.projectile?.damageDef == DamageDefOf.EMP;
+
+        /// <summary>A reusable launcher (not one-use) whose CE ammo set has a round of this kind (smoke, EMP).</summary>
+        public static bool TakesRound(Pawn p, System.Func<ThingDef, bool> kind, out Verb v)
+        {
+            v = p.equipment?.PrimaryEq?.PrimaryVerb;
+            if (v == null || v.IsMeleeAttack || (v.verbProps.verbClass?.Name.Contains("OneUse") ?? false)) return false;
+            ThingComp comp = AmmoUser(v.EquipmentSource);
+            return comp != null && AmmoLinks(comp).Any(l => l.ammo != null && kind(l.proj));
+        }
+
+        /// <summary>Loaded with a round of this kind (CE current ammo).</summary>
+        public static bool LoadedWith(Verb v, System.Func<ThingDef, bool> kind)
+        {
+            ThingComp comp = AmmoUser(v?.EquipmentSource);
+            if (comp == null) return false;
+            ThingDef cur = null;
+            try { cur = pCurrentAmmo.GetValue(comp) as ThingDef; } catch (System.Exception caughtEx) { TaiLog.Caught("Launchers.LoadedWith", caughtEx); }
+            return cur != null && LoadedRounds(v) > 0 && AmmoLinks(comp).Any(l => l.ammo == cur && kind(l.proj));
+        }
+
+        /// <summary>Carries rounds of this kind for the gun.</summary>
+        public static bool Carries(Pawn p, Verb v, System.Func<ThingDef, bool> kind) => CarriedRound(p, AmmoUser(v?.EquipmentSource), kind) != null;
+
+        /// <summary>Switch to a carried round of this kind: CE's reload job (null if none carried).</summary>
+        public static Job SwitchTo(Pawn p, Verb v, System.Func<ThingDef, bool> kind)
+        {
+            ThingComp comp = AmmoUser(v?.EquipmentSource);
+            ThingDef ammo = CarriedRound(p, comp, kind);
+            return ammo != null ? SwitchJob(comp, ammo) : null;
+        }
+
+        /// <summary>Kit: n rounds of this kind of the gun's own ammo set into the raider's pack. Returns the rounds given.</summary>
+        public static int GiveRounds(Pawn p, Verb v, System.Func<ThingDef, bool> kind, int n)
+        {
+            ThingComp comp = AmmoUser(v?.EquipmentSource);
+            if (comp == null || n <= 0 || p.inventory?.innerContainer == null) return 0;
+            ThingDef ammo = AmmoLinks(comp).Where(l => l.ammo != null && kind(l.proj)).Select(l => l.ammo).FirstOrDefault();
+            if (ammo == null) return 0;
+            Thing t = ThingMaker.MakeThing(ammo);
+            t.stackCount = Mathf.Min(n, ammo.stackLimit);
+            int given = t.stackCount;
+            return p.inventory.innerContainer.TryAdd(t) ? given : 0;
+        }
+
         private static Job SwitchJob(ThingComp comp, ThingDef ammo)
         {
             try

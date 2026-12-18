@@ -443,6 +443,7 @@ namespace HSKTacticalAI
             Grenades.EquipOnce(lord, plan, pawns);
             Grenades.SmokeBreachers(lord, plan);   // after the way in: the breach team exists now
             AntiTurret.EmpKit(lord, plan, pawns);
+            AntiTurret.LauncherKit(lord, pawns);
             GasRaid.Plan(lord, plan, pawns);
             JobGiver_HSKTAI_RaidingParty.Assign(plan, pawns);
             if (plan.saved == null) CheckForceRatioAtPlanning(lord, plan, pawns);

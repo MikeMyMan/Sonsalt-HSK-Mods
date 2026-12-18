@@ -225,6 +225,79 @@ namespace HSKTacticalAI
 
         public static bool Stunned(Building_Turret t) => EmpStunner(t)?.Stunned ?? false;
 
+        /// <summary>The turret or a cell next to it in blinding smoke.</summary>
+        public static bool Blind(Building_Turret t)
+        {
+            Map map = t.Map;
+            return map != null && GenAdj.CellsOccupiedBy(t).Concat(GenAdj.CellsAdjacent8Way(t)).Any(c => c.InBounds(map) && c.AnyGas(map, GasType.BlindSmoke));
+        }
+
+        public static int LauncherShots, LauncherSwitches, LauncherRoundsGiven, LauncherMen;
+        private static readonly HashSet<Pawn> launcherKitted = new HashSet<Pawn>();
+
+        /// <summary>
+        /// Launcher rounds against turrets (Martin 2026-12-18, after hand-thrown smoke blinded a turret ~7 s a raid): a raider
+        /// with a reusable grenade launcher whose CE ammo set has smoke or EMP rounds (40x46 mm, 30x29 mm ...) fires them at
+        /// the nearest covering automatic turret he can hit from where he stands - from 30+ cells, outside throwing range.
+        /// EMP first (a stunnable turret not stunned, each turret once per 600 ticks), else smoke (a turret not already
+        /// in smoke). Loaded with the wrong round, he switches (CE reload job). At the wall the breach code switches back.
+        /// </summary>
+        public static Job LauncherJob(Pawn pawn, AssaultPlan plan)
+        {
+            var s = TacticalAIMod.Settings;
+            if (!s.antiTurret || !s.antiTurretLauncherRounds) return null;
+            int now = Find.TickManager.TicksGame;
+            bool window = plan.phase == PlanPhase.Approach || (plan.phase == PlanPhase.Assault && plan.hHourTick >= 0 && now - plan.hHourTick < s.antiTurretSmokeTicks);
+            if (!window) return null;
+            bool emp = Launchers.TakesRound(pawn, Launchers.IsEmpRound, out Verb v);
+            bool smoke = Launchers.TakesRound(pawn, Launchers.IsSmokeRound, out _);
+            if (!emp && !smoke) return null;
+            Map map = pawn.Map;
+            foreach (var t in Threats(map, plan).Where(AutoTurret).OrderBy(t => t.Position.DistanceToSquared(pawn.Position)))
+            {
+                if (t.Position.DistanceTo(pawn.Position) > v.verbProps.range || !v.CanHitTargetFrom(pawn.Position, t)) continue;
+                System.Func<ThingDef, bool> kind = null;
+                if (emp && EmpStunner(t) != null && !Stunned(t) && (!empTick.TryGetValue(t, out int le) || now - le >= 600)
+                    && (Launchers.LoadedWith(v, Launchers.IsEmpRound) || Launchers.Carries(pawn, v, Launchers.IsEmpRound)))
+                    kind = Launchers.IsEmpRound;
+                else if (smoke && !Stunned(t) && !Blind(t) && (!smokedTick.TryGetValue(t, out int ls) || now - ls >= 300)
+                         && (Launchers.LoadedWith(v, Launchers.IsSmokeRound) || Launchers.Carries(pawn, v, Launchers.IsSmokeRound)))
+                    kind = Launchers.IsSmokeRound;
+                if (kind == null) continue;
+                if (!Launchers.LoadedWith(v, kind))
+                {
+                    Job sw = Launchers.SwitchTo(pawn, v, kind);
+                    if (sw != null) LauncherSwitches++;
+                    return sw;
+                }
+                if (kind == Launchers.IsEmpRound) empTick[t] = now; else smokedTick[t] = now;
+                Job shoot = JobMaker.MakeJob(JobDefOf.AttackStatic, t);
+                shoot.maxNumStaticAttacks = 1;
+                shoot.endIfCantShootTargetFromCurPos = true;
+                shoot.expiryInterval = 240;
+                shoot.checkOverrideOnExpire = true;
+                LauncherShots++;
+                return shoot;
+            }
+            return null;
+        }
+
+        /// <summary>Kit: against automatic turrets every launcher man whose ammo set has them carries 3 smoke and 2 EMP rounds.</summary>
+        public static void LauncherKit(Lord lord, List<Pawn> pawns)
+        {
+            var s = TacticalAIMod.Settings;
+            if (s == null || !s.antiTurret || !s.antiTurretLauncherRounds || !s.equipRaiders || lord?.Map == null) return;
+            if (!lord.Map.listerBuildings.allBuildingsColonist.Any(b => b is Building_Turret t && AutoTurret(t))) return;
+            foreach (Pawn p in pawns)
+            {
+                if (!launcherKitted.Add(p)) continue;
+                bool any = false;
+                if (Launchers.TakesRound(p, Launchers.IsSmokeRound, out Verb v)) { LauncherRoundsGiven += Launchers.GiveRounds(p, v, Launchers.IsSmokeRound, 3); any = true; }
+                if (Launchers.TakesRound(p, Launchers.IsEmpRound, out v)) { LauncherRoundsGiven += Launchers.GiveRounds(p, v, Launchers.IsEmpRound, 2); any = true; }
+                if (any) LauncherMen++;
+            }
+        }
+
         private static readonly HashSet<int> empKitted = new HashSet<int>();
 
         /// <summary>
@@ -621,7 +694,7 @@ namespace HSKTacticalAI
             {
                 AntiTurret.Observe(pawn.Map, plan);    // Lab: blind / stunned turret-seconds
                 // stunned turret: run in; smoke onto the turret (closing in first); EMP carriers close in and EMP it
-                Job j = AntiTurret.RushJob(pawn, plan) ?? AntiTurret.SmokeOrder(pawn, plan) ?? AntiTurret.EmpOrder(pawn, plan);
+                Job j = AntiTurret.RushJob(pawn, plan) ?? AntiTurret.LauncherJob(pawn, plan) ?? AntiTurret.SmokeOrder(pawn, plan) ?? AntiTurret.EmpOrder(pawn, plan);
                 // an order just given (smoke, EMP) is thrown now - this node comes before the throw node, and the cut or
                 // shoot jobs below would otherwise take the thrower until the order expires (Lab emp051: 3 EMP orders, 0 stuns)
                 if (j == null && plan.throwOrders.ContainsKey(pawn)) j = Grenades.TryThrowJob(pawn, plan);   // stunned turret: run in; EMP carriers close in
