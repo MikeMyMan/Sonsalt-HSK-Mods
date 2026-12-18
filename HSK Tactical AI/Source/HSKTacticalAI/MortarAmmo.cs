@@ -159,7 +159,7 @@ namespace HSKTacticalAI
                     int half = count / 2;
                     inside = true;
                     try { AccessTools.Method(typeof(LordToil_Siege), "DropSupplies").Invoke(__instance, new object[] { he.ammo, half }); }
-                    finally { inside = false; }
+                    finally { inside = false; SiegeCaravan.Begin(__instance); }   // the inner drop ends the caravan context: the rest of this drop goes by caravan too (pre-industrial sieges)
                     count -= half;
                     MortarAmmo.MixedDrops++;
                     if (TaiLog.Summary) TaiLog.Msg("siege supply: " + half + " of " + (count + half) + " " + thingDef.defName + " sent as " + he.ammo.defName + " (a siege must be able to breach)");
