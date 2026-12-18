@@ -95,6 +95,13 @@ namespace HSKTacticalAI
                         if (now % 60 != 0) return;
                         Observe(now);
                         if (now % 120 == 0) DriveSquad();
+                if ((now - startTick) % 2000 == 0 && squad.Count > 0)
+                {
+                    var up = squad.Where(p => p.Spawned && !p.Downed && !p.Dead).ToList();
+                    TaiLog.Lab("assaultbase t=" + (now - startTick) + ": squad " + up.Count + " up, mean dist to base " + (up.Count > 0 ? up.Average(p => p.Position.DistanceTo(baseCenter)).ToString("0") : "-")
+                               + ", jobs " + string.Join(",", up.Select(p => p.CurJobDef?.defName ?? "none").GroupBy(x => x).Select(g => g.Key + "x" + g.Count()))
+                               + "; defenders up " + defenders.Count(d => !Out(d)) + ", posts " + DefencePosts.Assigned + ", recalled " + DefencePosts.Recalled);
+                }
                         if (defenders.Count > 0 && defenders.All(Out)) Finish("baseTaken");
                         else if (squad.Count > 0 && squad.All(p => p.Dead || p.Downed)) Finish("squadLost");
                         else if (now - startTick > AILab.Config.maxTicks) Finish("timeout");
@@ -306,6 +313,7 @@ namespace HSKTacticalAI
                 ["fortifyCrews"] = BaseFortify.Crews,
                 ["crewsReplaced"] = CrewKeeper.Replaced,
                 ["postsAssigned"] = DefencePosts.Assigned,
+                ["sortiesRecalled"] = DefencePosts.Recalled,
                 ["postsWhy"] = DefencePosts.LastWhy,
                 ["defenceHeld"] = DefenceHold.Held,
                 ["defenceCounterattacks"] = DefenceHold.Counterattacks,

@@ -349,6 +349,8 @@
   <HSKTAI_S_fortifyTrapsPerPawn_Tip>Traps on the approaches per defender (4 to 30 in all).</HSKTAI_S_fortifyTrapsPerPawn_Tip>
   <HSKTAI_S_defencePosts>Faction bases: defenders take posts behind cover</HSKTAI_S_defencePosts>
   <HSKTAI_S_defencePosts_Tip>When you attack a faction base, its defenders take posts just inside their sandbags and walls on the sides facing you, spread out, instead of standing in the open. Short guns and melee fighters take the front posts, long guns the ones farther back. Gunners stay on their guns.</HSKTAI_S_defencePosts_Tip>
+  <HSKTAI_S_defenceLeash>Faction bases: counterattacks chase at most (cells)</HSKTAI_S_defenceLeash>
+  <HSKTAI_S_defenceLeash_Tip>Defenders who sortie from their base turn back once they are this far from it with none of your people close by, instead of hunting you across the map.</HSKTAI_S_defenceLeash_Tip>
   <HSKTAI_S_defenceHold>Faction bases: defenders hold instead of charging out</HSKTAI_S_defenceHold>
   <HSKTAI_S_defenceHold_Tip>When you attack a faction's settlement or outpost, its defenders no longer all charge out at the first casualty. They weigh the odds like raiders do (their fighters and ready turrets against your attackers near the base) and hold the base until they are strong enough to counterattack. Human-wave factions and dull commanders still charge.</HSKTAI_S_defenceHold_Tip>
   <HSKTAI_S_defenceCounterRatio>Faction bases: counterattack from (x your strength)</HSKTAI_S_defenceCounterRatio>

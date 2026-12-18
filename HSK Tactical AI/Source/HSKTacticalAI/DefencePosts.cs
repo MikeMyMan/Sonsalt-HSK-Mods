@@ -31,8 +31,41 @@ namespace HSKTacticalAI
             if (s == null || !s.defencePosts) return;
             foreach (Lord lord in map.lordManager.lords.ToList())
             {
-                if (!(lord.LordJob is LordJob_DefendBase) || !(lord.CurLordToil is LordToil_DefendBase) || lord.faction == null || !lord.faction.HostileTo(Faction.OfPlayer)) continue;
-                try { Assign(map, lord); } catch (Exception e) { TaiLog.Caught("DefencePosts", e); }
+                if (!(lord.LordJob is LordJob_DefendBase) || lord.faction == null || !lord.faction.HostileTo(Faction.OfPlayer)) continue;
+                try
+                {
+                    if (lord.CurLordToil is LordToil_DefendBase) { baseOf[lord.loadID] = lord.CurLordToil.FlagLoc; Assign(map, lord); }
+                    else if (lord.CurLordToil is LordToil_AssaultColony) Leash(map, lord);
+                }
+                catch (Exception e) { TaiLog.Caught("DefencePosts", e); }
+            }
+        }
+
+        public static int Recalled;
+        private static readonly Dictionary<int, IntVec3> baseOf = new Dictionary<int, IntVec3>();
+        public static void ResetForGame() => baseOf.Clear();
+
+        /// <summary>
+        /// A counterattack from a base stays near it (Martin's screenshot: the defenders of a base chased a squad across
+        /// the river, half the map away). A defender beyond defenceLeash (40) cells of his base with no enemy within 15
+        /// cells is sent back to hold near it (vanilla Defend duty) - a sortie, not a hunt across the map.
+        /// </summary>
+        private static void Leash(Map map, Lord lord)
+        {
+            if (!baseOf.TryGetValue(lord.loadID, out IntVec3 home) || !home.IsValid)
+                home = HarmonyLib.Traverse.Create(lord.LordJob).Field("baseCenter").GetValue<IntVec3>();
+            if (!home.IsValid) return;
+            float leash = TacticalAIMod.Settings.defenceLeash;
+            foreach (Pawn p in lord.ownedPawns)
+            {
+                if (!p.Spawned || p.Downed || p.Dead || p.InMentalState) continue;
+                if (p.Position.DistanceTo(home) <= leash) continue;
+                bool close = map.mapPawns.SpawnedPawnsInFaction(Faction.OfPlayer).Any(e => !e.Downed && !e.Dead && e.Position.DistanceTo(p.Position) <= 15f);
+                if (close) continue;
+                if (p.mindState.duty?.def == DutyDefOf.Defend && p.mindState.duty.focus.Cell == home) continue;
+                p.mindState.duty = new PawnDuty(DutyDefOf.Defend, home, 16f);
+                p.jobs?.CheckForJobOverride();
+                Recalled++;
             }
         }
 
