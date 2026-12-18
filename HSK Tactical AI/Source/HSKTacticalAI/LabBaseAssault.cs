@@ -39,7 +39,7 @@ namespace HSKTacticalAI
         private readonly List<Pawn> defenders = new List<Pawn>();
         private int startTick, chargeTick = -1, firstDefenderDown = -1, firstSquadDown = -1, doneFrames;
         private string outcome = "", notes = "";
-        private int turrets, mortars, stalled;
+        private int turrets, mortars, stalled, powered, unpowered;
 
         public GameComponent_LabBaseAssault(Game game) { }
 
@@ -112,6 +112,10 @@ namespace HSKTacticalAI
                 var rp = new ResolveParams { rect = rect, faction = enemy, settlementPawnGroupPoints = cfg.points };
                 BaseGen.symbolStack.Push("settlement", rp);
                 BaseGen.Generate();
+                // a real base map runs GenStep_Power (SettlementPower) after the settlement: generators, batteries and
+                // conduits to every power user. The Lab builds the base itself, so it runs it too (Martin: "the base
+                // has batteries but many items no electricity").
+                new GenStep_Power().Generate(map, default(GenStepParams));
             }
             finally { Rand.PopState(); }
             foreach (Pawn p in map.mapPawns.SpawnedPawnsInFaction(enemy)) if (p.RaceProps.Humanlike || p.RaceProps.IsMechanoid) defenders.Add(p);
@@ -120,6 +124,9 @@ namespace HSKTacticalAI
                 if (!(b is Building_Turret t)) continue;
                 if (t.def.building?.IsMortar == true) mortars++; else turrets++;
             }
+            var users = map.listerBuildings.allBuildingsNonColonist.Where(b => b.Faction == enemy).Select(b => b.TryGetComp<CompPowerTrader>()).Where(c => c != null).ToList();
+            powered = users.Count(c => c.PowerOn); unpowered = users.Count - powered;
+            notes += "powered=" + powered + "/" + users.Count + " ";
             notes += "defenders=" + defenders.Count + " turrets=" + turrets + " mortars=" + mortars + " rect=" + rect + " ";
             BuildSquad(cfg);
         }
@@ -284,6 +291,8 @@ namespace HSKTacticalAI
                 ["defenceCounterattacks"] = DefenceHold.Counterattacks,
                 ["defenceLastWhy"] = DefenceHold.LastWhy,
                 ["squadBreachOrders"] = stalled,
+                ["poweredAtStart"] = powered,
+                ["unpoweredAtStart"] = unpowered,
                 ["notes"] = notes,
             };
             Directory.CreateDirectory(cfg.outDir);
