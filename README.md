@@ -91,6 +91,8 @@ New in 0.5 (see the [changelog](CHANGELOG.md) for details):
 - **Faction bases defend themselves** when you attack them:
   - Defenders hold instead of charging out, and counterattack only when they are clearly stronger. They don't chase you
     across the map.
+  - Defences depend on the kind of place: camps have no emplacements, outposts a few, towns a reduced set, and only
+    cities with 15+ defenders the full set.
   - Settlements are fortified by their size and tech level: crew-served guns behind their sandbags (ballistas and
     culverins for Medieval bases, MGs and AGS from Industrial), extra mortars, traps on the approaches. Small outposts are
     often bare. Guns start loaded, with ammo beside them, and keep their crews.

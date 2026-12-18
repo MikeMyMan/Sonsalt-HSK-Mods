@@ -161,6 +161,11 @@ When you attack a faction's settlement or outpost, the defenders now fight it as
   - Crew guns and extra mortars go only into proper settlements with 8 or more defenders.
 - **Fortification scale:** a setting, default 1.0. It multiplies the crew guns, extra mortars and traps; above 1 there are more of them, including a second ring of gun posts in big bases.
 - **Scout-called raid cap:** a raid called in by scouts is limited to 1.5x the storyteller's current raid points (a setting) instead of a flat 10,000.
+- **Defences by kind of place:**
+  - camps (lumber, mining, hunting, bandit camps) have no emplacements at all;
+  - outposts have at most 2 turrets, 1 crew gun, no mortar and a few traps;
+  - towns (settlements under 15 defenders) have at most 4 turrets, 2 crew guns and 1 mortar;
+  - only cities (15 or more defenders) get the full set.
 - **Small outposts and cabins:** they are often bare, depending on their defenders, the goods stored there and their size.
 - **Guns stay manned and loaded:** a fallen gunner is replaced by the nearest defender; mortars get crews first while you are still far off. Every crew gun and mortar starts loaded with its own Combat Extended ammo stacked beside it (20 shells for a mortar), and an empty manned gun reloads from it.
 - **Posts behind cover:** defenders take posts behind sandbags and walls on the side facing you. Short guns and melee
