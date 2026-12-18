@@ -39,7 +39,7 @@ namespace HSKTacticalAI
         private readonly List<Pawn> defenders = new List<Pawn>();
         private int startTick, chargeTick = -1, firstDefenderDown = -1, firstSquadDown = -1, doneFrames;
         private string outcome = "", notes = "";
-        private int turrets, mortars, stalled, powered, unpowered, shot;
+        private int turrets, mortars, stalled, powered, unpowered, shot, shotAt = 120;
 
         public GameComponent_LabBaseAssault(Game game) { }
 
@@ -49,7 +49,7 @@ namespace HSKTacticalAI
             var ws = Find.WindowStack;
             if (ws != null) foreach (Window w in ws.Windows.ToList()) if (w.forcePause || w.absorbInputAroundWindow) ws.TryRemove(w, false);
             // one picture of the base (the game window only) once it stands: <runId>.png beside the result
-            if (state == State.Running && shot >= 0 && Find.TickManager.TicksGame - startTick >= 120)
+            if (state == State.Running && shot >= 0 && Find.TickManager.TicksGame - startTick >= shotAt)
             {
                 if (shot == 0)
                 {
@@ -60,10 +60,10 @@ namespace HSKTacticalAI
                 }
                 if (++shot == 20)
                 {
-                    try { Directory.CreateDirectory(AILab.Config.outDir); ScreenCapture.CaptureScreenshot(Path.Combine(AILab.Config.outDir, AILab.Config.runId + ".png")); }
+                    try { Directory.CreateDirectory(AILab.Config.outDir); ScreenCapture.CaptureScreenshot(Path.Combine(AILab.Config.outDir, AILab.Config.runId + (shotAt > 120 ? "_fight" : "") + ".png")); }
                     catch (Exception e) { TaiLog.Error("AI Lab (assaultbase) screenshot: " + e.Message); }
                 }
-                if (shot >= 40) shot = -1;
+                if (shot >= 40) { if (shotAt == 120) { shotAt = 2400; shot = 0; Find.TickManager.CurTimeSpeed = TimeSpeed.Ultrafast; } else shot = -1; }
                 return;
             }
             if (state == State.Running && Find.TickManager.CurTimeSpeed != TimeSpeed.Ultrafast) Find.TickManager.CurTimeSpeed = TimeSpeed.Ultrafast;
@@ -305,6 +305,8 @@ namespace HSKTacticalAI
                 ["fortify"] = BaseFortify.LastWhy,
                 ["fortifyCrews"] = BaseFortify.Crews,
                 ["crewsReplaced"] = CrewKeeper.Replaced,
+                ["postsAssigned"] = DefencePosts.Assigned,
+                ["postsWhy"] = DefencePosts.LastWhy,
                 ["defenceHeld"] = DefenceHold.Held,
                 ["defenceCounterattacks"] = DefenceHold.Counterattacks,
                 ["defenceLastWhy"] = DefenceHold.LastWhy,
