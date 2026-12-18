@@ -2384,6 +2384,8 @@ namespace HSKTacticalAI
                 ["turretRushJobs"] = AntiTurret.RushJobs,
                 ["turretShootLineJobs"] = AntiTurret.ShootLineJobs,
                 ["turretStunsSeen"] = AntiTurret.StunsSeen,
+                ["empThrowJobs"] = AntiTurret.EmpThrowJobs,
+                ["empOrdersDropped"] = AntiTurret.EmpOrdersDropped,
                 ["lineDamage"] = AntiTurret.LineDamage(),
                 ["turretSmokeScreens"] = AntiTurret.SmokeScreens,
                 ["turretSmokeMiss"] = "noTarget " + AntiTurret.SmokeNoTarget + ", noPos " + AntiTurret.SmokeNoPos + "; burn noTarget " + AntiTurret.BurnNoTarget + ", noPos " + AntiTurret.BurnNoPos,

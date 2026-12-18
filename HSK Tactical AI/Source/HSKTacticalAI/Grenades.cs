@@ -469,6 +469,7 @@ namespace HSKTacticalAI
             if (ThrowJob == null || o.item == null || o.item.Destroyed || !p.inventory.innerContainer.Contains(o.item)
                 || !o.cell.IsValid || Find.TickManager.TicksGame - o.issuedTick > 900)
             {
+                if (o.item != null && AntiTurret.IsEmp(o.item.def)) AntiTurret.EmpOrdersDropped++;
                 plan.throwOrders.Remove(p);
                 return null;
             }
@@ -485,6 +486,7 @@ namespace HSKTacticalAI
             t.maxNumStaticAttacks = 1;
             t.expiryInterval = 300;
             if (o.smoke) SmokeOrders++; else FragOrders++;
+            if (AntiTurret.IsEmp(o.item.def)) AntiTurret.EmpThrowJobs++;
             return t;
         }
     }

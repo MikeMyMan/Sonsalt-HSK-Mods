@@ -162,7 +162,7 @@ namespace HSKTacticalAI
 
         // ---------------- EMP, stun rush, shooting the line ----------------
 
-        public static int EmpOrders, EmpCloseIns, RushJobs, ShootLineJobs, EmpGiven, StunsSeen;
+        public static int EmpOrders, EmpCloseIns, RushJobs, ShootLineJobs, EmpGiven, StunsSeen, EmpThrowJobs, EmpOrdersDropped;
         private static readonly HashSet<Thing> stunnedNow = new HashSet<Thing>();
         /// <summary>Lab: the pieces of line shot at or rushed, to read the damage done at the end.</summary>
         public static readonly HashSet<Thing> LineTargets = new HashSet<Thing>();
