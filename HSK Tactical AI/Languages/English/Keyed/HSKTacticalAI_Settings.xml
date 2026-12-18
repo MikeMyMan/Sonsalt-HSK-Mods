@@ -361,6 +361,8 @@
   <HSKTAI_S_defenceReinforceShare_Tip>The size of each reinforcement group, as a share of the base's starting defenders.</HSKTAI_S_defenceReinforceShare_Tip>
   <HSKTAI_S_defenceEvacuateLoss>Faction bases: evacuate at (defenders down)</HSKTAI_S_defenceEvacuateLoss>
   <HSKTAI_S_defenceEvacuateLoss_Tip>When this share of the defenders is down and the rest are badly outmatched, the survivors leave the map.</HSKTAI_S_defenceEvacuateLoss_Tip>
+  <HSKTAI_S_fortifyScale>Faction bases: fortification scale</HSKTAI_S_fortifyScale>
+  <HSKTAI_S_fortifyScale_Tip>Multiplies the crew guns, extra mortars and traps a base gets per defender, and their caps (at 1.5: up to 6 crew guns, 4 extra mortars, 45 traps).</HSKTAI_S_fortifyScale_Tip>
   <HSKTAI_S_fortifyMinDefendersForGuns>Faction bases: crew guns from (defenders)</HSKTAI_S_fortifyMinDefendersForGuns>
   <HSKTAI_S_fortifyMinDefendersForGuns_Tip>Crew-served guns and extra mortars go only into proper settlements with at least this many defenders, so they cannot simply be stolen. Outposts, camps and small bases get traps only.</HSKTAI_S_fortifyMinDefendersForGuns_Tip>
   <HSKTAI_S_defenceKeepAttackers>Faction bases: fall back when (attackers inside)</HSKTAI_S_defenceKeepAttackers>

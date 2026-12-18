@@ -65,8 +65,8 @@ namespace HSKTacticalAI
             // crew-served guns and extra mortars only in a proper settlement with enough defenders to hold them (Martin:
             // "otherwise they're going to be stolen too easily") - outposts, camps and small sites get traps only
             bool major = (map.Parent is RimWorld.Planet.Settlement || AILab.Active) && n >= s.fortifyMinDefendersForGuns;
-            if (major && tech >= TechLevel.Medieval) guns = PlaceGuns(map, rect, f, defenders, Mathf.Clamp(Mathf.CeilToInt(n / Mathf.Max(1f, s.fortifyPawnsPerGun)), 1, 4));
-            if (major && tech >= TechLevel.Medieval) mortars = PlaceMortars(map, rect, f, Mathf.Clamp(Mathf.FloorToInt(n / Mathf.Max(1f, s.fortifyPawnsPerMortar)), 0, 3));
+            if (major && tech >= TechLevel.Medieval) guns = PlaceGuns(map, rect, f, defenders, Mathf.Clamp(Mathf.CeilToInt(s.fortifyScale * n / Mathf.Max(1f, s.fortifyPawnsPerGun)), 1, Mathf.RoundToInt(4 * s.fortifyScale)));
+            if (major && tech >= TechLevel.Medieval) mortars = PlaceMortars(map, rect, f, Mathf.Clamp(Mathf.FloorToInt(s.fortifyScale * n / Mathf.Max(1f, s.fortifyPawnsPerMortar)), 0, Mathf.FloorToInt(3 * s.fortifyScale)));
             // how much is there worth defending (Martin: "very small outposts and outer cabins should often have no static
             // defences. It really depends on the size and the value which is there, and the amount of defenders"):
             // worth = defenders / 8 + stored goods / 10000 + area / 3200. Below 1 a base may be bare: with chance 1 - worth it
@@ -79,7 +79,7 @@ namespace HSKTacticalAI
             bool bare = !major && worth < 1f && Rand.Chance(1f - worth);
             int stripped = 0;
             if (bare) stripped = Strip(map, rect, f);
-            else traps = PlaceTraps(map, rect, f, Mathf.Clamp(Mathf.RoundToInt(n * s.fortifyTrapsPerPawn * Mathf.Min(1f, worth)), major ? 4 : 0, 30));
+            else traps = PlaceTraps(map, rect, f, Mathf.Clamp(Mathf.RoundToInt(s.fortifyScale * n * s.fortifyTrapsPerPawn * Mathf.Min(1f, worth)), major ? 4 : 0, Mathf.RoundToInt(30 * s.fortifyScale)));
             Fortified++;
             LastWhy = f.def.defName + " (" + tech + ", " + n + " defenders, worth " + worth.ToString("0.00") + ", wealth " + wealth.ToString("0") + "): "
                       + (bare ? "no static defences (" + stripped + " removed)" : guns + " crew guns, " + mortars + " mortars, " + traps + " traps");
@@ -122,9 +122,17 @@ namespace HSKTacticalAI
                 (new IntVec3(rect.maxX + 2, 0, rect.CenterCell.z), Rot4.East, IntVec3.East),
                 (new IntVec3(rect.minX - 2, 0, rect.CenterCell.z), Rot4.West, IntVec3.West),
             };
+            // more than one post per side (fortifyScale): a second ring of posts a quarter along each side
+            var order = sides.OrderBy(x => Rand.Value).ToList();
+            if (want > 4)
+                foreach (var sd in sides.OrderBy(x => Rand.Value).ToList())
+                {
+                    IntVec3 along = new IntVec3(sd.outward.z, 0, sd.outward.x) * (Math.Max(rect.Width, rect.Height) / 4);
+                    order.Add((sd.c + (Rand.Bool ? along : -along), sd.rot, sd.outward));
+                }
             int placed = 0;
             var free = new List<Pawn>(defenders);
-            foreach (var side in sides.OrderBy(x => Rand.Value))
+            foreach (var side in order)
             {
                 if (placed >= want) break;
                 // behind the base's own sandbag line on this side if it has one (Martin's screenshot: posts stood in the open
