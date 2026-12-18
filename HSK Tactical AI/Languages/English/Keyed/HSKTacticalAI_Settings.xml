@@ -297,6 +297,12 @@
   <HSKTAI_S_antiTurretEmp_Tip>Raiders carrying EMP grenades close in to throwing distance and EMP your automatic turrets, which then stop firing for up to about a minute. With the raider kit on, Industrial raids bring one EMP grenade per six raiders against such turrets.</HSKTAI_S_antiTurretEmp_Tip>
   <HSKTAI_S_antiTurretLauncherRounds>Against turrets: smoke and EMP rounds from launchers</HSKTAI_S_antiTurretLauncherRounds>
   <HSKTAI_S_antiTurretLauncherRounds_Tip>Raiders with grenade launchers fire smoke or EMP rounds at your automatic turrets from range, switching ammo as needed. With the raider kit on, each launcher man brings 3 smoke and 2 EMP rounds of his own calibre when you have automatic turrets.</HSKTAI_S_antiTurretLauncherRounds_Tip>
+  <HSKTAI_S_antiTurretKitNeedsMemory>Against turrets: kit only once the faction has learned</HSKTAI_S_antiTurretKitNeedsMemory>
+  <HSKTAI_S_antiTurretKitNeedsMemory_Tip>Raids bring EMP grenades, smoke and EMP launcher rounds, HE crew guns and breacher smoke only after an earlier raid of the same faction lost men to your turrets and survivors made it off the map to tell. Off: every raid brings the kit when you have automatic turrets.</HSKTAI_S_antiTurretKitNeedsMemory_Tip>
+  <HSKTAI_S_siegeOnNoWayIn>Siege when there is no way in</HSKTAI_S_siegeOnNoWayIn>
+  <HSKTAI_S_siegeOnNoWayIn_Tip>When a raid loses all its breach teams, or finds no way in and is beaten at your defences, a faction that can besiege falls back to a siege camp out of reach instead of leaving. Not human-wave factions, not dull commanders, and not twice on the same map within half a day.</HSKTAI_S_siegeOnNoWayIn_Tip>
+  <HSKTAI_S_waveTemperament>Human-wave factions</HSKTAI_S_waveTemperament>
+  <HSKTAI_S_waveTemperament_Tip>Savage tribes, ferals and cults (by default TribeSavage, TribeSavageImpid, TribeRoughNeanderthal, Feral, HoraxCult) attack whatever the odds, have no orderly retreat, fight on to heavier losses and never besiege.</HSKTAI_S_waveTemperament_Tip>
   <HSKTAI_S_antiTurretRushers>Against turrets: raiders who rush a stunned turret</HSKTAI_S_antiTurretRushers>
   <HSKTAI_S_antiTurretRushers_Tip>While one of your turrets is stunned by EMP, this many nearby raiders run in and break it, or the power line beside it, in melee. 0: nobody rushes.</HSKTAI_S_antiTurretRushers_Tip>
   <HSKTAI_S_antiTurretShootLine>Against turrets: shoot the power line from out of range</HSKTAI_S_antiTurretShootLine>

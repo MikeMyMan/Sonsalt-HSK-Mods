@@ -44,7 +44,7 @@ namespace HSKTacticalAI
     /// </summary>
     public static class CrewWeapons
     {
-        public static int Teams, Deployed, Abandoned, Waits, Faced, CrewBehind, PackedUp, Wrecked;
+        public static int Teams, Deployed, Abandoned, Waits, Faced, CrewBehind, PackedUp, Wrecked, HeGunsPicked;
         public static string Seen = "";
         private static List<ThingDef> candidates;
 
@@ -70,6 +70,12 @@ namespace HSKTacticalAI
             if (n == 0) return;
             var guns = Candidates().Where(d => d.techLevel <= lord.faction.def.techLevel && ItemSources.Allowed(d)).ToList();
             if (guns.Count == 0) return;
+            // the faction learned of the turrets (survivors): an HE gun (AGS-30 and the like) if the modlist has one
+            if (s.antiTurret && s.antiTurretKitNeedsMemory && FactionMemory.LearnedTurrets(lord, plan))
+            {
+                var he = guns.Where(d => FactionMemory.Explosive(d.building.turretGunDef)).ToList();
+                if (he.Count > 0) { guns = he; plan.capability += "; HE crew gun vs remembered turrets"; HeGunsPicked++; }
+            }
             var pool = people.Where(p => !plan.breachTeam.Contains(p) && p != plan.leader
                                          && (!plan.roleOf.TryGetValue(p, out var r) || r == RaidRole.Rifleman || r == RaidRole.Support || r == RaidRole.Marksman))
                              .OrderByDescending(p => p.skills?.GetSkill(SkillDefOf.Shooting)?.Level ?? 0).ToList();

@@ -170,7 +170,8 @@ namespace HSKTacticalAI
             plan.competenceBase = Combine(plan.techCeiling, plan.leaderIntel);
             if (s.competenceOverride >= 0f) { plan.competenceBase = Mathf.Clamp01(s.competenceOverride); why += ", override"; }
             plan.competence = plan.competenceBase;
-            plan.competenceWhy = tech + " ceiling " + plan.techCeiling.ToString("0.00") + ", " + why + " -> intelligence " + plan.leaderIntel.ToString("0.00");
+            plan.wave = Temperament.IsWave(lord.faction);
+            plan.competenceWhy = (plan.wave ? "human-wave faction, " : "") + tech + " ceiling " + plan.techCeiling.ToString("0.00") + ", " + why + " -> intelligence " + plan.leaderIntel.ToString("0.00");
             // raid memory: survivors told of the traps that downed their comrades - a command that listens watches for them
             var mem = s.raidMemory ? FactionMemory.Read(lord.faction) : null;
             if (mem != null && mem.intel >= s.memoryIntelMin && mem.hitTrap >= 1f && Knows(plan, Doctrine.Memory))
@@ -231,6 +232,7 @@ namespace HSKTacticalAI
         public static bool Knows(AssaultPlan plan, Doctrine d)
         {
             if (plan == null) return true;
+            if (plan.wave && Temperament.WaveSkips(d)) return false;   // human wave: no weighing of odds, no orderly retreat
             Vector2 b = Bands[(int)d];
             return Smooth(b.x, b.y, Of(plan)) > (Enabled ? plan.competenceRoll : OffCompetence);
         }
@@ -299,10 +301,11 @@ namespace HSKTacticalAI
             Mathf.Min(0.95f, 0.95f * Smooth(0.2f, 0.95f, plan == null ? 1f : !Enabled ? OffCompetence : plan.competence) + (plan?.trapMemoryBonus ?? 0f));
 
         /// <summary>Required odds x this: dull commanders attack at worse odds (overconfidence).</summary>
-        public static float OddsFactor(AssaultPlan plan) => Mathf.Lerp(0.55f, 1f, Of(plan));
+        public static float OddsFactor(AssaultPlan plan) => (plan != null && plan.wave ? 0.5f : 1f) * Mathf.Lerp(0.55f, 1f, Of(plan));
 
         /// <summary>Withdrawal thresholds: dull commanders keep going long after the attack has failed.</summary>
-        public static float WithdrawLoss(AssaultPlan plan, float smart, float dull) => Mathf.Lerp(dull, smart, Of(plan));
+        public static float WithdrawLoss(AssaultPlan plan, float smart, float dull) =>
+            plan != null && plan.wave ? Mathf.Min(0.95f, Mathf.Max(dull, smart) + TacticalAIMod.Settings.waveExtraLoss) : Mathf.Lerp(dull, smart, Of(plan));
 
         public static int SyncTimeout(AssaultPlan plan, int ticks) => Mathf.RoundToInt(ticks * Mathf.Lerp(0.5f, 1f, Of(plan)));
 

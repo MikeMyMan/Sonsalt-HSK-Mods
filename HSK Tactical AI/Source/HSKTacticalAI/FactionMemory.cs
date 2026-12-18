@@ -261,6 +261,20 @@ namespace HSKTacticalAI
 
         public static FactionRaidMemory Read(Faction f) => GameComponent_RaidMemory.Instance?.For(f, false);
 
+        /// <summary>
+        /// Has this faction learned of the colony's turrets (Martin 2026-12-18: "the Faction AI needs to learn from previous
+        /// attempts. For this some units need to make it off the map")? Survivors told it (intel from escapees only), the
+        /// turrets downed raiders (hitTurret, half for explosions), and the command listens (Doctrine.Memory). Without it a raid
+        /// brings no anti-turret kit: no EMP grenades, no smoke/EMP launcher rounds, no HE crew gun, no breacher smoke.
+        /// </summary>
+        public static bool LearnedTurrets(Lord lord, AssaultPlan plan)
+        {
+            var s = TacticalAIMod.Settings;
+            if (!s.antiTurretKitNeedsMemory) return true;
+            var m = s.raidMemory && lord?.faction != null ? Read(lord.faction) : null;
+            return m != null && m.intel >= s.memoryIntelMin && m.hitTurret + 0.5f * m.hitExplosion >= 1f && Competence.Knows(plan, Doctrine.Memory);
+        }
+
         // ---------------- during the raid ----------------
 
         /// <summary>A raider of a planned raid went down: remember what did it (once per raider).</summary>
@@ -468,7 +482,7 @@ namespace HSKTacticalAI
         private static readonly Dictionary<ThingDef, bool> explosive = new Dictionary<ThingDef, bool>();
 
         /// <summary>Fires explosive rounds: the verb's projectile, or under CE any projectile of its ammo set.</summary>
-        private static bool Explosive(ThingDef d)
+        internal static bool Explosive(ThingDef d)
         {
             if (explosive.TryGetValue(d, out bool e)) return e;
             e = d.Verbs?.Any(v => (v.defaultProjectile?.projectile?.explosionRadius ?? 0f) > 0f) ?? false;

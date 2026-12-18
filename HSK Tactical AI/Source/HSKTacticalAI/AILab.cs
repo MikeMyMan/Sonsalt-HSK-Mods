@@ -77,7 +77,9 @@ namespace HSKTacticalAI
         public string scenario = "killbox";   // killbox | open
         public float points = 1500f;
         public int seed = 12345;
-        public bool tickSeed = false;           // reseed Rand every tick from seed + tick (Patch_LabTickSeed): frame-rate independent dice
+        public bool tickSeed = false;
+        public bool forceWave = false;          // the raid faction is a human-wave faction (Temperament)
+        public string memoryPreset = "";        // "turrets": the raid faction already remembers turrets (survivors told it) - learned kits           // reseed Rand every tick from seed + tick (Patch_LabTickSeed): frame-rate independent dice
         public int defenders = 5;
         public int defenderShooting = 10;
         public string defenderWeapon = "";
@@ -1722,6 +1724,14 @@ namespace HSKTacticalAI
                 spawnCenter = EntryCell(),
                 forced = true
             };
+            // memory preset: the faction already lost raiders to the turrets, and survivors got home to tell it
+            if (cfg.memoryPreset == "turrets" && GameComponent_RaidMemory.Instance != null)
+            {
+                var mem = GameComponent_RaidMemory.Instance.For(raidFaction, true);
+                mem.intel = Math.Max(mem.intel, 0.6f);
+                mem.hitTurret = Math.Max(mem.hitTurret, 3f);
+                notes += "memoryPreset=turrets ";
+            }
             // same raid (faction pick aside) in every variant of a seed: seed the pawn generation
             Rand.PushState(cfg.seed * 104729 + raidFaction.loadID);
             bool ok;
@@ -2303,6 +2313,10 @@ namespace HSKTacticalAI
                 ["scenario"] = cfg.scenario,
                 ["seed"] = cfg.seed,
                 ["tickSeed"] = cfg.tickSeed,
+                ["wave"] = Temperament.IsWave(raidFaction),
+                ["memoryPreset"] = cfg.memoryPreset,
+                ["siegesInstead"] = AssaultPlanner.SiegesInstead,
+                ["heCrewGuns"] = CrewWeapons.HeGunsPicked,
                 ["tickReseeds"] = Patch_LabTickSeed.Reseeds,
                 ["points"] = cfg.points,
                 ["aiEnabled"] = cfg.aiEnabled,

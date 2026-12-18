@@ -283,10 +283,10 @@ namespace HSKTacticalAI
         }
 
         /// <summary>Kit: against automatic turrets every launcher man whose ammo set has them carries 3 smoke and 2 EMP rounds.</summary>
-        public static void LauncherKit(Lord lord, List<Pawn> pawns)
+        public static void LauncherKit(Lord lord, AssaultPlan plan, List<Pawn> pawns)
         {
             var s = TacticalAIMod.Settings;
-            if (s == null || !s.antiTurret || !s.antiTurretLauncherRounds || !s.equipRaiders || lord?.Map == null) return;
+            if (s == null || !s.antiTurret || !s.antiTurretLauncherRounds || !s.equipRaiders || lord?.Map == null || !FactionMemory.LearnedTurrets(lord, plan)) return;
             if (!lord.Map.listerBuildings.allBuildingsColonist.Any(b => b is Building_Turret t && AutoTurret(t))) return;
             foreach (Pawn p in pawns)
             {
@@ -308,7 +308,7 @@ namespace HSKTacticalAI
         {
             var s = TacticalAIMod.Settings;
             if (s == null || !s.antiTurret || !s.antiTurretEmp || !s.grenadeKit || !s.equipRaiders || lord?.faction == null
-                || lord.faction.def.techLevel < TechLevel.Industrial || !empKitted.Add(lord.loadID)) return;
+                || lord.faction.def.techLevel < TechLevel.Industrial || !FactionMemory.LearnedTurrets(lord, plan) || !empKitted.Add(lord.loadID)) return;
             Map map = lord.Map;
             ThingDef emp = DefDatabase<ThingDef>.GetNamedSilentFail("Weapon_GrenadeEMP");
             if (emp == null || map == null || !map.listerBuildings.allBuildingsColonist.Any(b => b is Building_Turret t && AutoTurret(t) && EmpStunner(t) != null)) return;

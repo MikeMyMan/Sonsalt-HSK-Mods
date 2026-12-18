@@ -192,6 +192,7 @@ namespace HSKTacticalAI
         public string momentumWhy = "";
         public int siegeLordId = -1;         // the siege lord this plan handed its raid to (Momentum.TickSieges)
         public bool siegeEscalated;
+        public bool wave;                   // human-wave faction (Temperament): aggressive, not tactical
 
         // support log (0.5.0, TaiLog): the raid's tag, its Summary lines so far (budget and history), the force scores behind
         // the last ratio, the colony's damage counter when the raid was planned
@@ -443,7 +444,7 @@ namespace HSKTacticalAI
             Grenades.EquipOnce(lord, plan, pawns);
             Grenades.SmokeBreachers(lord, plan);   // after the way in: the breach team exists now
             AntiTurret.EmpKit(lord, plan, pawns);
-            AntiTurret.LauncherKit(lord, pawns);
+            AntiTurret.LauncherKit(lord, plan, pawns);
             GasRaid.Plan(lord, plan, pawns);
             JobGiver_HSKTAI_RaidingParty.Assign(plan, pawns);
             if (plan.saved == null) CheckForceRatioAtPlanning(lord, plan, pawns);
@@ -580,6 +581,31 @@ namespace HSKTacticalAI
 
         /// <summary>May this raid still be turned into a siege? Not if it is a siege's own assault, and not if this faction
         /// converted to a siege on this map within the last 30000 ticks: then it stands off or walks in.</summary>
+        public static int SiegesInstead;
+
+        /// <summary>
+        /// No way in (Martin 2026-12-18: "If the defenses are too strong and the raid has no means to break them or go around
+        /// it, they should retreat and trigger a siege instead"): every breach team lost, or no way in / beaten at the
+        /// defences - a faction that can besiege falls back to a siege camp out of reach (vanilla siege: guards, artillery,
+        /// then the assault) instead of leaving. Not human-wave factions, not dull commands (Doctrine.BreachFallback), not with
+        /// fewer than 4 able raiders, and not twice on a map within 30000 ticks (siege loop guard).
+        /// </summary>
+        internal static bool TrySiegeInstead(Map map, Lord lord, AssaultPlan plan, List<Pawn> alive, string why)
+        {
+            var s = TacticalAIMod.Settings;
+            if (!s.siegeOnNoWayIn || plan.wave || !MaySiege(lord) || !Competence.Knows(plan, Doctrine.BreachFallback)) return false;
+            if (alive.Count(p => p.RaceProps.Humanlike && !p.Downed) < 4) return false;
+            int now = Find.TickManager.TicksGame;
+            float points = Mathf.Max(60f, alive.Sum(p => p.kindDef?.combatPower ?? 50f) * 0.25f);
+            siegeSince[(lord.faction.loadID, map.uniqueID)] = now;   // siege loop guard
+            plan.mode = PlanMode.Siege;
+            plan.capability += "; " + why + " -> falls back to a siege";
+            SiegesInstead++;
+            if (TaiLog.Summary) TaiLog.Raid(plan, why + ": falls back to a siege camp instead of leaving");
+            Convert(lord, plan, new LordJob_Siege(lord.faction, SiegeGuards.SiegeSpot(plan, map), points), why + " -> siege");
+            return true;
+        }
+
         private static bool MaySiege(Lord lord)
         {
             if (lord?.faction == null || !lord.faction.def.canSiege) return false;
@@ -1599,6 +1625,7 @@ namespace HSKTacticalAI
             string reason = why + ", " + (losing ? Mathf.RoundToInt(lost * 100f) + "% lost" : "force " + ratio.ToString("0.00") + " < " + (required * s.commitRatioTolerance).ToString("0.00"));
             plan.capability += "; " + reason + " -> withdraw (not vanilla breaching)";
             var cause = losing ? WithdrawCause.CombatLoss : WithdrawCause.NoWayIn;
+            if (TrySiegeInstead(map, lord, plan, alive, reason)) return;
             if (Competence.PlannedWithdrawal(plan)) { Withdrawal.Begin(map, lord, plan, alive, reason, cause); Log(plan); lord.CurLordToil?.UpdateAllDuties(); }
             else Convert(lord, plan, new LordJob_ExitMapBest(LocomotionUrgency.Jog, false, true), reason, cause);
         }
@@ -2546,6 +2573,7 @@ namespace HSKTacticalAI
                 }
                 // every breach team gone with the walls still standing: nobody else can do it -> withdraw
                 plan.capability += "; all breach teams lost";
+                if (TrySiegeInstead(map, lord, plan, alive, "all breach teams lost")) return false;
                 if (Competence.PlannedWithdrawal(plan)) { Withdrawal.Begin(map, lord, plan, alive, "all breach teams lost", WithdrawCause.CombatLoss); Log(plan); lord.CurLordToil?.UpdateAllDuties(); }
                 else Convert(lord, plan, new LordJob_ExitMapBest(LocomotionUrgency.Jog, false, true), "all breach teams lost", WithdrawCause.CombatLoss);
                 return false;

@@ -116,7 +116,7 @@ namespace HSKTacticalAI
         {
             var s = TacticalAIMod.Settings;
             if (s == null || !s.grenadeKit || !s.equipRaiders || !s.antiTurret || lord?.faction == null || plan.breachTeam.Count == 0
-                || lord.faction.def.techLevel < TechLevel.Industrial || !breacherSmokedLords.Add(lord.loadID)) return;
+                || lord.faction.def.techLevel < TechLevel.Industrial || !FactionMemory.LearnedTurrets(lord, plan) || !breacherSmokedLords.Add(lord.loadID)) return;
             ThingDef smoke = DefDatabase<ThingDef>.GetNamedSilentFail("CE_Weapon_GrenadeSmoke");
             Map map = lord.Map;
             if (smoke == null || map == null
