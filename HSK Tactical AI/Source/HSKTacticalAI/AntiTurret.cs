@@ -584,7 +584,10 @@ namespace HSKTacticalAI
             try
             {
                 AntiTurret.SmokeOrder(pawn, plan);     // approach and the first moments of the assault
-                Job j = AntiTurret.RushJob(pawn, plan) ?? AntiTurret.EmpOrder(pawn, plan);   // stunned turret: run in; EMP carriers close in
+                Job j = AntiTurret.RushJob(pawn, plan) ?? AntiTurret.EmpOrder(pawn, plan);
+                // an order just given (smoke, EMP) is thrown now - this node comes before the throw node, and the cut or
+                // shoot jobs below would otherwise take the thrower until the order expires (Lab emp051: 3 EMP orders, 0 stuns)
+                if (j == null && plan.throwOrders.ContainsKey(pawn)) j = Grenades.TryThrowJob(pawn, plan);   // stunned turret: run in; EMP carriers close in
                 if (j != null) return j;
                 if (plan.phase != PlanPhase.Approach) return null;
                 if ((j = AntiTurret.ShootLineJob(pawn, plan)) != null) return j;

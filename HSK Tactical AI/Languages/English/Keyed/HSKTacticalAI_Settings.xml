@@ -298,7 +298,7 @@
   <HSKTAI_S_antiTurretRushers>Against turrets: raiders who rush a stunned turret</HSKTAI_S_antiTurretRushers>
   <HSKTAI_S_antiTurretRushers_Tip>While one of your turrets is stunned by EMP, this many nearby raiders run in and break it, or the power line beside it, in melee. 0: nobody rushes.</HSKTAI_S_antiTurretRushers_Tip>
   <HSKTAI_S_antiTurretShootLine>Against turrets: shoot the power line from out of range</HSKTAI_S_antiTurretShootLine>
-  <HSKTAI_S_antiTurretShootLine_Tip>Support gunners and marksmen who stand outside every turret's range shoot at an exposed piece of a turret's power line they can hit.</HSKTAI_S_antiTurretShootLine_Tip>
+  <HSKTAI_S_antiTurretShootLine_Tip>Support gunners and marksmen who stand outside every turret's range shoot at an exposed piece of a turret's power line they can hit. Off by default: in tests the shots did no damage to the line.</HSKTAI_S_antiTurretShootLine_Tip>
   <HSKTAI_S_outworksFirst>Outworks first (riflemen)</HSKTAI_S_outworksFirst>
   <HSKTAI_S_outworksFirst_Tip>The base of fire shoots at turrets outside your walls before the assault, and the assault waits for it. Off by default: in tests rifle fire hit the sandbags around the turrets and did not silence them, while the raid waited in their fire.</HSKTAI_S_outworksFirst_Tip>
   <HSKTAI_S_outworksHoldTicks>Outworks first: the assault waits at most</HSKTAI_S_outworksHoldTicks>
