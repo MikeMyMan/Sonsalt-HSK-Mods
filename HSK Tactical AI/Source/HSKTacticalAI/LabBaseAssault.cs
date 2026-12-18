@@ -185,7 +185,7 @@ namespace HSKTacticalAI
                 Pawn p = i < existing.Count ? existing[i] : PawnGenerator.GeneratePawn(PawnKindDefOf.Colonist, Faction.OfPlayer);
                 if (!p.Spawned) GenSpawn.Spawn(p, CellFinder.RandomClosewalkCellNear(edge, map, 6), map);
                 else p.Position = CellFinder.RandomClosewalkCellNear(edge, map, 6);
-                Arm(p, cfg.defenderTier);
+                Arm(p, cfg.defenderTier, i);
                 squad.Add(p);
             }
             notes += "squad=" + squad.Count + " at " + edge + " tier=" + (cfg.defenderTier ?? "") + " ";
@@ -198,16 +198,18 @@ namespace HSKTacticalAI
             ["spacer"] = (new[] { "Gun_ChargeRifle", "Gun_AssaultRifle" }, new[] { "Apparel_PowerArmor", "Apparel_PowerArmorHelmet" }),
         };
 
-        private static void Arm(Pawn p, string tier)
+        private static void Arm(Pawn p, string tier, int index)
         {
             if (!Kit.TryGetValue(string.IsNullOrEmpty(tier) ? "industrial" : tier, out var kit)) kit = Kit["industrial"];
-            ThingDef gun = kit.guns.Select(n => DefDatabase<ThingDef>.GetNamedSilentFail(n)).FirstOrDefault(d => d != null);
+            // a mixed squad of the tier's own guns (Martin: "they all have the exact same weapon ... different units should have
+            // different weapons"): riflemen, a machine gunner, a marksman, a close-quarters man, in turn; the kit list is the fallback
+            ThingDef gun = PickGun(tier, index) ?? kit.guns.Select(n => DefDatabase<ThingDef>.GetNamedSilentFail(n)).FirstOrDefault(d => d != null);
             if (gun != null)
             {
                 p.equipment?.DestroyAllEquipment();
                 var g = (ThingWithComps)ThingMaker.MakeThing(gun, gun.MadeFromStuff ? GenStuff.DefaultStuffFor(gun) : null);
                 p.equipment?.AddEquipment(g);
-                GameComponent_AILab.GiveCEAmmo(p, g, 240);
+                GameComponent_AILab.GiveCEAmmo(p, g, Math.Max(120, MagSize(gun) * 6));   // six magazines
             }
             foreach (string a in kit.apparel)
             {
@@ -220,6 +222,43 @@ namespace HSKTacticalAI
             if (shoot != null && !shoot.TotallyDisabled) shoot.Level = Math.Max(shoot.Level, 10);
         }
 
+        private static readonly Dictionary<TechLevel, Dictionary<string, List<ThingDef>>> pools = new Dictionary<TechLevel, Dictionary<string, List<ThingDef>>>();
+        private static readonly string[] roleOrder = { "rifle", "rifle", "mg", "marksman", "cqb", "rifle" };
+
+        private static int MagSize(ThingDef gun)
+        {
+            var props = gun.comps?.FirstOrDefault(c => c.GetType().Name == "CompProperties_AmmoUser");
+            object m = props?.GetType().GetField("magazineSize")?.GetValue(props);
+            return m == null ? 0 : Convert.ToInt32(m);
+        }
+
+        /// <summary>The tier's ordinary guns by role (no launchers, grenades, flamers, unique or relic weapons), one per pawn in turn.</summary>
+        private static ThingDef PickGun(string tier, int index)
+        {
+            TechLevel tl = string.Equals(tier, "spacer", StringComparison.OrdinalIgnoreCase) ? TechLevel.Spacer
+                         : string.Equals(tier, "medieval", StringComparison.OrdinalIgnoreCase) ? TechLevel.Medieval : TechLevel.Industrial;
+            if (!pools.TryGetValue(tl, out var pool))
+            {
+                pool = new Dictionary<string, List<ThingDef>> { ["rifle"] = new List<ThingDef>(), ["mg"] = new List<ThingDef>(), ["marksman"] = new List<ThingDef>(), ["cqb"] = new List<ThingDef>() };
+                string[] bad = { "Grenade", "Launcher", "Rocket", "RPG", "Mortar", "Flame", "Incendiary", "Unique", "Relic", "Turret", "Inferno", "Doomsday", "Triple" };
+                foreach (ThingDef d in DefDatabase<ThingDef>.AllDefs)
+                {
+                    if (!d.IsRangedWeapon || d.techLevel != tl || d.destroyOnDrop || d.Verbs.NullOrEmpty() || d.weaponTags.NullOrEmpty()) continue;
+                    if (bad.Any(b => d.defName.IndexOf(b, StringComparison.OrdinalIgnoreCase) >= 0)) continue;
+                    if (tl >= TechLevel.Industrial && MagSize(d) <= 0) continue;   // CE guns with a magazine only
+                    VerbProperties v = d.Verbs[0];
+                    if (v.defaultProjectile?.projectile?.explosionRadius > 0f) continue;
+                    float mass = d.GetStatValueAbstract(StatDefOf.Mass);
+                    string role = v.burstShotCount >= 6 && mass >= 6f ? "mg" : v.range >= 50f && v.burstShotCount <= 1 ? "marksman" : v.range <= 22f ? "cqb" : "rifle";
+                    pool[role].Add(d);
+                }
+                pools[tl] = pool;
+            }
+            string want = roleOrder[index % roleOrder.Length];
+            var list = pool[want].Count > 0 ? pool[want] : pool["rifle"].Count > 0 ? pool["rifle"] : pool.Values.SelectMany(x => x).ToList();
+            if (list.Count == 0) return null;
+            return list[Rand.RangeSeeded(0, list.Count, AILab.Config.seed * 977 + index * 31)];
+        }
         /// <summary>CE: a magazine's worth of the gun's first ammo, several times over, in the pack.</summary>
         private static void LabAmmo(Pawn p, ThingWithComps gun)
         {
