@@ -2410,6 +2410,8 @@ namespace HSKTacticalAI
                 ["reinforceWaves"] = Reinforcements.Waves,
                 ["mortarAmmoPicks"] = MortarAmmo.Picks,
                 ["siegeHarmRollsHeld"] = SiegeDigIn.HarmRollsHeld,
+                ["siegeCampMovedBack"] = SiegeCampDepth.MovedBack,
+                ["siegeCampWhy"] = SiegeCampDepth.LastWhy,
                 ["siegeClockHeld"] = SiegeDigIn.ClockHeld,
                 ["siegeLossesHeld"] = SiegeDigIn.LossesHeld,
                 ["siegeArtilleryWrecked"] = SiegeDigIn.ArtilleryWrecked,
