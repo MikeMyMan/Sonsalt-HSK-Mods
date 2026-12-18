@@ -51,7 +51,13 @@ namespace HSKTacticalAI
             // one picture of the base (the game window only) once it stands: <runId>.png beside the result
             if (state == State.Running && shot >= 0 && Find.TickManager.TicksGame - startTick >= 120)
             {
-                if (shot == 0) { Find.CameraDriver.SetRootPosAndSize(baseCenter.ToVector3Shifted(), 38f); Find.TickManager.CurTimeSpeed = TimeSpeed.Paused; }
+                if (shot == 0)
+                {
+                    foreach (Window w in Find.WindowStack.Windows.ToList()) Find.WindowStack.TryRemove(w, false);   // the debug log and the like
+                    map.fogGrid.ClearAllFog();
+                    Find.CameraDriver.SetRootPosAndSize(baseCenter.ToVector3Shifted(), 30f);
+                    Find.TickManager.CurTimeSpeed = TimeSpeed.Paused;
+                }
                 if (++shot == 20)
                 {
                     try { Directory.CreateDirectory(AILab.Config.outDir); ScreenCapture.CaptureScreenshot(Path.Combine(AILab.Config.outDir, AILab.Config.runId + ".png")); }
