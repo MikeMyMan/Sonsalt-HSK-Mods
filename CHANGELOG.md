@@ -159,6 +159,7 @@ When you attack a faction's settlement or outpost, the defenders now fight it as
   - Extra mortars matched to the faction's tech level: catapults, mortars, howitzers.
   - Traps on the approaches.
   - Crew guns and extra mortars go only into proper settlements with 8 or more defenders.
+- **Fortification scale:** a setting, default 1.5x: up to 6 crew guns, 4 extra mortars and 45 traps, with a second ring of gun posts in big bases.
 - **Small outposts and cabins:** they are often bare, depending on their defenders, the goods stored there and their size.
 - **Guns stay manned:** a fallen gunner is replaced by the nearest defender.
 - **Posts behind cover:** defenders take posts behind sandbags and walls on the side facing you. Short guns and melee
