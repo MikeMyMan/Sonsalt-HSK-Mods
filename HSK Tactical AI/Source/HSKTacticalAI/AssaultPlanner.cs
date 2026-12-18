@@ -193,6 +193,7 @@ namespace HSKTacticalAI
         public int siegeLordId = -1;         // the siege lord this plan handed its raid to (Momentum.TickSieges)
         public bool siegeEscalated;
         public bool wave;
+        public bool scoutCalled; public int scoutCallArrives = -1;   // ScoutCall: the scouts called the main raid
         public int reinforceWaves, reinforceTick = -1, reinforceCheckTick = -100000;   // reinforcement waves (Reinforcements)
         public float reinforcePoints, reinforceBasePoints;
         public readonly List<Pawn> reinforcePending = new List<Pawn>();   // in drop pods, not yet on the map                   // human-wave faction (Temperament): aggressive, not tactical

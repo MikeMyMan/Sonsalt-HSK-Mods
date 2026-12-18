@@ -21,6 +21,7 @@ namespace HSKTacticalAI
     {
         public int raids, lastRaidTick = -1, lastDecayTick = -1;
         public float intel;                                          // 0..1, only from survivors
+        public float scoutedTurrets;                                 // turrets the faction's scouts reported (ScoutCall)
         public float failWalk, failBreach, failSiege, failStandoff;  // 0..1 per approach
         public float hitTurret, hitTrap, hitExplosion, hitMelee, hitLongRange, hitShot;   // raiders downed, by cause
         public float defArmour;                                      // colonists' mean sharp armour (last seen)
@@ -45,6 +46,7 @@ namespace HSKTacticalAI
             Scribe_Values.Look(ref lastRaidTick, "lastRaidTick", -1);
             Scribe_Values.Look(ref lastDecayTick, "lastDecayTick", -1);
             Scribe_Values.Look(ref intel, "intel");
+            Scribe_Values.Look(ref scoutedTurrets, "scoutedTurrets");
             Scribe_Values.Look(ref failWalk, "failWalk");
             Scribe_Values.Look(ref failBreach, "failBreach");
             Scribe_Values.Look(ref failSiege, "failSiege");
@@ -66,7 +68,7 @@ namespace HSKTacticalAI
             float days = (now - lastDecayTick) / (float)GenDate.TicksPerDay;
             if (days <= 0f) return;
             float f = Mathf.Pow(0.5f, days / Mathf.Max(1f, TacticalAIMod.Settings.memoryHalfLifeDays));
-            intel *= f; failWalk *= f; failBreach *= f; failSiege *= f; failStandoff *= f; escalation *= f;
+            intel *= f; scoutedTurrets *= f; failWalk *= f; failBreach *= f; failSiege *= f; failStandoff *= f; escalation *= f;
             hitTurret *= f; hitTrap *= f; hitExplosion *= f; hitMelee *= f; hitLongRange *= f; hitShot *= f;
             lastDecayTick = now;
         }
@@ -160,7 +162,7 @@ namespace HSKTacticalAI
             Competence.ResetForNewGame();
             BreachKit.equippedLords.Clear(); BreachKit.meansChecked.Clear(); BreachKit.gearOf.Clear();
             Grenades.equippedLords.Clear(); Grenades.shieldKitted.Clear(); Grenades.lastThrow.Clear(); Grenades.breacherSmokedLords.Clear();
-            AntiTurret.ResetForGame(); Outworks.seenTurrets.Clear(); SiegeDigIn.ResetForGame();
+            AntiTurret.ResetForGame(); Outworks.seenTurrets.Clear(); SiegeDigIn.ResetForGame(); ScoutCall.calledUntil.Clear();
             GasRaid.kitted.Clear();
             RaidIntel.pending.Clear(); RaidIntel.scaled.Clear(); RaidIntel.byLord.Clear(); RaidIntel.noDefendersSince.Clear();
             Operations.chosen.Clear(); Operations.split.Clear();
@@ -273,7 +275,7 @@ namespace HSKTacticalAI
             var s = TacticalAIMod.Settings;
             if (!s.antiTurretKitNeedsMemory) return true;
             var m = s.raidMemory && lord?.faction != null ? Read(lord.faction) : null;
-            return m != null && m.intel >= s.memoryIntelMin && m.hitTurret + 0.5f * m.hitExplosion >= 1f && Competence.Knows(plan, Doctrine.Memory);
+            return m != null && m.intel >= s.memoryIntelMin && (m.hitTurret + 0.5f * m.hitExplosion >= 1f || m.scoutedTurrets >= 1f) && Competence.Knows(plan, Doctrine.Memory);
         }
 
         // ---------------- during the raid ----------------

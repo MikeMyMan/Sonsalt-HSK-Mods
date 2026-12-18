@@ -37,6 +37,7 @@ namespace HSKTacticalAI
         {
             var s = TacticalAIMod.Settings;
             why = "assault";
+            if (ScoutCall.IsCalledRaid(lord.faction)) { why = "called in by its scouts"; return RaidGoal.Assault; }
             if (!string.IsNullOrEmpty(s.raidGoalOverride))   // AI Lab only
             {
                 why = "override";
@@ -166,11 +167,14 @@ namespace HSKTacticalAI
                 else if (atPost && now % 180 < 60) plan.observedTicks += 60;
                 if (AssaultPlanner.LostShare(lord, plan) > 0f) { Leave(map, lord, plan, alive, "lost a man", WithdrawCause.CombatLoss); return; }
                 if (harmed) { Leave(map, lord, plan, alive, "seen - breaking contact"); return; }
+                // the raid is called: wait at the posts for it, then go home with the report
+                if (plan.scoutCalled) { if (now >= plan.scoutCallArrives) Leave(map, lord, plan, alive, "called the raid, it is here"); return; }
                 // errand done. Pressing on (Momentum, 0.5.0): nobody has troubled them - if they are strong enough they attack
                 // instead of going home; if not, they leave as before
                 if (plan.observedTicks >= s.scoutObserveTicks || now > plan.goalEndTick)
                 {
                     if (Momentum.TryEscalate(map, lord, plan, alive, now, atOnce: true)) return;
+                    if (plan.observedTicks >= s.scoutObserveTicks && ScoutCall.TryCall(map, lord, plan, alive, now)) return;   // seen enough, unharmed: call the raid
                     Leave(map, lord, plan, alive, plan.observedTicks >= s.scoutObserveTicks ? "seen enough (" + plan.observedTicks + " ticks)" : "out of time");
                 }
                 return;

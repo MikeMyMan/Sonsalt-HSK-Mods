@@ -18,6 +18,7 @@
   <HSKTAI_M_Competence>{0}: tactical competence {1} ({2})</HSKTAI_M_Competence>
   <HSKTAI_M_LeaderLost>{0} lost its leader {1}: tactical competence {2} -> {3}</HSKTAI_M_LeaderLost>
   <HSKTAI_M_Reinforcements>{0}: {1} more raiders arrive - their commander {2} called them in.</HSKTAI_M_Reinforcements>
+  <HSKTAI_M_ScoutsCall>{0}: their scouts have seen enough - {1} calls in the main raid.</HSKTAI_M_ScoutsCall>
   <HSKTAI_M_Memory>{0} remember {1}.</HSKTAI_M_Memory>
   <HSKTAI_M_MemoryBrings>{0} remember {1}: this raid brings {2}.</HSKTAI_M_MemoryBrings>
 

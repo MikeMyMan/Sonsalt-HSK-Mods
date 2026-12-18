@@ -315,6 +315,12 @@
   <HSKTAI_S_siegeMaxDays_Tip>After this many days the siege's own clock counts again (vanilla: an assault after 1.5 to 3 days).</HSKTAI_S_siegeMaxDays_Tip>
   <HSKTAI_S_breachHoldTicks>Breach into a killing ground: wait at the opening up to</HSKTAI_S_breachHoldTicks>
   <HSKTAI_S_breachHoldTicks_Tip>If the inside of a breach lies under heavy fire from your defenders, the raiders hold at the opening instead of running in: they shoot through the gap and throw a frag and smoke volley through it every 10 seconds. They go in when the fire there drops, or after this long. Human waves and dull commanders go straight in. 0: never wait.</HSKTAI_S_breachHoldTicks_Tip>
+  <HSKTAI_S_scoutCallIn>Scouts call in the raid</HSKTAI_S_scoutCallIn>
+  <HSKTAI_S_scoutCallIn_Tip>A scouting party that watches your base long enough without being hurt or losing a man calls in the main raid instead of going home: sized against the defence it measured, bringing the kit for what it saw (turrets), siege or assault as its planner decides. It arrives about 25 seconds later (drop pods for Spacer factions). Drive the scouts off and no raid follows. Tribes have no way to call.</HSKTAI_S_scoutCallIn_Tip>
+  <HSKTAI_S_scoutCallRatio>Scouts: raid size against an open base (x its defence)</HSKTAI_S_scoutCallRatio>
+  <HSKTAI_S_scoutCallRatio_Tip>The called raid is this many times as strong as the defence the scouts measured (colonists who can fight, their gear, ready turrets, cover).</HSKTAI_S_scoutCallRatio_Tip>
+  <HSKTAI_S_scoutCallFortifiedRatio>Scouts: raid size against a fortified base</HSKTAI_S_scoutCallFortifiedRatio>
+  <HSKTAI_S_scoutCallFortifiedRatio_Tip>The same against a fortified base: 2 or more ready turrets, or walls around it.</HSKTAI_S_scoutCallFortifiedRatio_Tip>
   <HSKTAI_S_reinforcements>Reinforcement waves</HSKTAI_S_reinforcements>
   <HSKTAI_S_reinforcements_Tip>A raid of an Industrial or better faction whose commander is alive and with the raid calls in more men when it sees a chance: the odds are close, or your defenders are falling. Spacer factions and up drop them in by pod beside the raid, others walk in from the raid's edge. No new waves once the commander is down, dead or gone.</HSKTAI_S_reinforcements_Tip>
   <HSKTAI_S_reinforceMaxWaves>Reinforcements: most waves per raid</HSKTAI_S_reinforceMaxWaves>
