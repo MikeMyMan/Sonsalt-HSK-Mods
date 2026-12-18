@@ -1753,6 +1753,10 @@ namespace HSKTacticalAI
                 Thing t = ThingMaker.MakeThing(ammo);
                 t.stackCount = count;
                 p.inventory.innerContainer.TryAdd(t);
+                // and a full magazine: a CE gun made by ThingMaker starts empty, and a drafted pawn under orders did not
+                // reload it - Lab colonists and the assaultbase squad fired almost nothing (2026-12-18 shot counter: 0 / 9)
+                try { comp.GetType().GetMethod("ResetAmmoCount")?.Invoke(comp, new object[] { ammo }); }
+                catch (Exception e) { TaiLog.Caught("AILab.GiveCEAmmo (fill magazine)", e); }
                 return;
             }
         }
@@ -2227,6 +2231,8 @@ namespace HSKTacticalAI
                 || raiders.Any(r => r.Spawned && (r.MentalStateDef == MentalStateDefOf.PanicFlee || r.GetLord()?.CurLordToil is LordToil_PanicFlee))))
                 withdrawStartTick = now - raidStartTick;
             if ((now - raidStartTick) % 300 == 0) Snapshot(now, tm);
+            if ((now - raidStartTick) % 1500 == 0)
+                TaiLog.Lab("shots t=" + (now - raidStartTick) + ": raiders " + LabShots.HostileShots + ", colony " + LabShots.PlayerShots + " | raiders: " + LabShots.Readout(raiders.Take(8)));
             if (firstBreachTick < 0 && (now - raidStartTick) % 30 == 0 && BarrierCount() < barriersAtStart) firstBreachTick = now - raidStartTick;
             int defendersActive = 0;
             foreach (Pawn d in defenders)
@@ -2807,6 +2813,9 @@ namespace HSKTacticalAI
                 ["raiderProneTicks"] = raiderProneTicks,
                 ["raiderSuppressedTicks"] = raiderSuppressedTicks,
                 ["raiderHunkerTicks"] = raiderHunkerTicks,
+                ["raiderShots"] = LabShots.HostileShots,
+                ["approachSnapShots"] = JobGiver_HSKTAI_Approach.ApproachSnapShots,
+                ["colonyShots"] = LabShots.PlayerShots,
                 ["shieldHpLost"] = raiders.Sum(r => r.apparel?.WornApparel.Where(a => ShieldWall.IsBodyShield(a.def)).Sum(a => a.MaxHitPoints - a.HitPoints) ?? 0),
                 ["raidersWithShield"] = raiders.Count(ShieldWall.HasBodyShield),
                 ["defendersWithShield"] = defenders.Count(d => d.apparel?.WornApparel.Any(a => a.GetType().Name == "Apparel_Shield") ?? false),

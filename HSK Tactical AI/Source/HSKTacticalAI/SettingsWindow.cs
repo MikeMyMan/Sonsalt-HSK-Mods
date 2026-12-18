@@ -135,6 +135,8 @@ namespace HSKTacticalAI
             Check("proneVisual", "posture");
             Check("proneLabel", "posture");
             Num("proneSuppressionLevel", 1f, 10f, 1, "x", 1f, "posture");
+            Check("approachSnapShots");
+            Num("approachSnapTicks", 60f, 600f, 0, " ticks", 1f, "approachSnapShots");
             Check("runAndGunByRole");
             Check("nolbRescueFilter");
 

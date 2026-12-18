@@ -98,6 +98,7 @@ namespace HSKTacticalAI
                 if ((now - startTick) % 2000 == 0 && squad.Count > 0)
                 {
                     var up = squad.Where(p => p.Spawned && !p.Downed && !p.Dead).ToList();
+                    TaiLog.Lab("assaultbase shots t=" + (now - startTick) + ": squad " + LabShots.PlayerShots + ", defenders " + LabShots.HostileShots + " | squad: " + LabShots.Readout(squad));
                     if (enemy != null) TaiLog.Lab("assaultbase guns t=" + (now - startTick) + ": " + CrewKeeper.Readout(map, enemy));
                     TaiLog.Lab("assaultbase t=" + (now - startTick) + ": squad " + up.Count + " up, mean dist to base " + (up.Count > 0 ? up.Average(p => p.Position.DistanceTo(baseCenter)).ToString("0") : "-")
                                + ", jobs " + string.Join(",", up.Select(p => p.CurJobDef?.defName ?? "none").GroupBy(x => x).Select(g => g.Key + "x" + g.Count()))
@@ -201,7 +202,7 @@ namespace HSKTacticalAI
                 p.equipment?.DestroyAllEquipment();
                 var g = (ThingWithComps)ThingMaker.MakeThing(gun, gun.MadeFromStuff ? GenStuff.DefaultStuffFor(gun) : null);
                 p.equipment?.AddEquipment(g);
-                LabAmmo(p, g);
+                GameComponent_AILab.GiveCEAmmo(p, g, 240);
             }
             foreach (string a in kit.apparel)
             {
@@ -233,6 +234,8 @@ namespace HSKTacticalAI
                 if (p.Dead || p.Downed || !p.Spawned || p.drafter == null) continue;
                 if (!p.Drafted) p.drafter.Drafted = true;
                 if (p.CurJobDef == JobDefOf.AttackStatic || p.stances?.curStance is Stance_Busy) continue;
+                if (p.CurJobDef?.defName.IndexOf("Reload", StringComparison.OrdinalIgnoreCase) >= 0) continue;   // never cut a reload short
+                if (TryReload(p)) continue;
                 Verb v = p.equipment?.PrimaryEq?.PrimaryVerb;
                 Pawn target = null;
                 if (v != null && !v.IsMeleeAttack)
@@ -265,6 +268,22 @@ namespace HSKTacticalAI
                 IntVec3 near = CellFinder.StandableCellNear(goal, map, 12f, c => p.CanReach(c, PathEndMode.OnCell, Danger.Deadly));
                 if (near.IsValid) p.jobs.TryTakeOrderedJob(JobMaker.MakeJob(JobDefOf.Goto, near));
             }
+        }
+
+        /// <summary>An empty CE magazine with ammo in the pack: start CE's own reload (the script's orders kept cutting it off).</summary>
+        private static bool TryReload(Pawn p)
+        {
+            ThingWithComps gun = p.equipment?.Primary;
+            if (gun == null) return false;
+            foreach (var comp in gun.AllComps)
+            {
+                if (comp.GetType().Name != "CompAmmoUser") continue;
+                object cur = comp.GetType().GetProperty("CurMagCount")?.GetValue(comp);
+                if (cur == null || Convert.ToInt32(cur) > 0) return false;
+                comp.GetType().GetMethod("TryStartReload")?.Invoke(comp, null);
+                return p.CurJobDef?.defName.IndexOf("Reload", StringComparison.OrdinalIgnoreCase) >= 0;
+            }
+            return false;
         }
 
         // ---------------- measuring ----------------
@@ -317,6 +336,8 @@ namespace HSKTacticalAI
                 ["crewsReplaced"] = CrewKeeper.Replaced,
                 ["gunsLoadedAtStart"] = CrewKeeper.Loaded,
                 ["gunReloads"] = CrewKeeper.Reloads,
+                ["squadShots"] = LabShots.PlayerShots,
+                ["defenderShots"] = LabShots.HostileShots,
                 ["defenderProneEvents"] = Posture.DefenderProneEvents,
                 ["proneEventsAll"] = Posture.ProneEvents,
                 ["ammoStacksPlaced"] = BaseFortify.AmmoStacks,
