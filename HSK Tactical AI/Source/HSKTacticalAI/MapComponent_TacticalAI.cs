@@ -29,6 +29,7 @@ namespace HSKTacticalAI
             if (map.IsHashIntervalTick(30 * Adaptive.Load)) { t = Perf.Start(); Posture.Tick(map); Perf.Stop("tick.posture", t); }
             if (map.IsHashIntervalTick(60)) RunAndGunCompat.Tick(map);
             if (map.IsHashIntervalTick(60)) SiegeCaravan.Tick(map);
+            if (map.IsHashIntervalTick(250)) CrewKeeper.Tick(map);   // NPC bases keep their crew weapons manned
             if (map.IsHashIntervalTick(60)) CoverCarry.Tick(map);
             if (map.IsHashIntervalTick(60)) { t = Perf.Start(); Contact.Tick(map); Perf.Stop("tick.contact", t); }
             // raid memory: a raid whose members are all dead, downed or gone writes what its faction learned

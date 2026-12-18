@@ -189,6 +189,66 @@ namespace HSKTacticalAI
         }
     }
 
+    /// <summary>
+    /// Keep the base's crew weapons manned: every 250 ticks, on a map where a hostile faction defends its base
+    /// (LordJob_DefendBase), each of its mannable guns (crew-gun posts and mortars, vanilla's or ours) whose gunner is
+    /// gone, down or no longer at it gets the nearest able defender within 30 cells as its new gunner (out of the
+    /// defending lord, into his own ManTurrets lord, as vanilla mans its mortars). At most half the able defenders are
+    /// tied to guns, so posts are never emptied for them.
+    /// </summary>
+    public static class CrewKeeper
+    {
+        public static int Replaced;
+
+        public static void Tick(Map map)
+        {
+            var s = TacticalAIMod.Settings;
+            if (s == null || !s.baseFortify) return;
+            foreach (Lord lord in map.lordManager.lords.ToList())
+            {
+                if (!(lord.LordJob is LordJob_DefendBase) || lord.faction == null || !lord.faction.HostileTo(Faction.OfPlayer)) continue;
+                try { Keep(map, lord); } catch (Exception e) { TaiLog.Caught("CrewKeeper", e); }
+            }
+        }
+
+        private static void Keep(Map map, Lord defend)
+        {
+            Faction f = defend.faction;
+            var guns = map.listerBuildings.allBuildingsNonColonist.Where(b => b.Faction == f && b is Building_Turret && b.TryGetComp<CompMannable>() != null && !b.Destroyed).ToList();
+            if (guns.Count == 0) return;
+            var crewed = new HashSet<Thing>();
+            int crewCount = 0;
+            foreach (Lord l in map.lordManager.lords)
+            {
+                if (l.faction != f || !(l.LordJob is LordJob_ManTurrets)) continue;
+                foreach (Pawn p in l.ownedPawns)
+                {
+                    if (p.Dead || p.Downed || !p.Spawned) continue;
+                    crewCount++;
+                    Thing g = guns.Where(x => x.Position.DistanceTo(p.Position) <= 6f).OrderBy(x => x.Position.DistanceToSquared(p.Position)).FirstOrDefault();
+                    if (g != null) crewed.Add(g);
+                }
+            }
+            var able = defend.ownedPawns.Where(p => p.Spawned && !p.Downed && !p.Dead && !p.InMentalState && p.RaceProps.Humanlike && !p.WorkTagIsDisabled(WorkTags.Violent)).ToList();
+            int free = able.Count;
+            foreach (Thing g in guns)
+            {
+                if (crewed.Contains(g)) continue;
+                if ((crewCount + 1) * 2 > crewCount + free) break;   // at most half the able defenders on guns
+                Pawn crew = able.Where(p => p.Position.DistanceTo(g.Position) <= 30f && p.CanReach(g, PathEndMode.InteractionCell, Danger.Deadly))
+                                .OrderBy(p => p.Position.DistanceToSquared(g.Position)).FirstOrDefault();
+                if (crew == null) continue;
+                able.Remove(crew);
+                free--;
+                crewCount++;
+                defend.RemovePawn(crew);
+                LordMaker.MakeNewLord(f, new LordJob_ManTurrets(), map, new[] { crew });
+                Replaced++;
+                if (TaiLog.Summary) TaiLog.Msg(f.Name + ": " + crew.LabelShort + " takes over the unmanned " + g.LabelShort);
+            }
+        }
+    }
+
     [HarmonyPatch(typeof(SymbolResolver_Settlement), nameof(SymbolResolver_Settlement.Resolve))]
     public static class Patch_FortifyNote
     {
