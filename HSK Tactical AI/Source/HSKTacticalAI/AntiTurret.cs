@@ -65,7 +65,7 @@ namespace HSKTacticalAI
 
         public static int GrenadeOrders, CrewOrders, BreacherShots, SmokeOrders, BurnOrders;
         /// <summary>Lab diagnostics: why smoke / fire orders were not given (carrier busy, no target in reach, no throw position).</summary>
-        public static int SmokeNoTarget, SmokeNoPos, BurnNoTarget, BurnNoPos;
+        public static int SmokeNoTarget, SmokeNoPos, BurnNoTarget, BurnNoPos, SmokeScreens;
 
         /// <summary>A covered throw position, else - when the thrower already stands within throw range - his own cell.</summary>
         private static bool OrderThrow(Pawn pawn, AssaultPlan plan, Thing item, IntVec3 aim, bool smoke)
@@ -100,13 +100,26 @@ namespace HSKTacticalAI
             bool breacher = plan.breachTeam.Contains(pawn);
             if (!breacher && plan.turretSmokeTick >= 0 && now - plan.turretSmokeTick < 300) return;
             float reach = Grenades.Range(smoke);
-            Building_Turret target = Threats(pawn.Map, plan)
-                .Where(t => AutoTurret(t) && (!smokedTick.TryGetValue(t, out int last) || now - last >= 900)
-                            && (breacher ? t.Position.DistanceTo(pawn.Position) <= Math.Min(reach, Outworks.Range(t))
-                                         : t.Position.DistanceTo(pawn.Position) <= 35f))
+            // a turret that can hit him now (in its range); the game blocks the shot when any cell of the line of fire is
+            // smoked, so out of throw reach of the turret the cloud goes onto that line a few cells ahead of him
+            Map map = pawn.Map;
+            Building_Turret target = Threats(map, plan)
+                .Where(t => AutoTurret(t) && (!smokedTick.TryGetValue(t, out int last) || now - last >= 600)
+                            && t.Position.DistanceTo(pawn.Position) <= Outworks.Range(t) + 2f)
                 .OrderBy(t => t.Position.DistanceToSquared(pawn.Position)).FirstOrDefault();
             if (target == null) { SmokeNoTarget++; return; }
-            if (!OrderThrow(pawn, plan, smoke, target.Position, true)) { SmokeNoPos++; return; }
+            IntVec3 aim = target.Position;
+            float dist = target.Position.DistanceTo(pawn.Position);
+            if (dist > reach)
+            {
+                Vector3 dir = (target.Position - pawn.Position).ToVector3().normalized;
+                float ahead = Math.Min(reach * 0.8f, 6f);
+                aim = (pawn.Position.ToVector3Shifted() + dir * ahead).ToIntVec3();
+                if (!aim.InBounds(map) || aim.Impassable(map)) aim = (pawn.Position.ToVector3Shifted() + dir * 3f).ToIntVec3();
+                if (!aim.InBounds(map) || aim.Impassable(map)) { SmokeNoPos++; return; }
+                SmokeScreens++;
+            }
+            if (!OrderThrow(pawn, plan, smoke, aim, true)) { SmokeNoPos++; return; }
             smokedTick[target] = now;
             plan.turretSmokeTick = now;
             SmokeOrders++;

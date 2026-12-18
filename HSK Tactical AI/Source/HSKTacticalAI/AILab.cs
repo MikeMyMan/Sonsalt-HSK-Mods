@@ -2378,6 +2378,7 @@ namespace HSKTacticalAI
                 ["turretSmokeOrders"] = AntiTurret.SmokeOrders,
                 ["turretBurnOrders"] = AntiTurret.BurnOrders,
                 ["breacherSmokesGiven"] = Grenades.BreacherSmokesGiven,
+                ["turretSmokeScreens"] = AntiTurret.SmokeScreens,
                 ["turretSmokeMiss"] = "noTarget " + AntiTurret.SmokeNoTarget + ", noPos " + AntiTurret.SmokeNoPos + "; burn noTarget " + AntiTurret.BurnNoTarget + ", noPos " + AntiTurret.BurnNoPos,
                 ["peripheryJobs"] = JobGiver_HSKTAI_Periphery.Jobs,
                 ["peripheryMembers"] = JobGiver_HSKTAI_Periphery.Members,
