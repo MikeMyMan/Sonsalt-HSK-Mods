@@ -162,7 +162,7 @@ namespace HSKTacticalAI
                         float rad = (from + a) * Mathf.Deg2Rad, r = Mathf.Min(range * frac, 90f);
                         var c = new IntVec3(plan.objective.x + Mathf.RoundToInt(Mathf.Cos(rad) * r), 0, plan.objective.z + Mathf.RoundToInt(Mathf.Sin(rad) * r));
                         if (!c.InBounds(map)) continue;
-                        c = CellFinder.StandableCellNear(c, map, 3f, x => x.GetEdifice(map) == null && !plan.csw.Any(t => t.post.DistanceTo(x) < 8f));
+                        c = CellFinder.StandableCellNear(c, map, 3f, x => x.InBounds(map) && x.GetEdifice(map) == null && !plan.csw.Any(t => t.post.DistanceTo(x) < 8f));
                         if (!c.IsValid || (haveThreat && tm.FireAt(c) > maxFire)) continue;
                         if (!gunner.CanReach(c, PathEndMode.OnCell, Danger.Deadly) || !Sees(c)) continue;
                         float score = Mathf.Abs(a) * 0.05f + (JobGiver_HSKTAI_Support.HasCover(c, plan.objective, map) ? 0f : 6f) + (haveThreat ? tm.FireAt(c) * 20f : 0f)
@@ -224,7 +224,7 @@ namespace HSKTacticalAI
             var packed = inv.OfType<MinifiedThing>().FirstOrDefault(m => m.InnerThing?.def == t.turretDef);
             if (packed == null) { t.abandoned = true; return; }
             IntVec3 cell = t.gunner.Position;
-            if (cell.GetEdifice(map) != null) cell = CellFinder.StandableCellNear(cell, map, 2f, x => x.GetEdifice(map) == null);
+            if (cell.GetEdifice(map) != null) cell = CellFinder.StandableCellNear(cell, map, 2f, x => x.InBounds(map) && x.GetEdifice(map) == null);   // the validator sees cells off the map edge
             if (!cell.IsValid) return;
             Thing inner = packed.InnerThing;
             inv.Remove(packed);
