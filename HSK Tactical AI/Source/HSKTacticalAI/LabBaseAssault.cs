@@ -98,6 +98,7 @@ namespace HSKTacticalAI
                 if ((now - startTick) % 2000 == 0 && squad.Count > 0)
                 {
                     var up = squad.Where(p => p.Spawned && !p.Downed && !p.Dead).ToList();
+                    if (enemy != null) TaiLog.Lab("assaultbase guns t=" + (now - startTick) + ": " + CrewKeeper.Readout(map, enemy));
                     TaiLog.Lab("assaultbase t=" + (now - startTick) + ": squad " + up.Count + " up, mean dist to base " + (up.Count > 0 ? up.Average(p => p.Position.DistanceTo(baseCenter)).ToString("0") : "-")
                                + ", jobs " + string.Join(",", up.Select(p => p.CurJobDef?.defName ?? "none").GroupBy(x => x).Select(g => g.Key + "x" + g.Count()))
                                + "; defenders up " + defenders.Count(d => !Out(d)) + ", posts " + DefencePosts.Assigned + ", recalled " + DefencePosts.Recalled);
@@ -314,6 +315,12 @@ namespace HSKTacticalAI
                 ["bareOutposts"] = BaseFortify.Bare,
                 ["fortifyCrews"] = BaseFortify.Crews,
                 ["crewsReplaced"] = CrewKeeper.Replaced,
+                ["gunsLoadedAtStart"] = CrewKeeper.Loaded,
+                ["gunReloads"] = CrewKeeper.Reloads,
+                ["ammoStacksPlaced"] = BaseFortify.AmmoStacks,
+                ["crewNoneInReach"] = CrewKeeper.NoCrew,
+                ["crewCapHit"] = CrewKeeper.CapHit,
+                ["gunsAtEnd"] = enemy != null ? CrewKeeper.Readout(map, enemy) : "",
                 ["postsAssigned"] = DefencePosts.Assigned,
                 ["sortiesRecalled"] = DefencePosts.Recalled,
                 ["keepFalls"] = DefenceLayers.KeepFalls,

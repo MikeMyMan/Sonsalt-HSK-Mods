@@ -30,7 +30,7 @@ namespace HSKTacticalAI
     /// </summary>
     public static class BaseFortify
     {
-        public static int Fortified, Guns, Mortars, Traps, Crews;
+        public static int Fortified, Guns, Mortars, Traps, Crews, AmmoStacks;
         public static string LastWhy = "";
         private static readonly List<(Map map, CellRect rect, Faction faction)> pending = new List<(Map, CellRect, Faction)>();
         [ThreadStatic] private static bool inside;
@@ -80,6 +80,25 @@ namespace HSKTacticalAI
             int stripped = 0;
             if (bare) stripped = Strip(map, rect, f);
             else traps = PlaceTraps(map, rect, f, Mathf.Clamp(Mathf.RoundToInt(s.fortifyScale * n * s.fortifyTrapsPerPawn * Mathf.Min(1f, worth)), major ? 4 : 0, Mathf.RoundToInt(30 * s.fortifyScale)));
+            // CE guns are generated empty: the base's guns start loaded, and every crew gun and mortar has a stack of its own
+            // ammo beside it (vanilla's manned mortar shells are often missing under CE: Martin's screenshot, mortars idle)
+            foreach (Building b in map.listerBuildings.allBuildingsNonColonist.ToList())
+            {
+                if (b.Faction != f || !(b is Building_Turret tt) || !rect.ExpandedBy(10).Contains(b.Position)) continue;
+                CrewKeeper.Fill(tt);
+                if (tt.TryGetComp<CompMannable>() == null) continue;
+                ThingDef ammo = Launchers.TurretAmmo(tt.def.building?.turretGunDef, out int mag);
+                if (ammo == null) continue;
+                // top the stack beside it up to a fight's worth: 20 shells for a mortar (vanilla leaves 5-8), 6 magazines or 50 rounds otherwise
+                int want = tt.def.building.IsMortar ? 20 : Math.Max(mag * 6, 50);
+                int have = GenRadial.RadialDistinctThingsAround(tt.Position, map, 8f, true).Where(x => x.def == ammo).Sum(x => x.stackCount);
+                if (have >= want) continue;
+                Thing a = ThingMaker.MakeThing(ammo);
+                a.stackCount = Mathf.Clamp(want - have, 1, ammo.stackLimit);
+                IntVec3 at = tt.def.hasInteractionCell ? tt.InteractionCell : tt.Position;
+                GenPlace.TryPlaceThing(a, at, map, ThingPlaceMode.Near);
+                AmmoStacks++;
+            }
             Fortified++;
             LastWhy = f.def.defName + " (" + tech + ", " + n + " defenders, worth " + worth.ToString("0.00") + ", wealth " + wealth.ToString("0") + "): "
                       + (bare ? "no static defences (" + stripped + " removed)" : guns + " crew guns, " + mortars + " mortars, " + traps + " traps");
@@ -270,7 +289,72 @@ namespace HSKTacticalAI
     /// </summary>
     public static class CrewKeeper
     {
-        public static int Replaced;
+        public static int Replaced, Reloads, Loaded, NoCrew, CapHit;
+
+        /// <summary>CE magazine (by reflection, CE stays optional): (current, size), or (-1, -1) without CE.</summary>
+        internal static (int cur, int size) Mag(Building_Turret t, out ThingComp ammoUser)
+        {
+            ammoUser = null;
+            Thing gun = t.GetType().GetProperty("Gun")?.GetValue(t) as Thing ?? (t as Building_TurretGun)?.gun;   // CE turrets are not Building_TurretGun
+            if (!(gun is ThingWithComps g)) return (-1, -1);
+            foreach (var comp in g.AllComps)
+            {
+                if (comp.GetType().Name != "CompAmmoUser") continue;
+                ammoUser = comp;
+                object size = comp.props?.GetType().GetField("magazineSize")?.GetValue(comp.props);
+                object cur = comp.GetType().GetProperty("CurMagCount")?.GetValue(comp);
+                return (cur == null ? -1 : Convert.ToInt32(cur), size == null ? -1 : Convert.ToInt32(size));
+            }
+            return (-1, -1);
+        }
+
+        /// <summary>Fill a CE gun's magazine outright (base generation: the guns start loaded).</summary>
+        internal static void Fill(Building_Turret t)
+        {
+            var (cur, size) = Mag(t, out ThingComp au);
+            if (au == null || size <= 0 || cur >= size) return;
+            var prop = au.GetType().GetProperty("CurMagCount");
+            if (prop != null && prop.CanWrite) { prop.SetValue(au, size); Loaded++; }
+        }
+
+        /// <summary>An empty manned gun reloads from its gunner's pack or ammo lying within 8 cells.</summary>
+        private static bool Reload(Building_Turret t, Map map)
+        {
+            var (cur, size) = Mag(t, out ThingComp au);
+            if (au == null || size <= 0 || cur != 0) return false;   // only a truly empty gun (CE may be reloading it itself)
+            ThingDef ammo = Launchers.TurretAmmo(t.def.building?.turretGunDef, out int _);
+            if (ammo == null) return false;
+            Thing stack = GenRadial.RadialDistinctThingsAround(t.Position, map, 8f, true).FirstOrDefault(x => x.def == ammo);
+            if (stack == null)
+                foreach (Pawn p in map.mapPawns.SpawnedPawnsInFaction(t.Faction))
+                {
+                    if (p.Position.DistanceTo(t.Position) > 8f || p.inventory?.innerContainer == null) continue;
+                    stack = p.inventory.innerContainer.FirstOrDefault(x => x.def == ammo);
+                    if (stack != null) break;
+                }
+            if (stack == null) return false;
+            int take = Math.Min(size, stack.stackCount);
+            var prop = au.GetType().GetProperty("CurMagCount");
+            if (prop == null || !prop.CanWrite) return false;
+            prop.SetValue(au, take);
+            if (take >= stack.stackCount) stack.Destroy(DestroyMode.Vanish); else stack.stackCount -= take;
+            return true;
+        }
+
+        /// <summary>Lab readout: every mannable gun of the faction - manned, magazine, ammo within 8 cells.</summary>
+        public static string Readout(Map map, Faction f)
+        {
+            var parts = new List<string>();
+            foreach (Building b in map.listerBuildings.allBuildingsNonColonist)
+            {
+                if (b.Faction != f || !(b is Building_Turret t) || t.TryGetComp<CompMannable>() == null) continue;
+                var (cur, size) = Mag(t, out ThingComp au);
+                ThingDef ammo = Launchers.TurretAmmo(t.def.building?.turretGunDef, out int _);
+                int near = ammo == null ? 0 : GenRadial.RadialDistinctThingsAround(t.Position, map, 8f, true).Where(x => x.def == ammo).Sum(x => x.stackCount);
+                parts.Add(t.def.defName + (t.TryGetComp<CompMannable>().MannedNow ? " manned" : " UNMANNED") + " mag " + cur + "/" + size + " ammo(" + (ammo?.defName ?? "?") + ") near " + near);
+            }
+            return string.Join("; ", parts);
+        }
 
         public static void Tick(Map map)
         {
@@ -301,15 +385,25 @@ namespace HSKTacticalAI
                     if (g != null) crewed.Add(g);
                 }
             }
+            // keep them loaded: CE guns start empty and a base's gunners do not reliably reload (Martin's screenshot: several
+            // mortars, none firing) - a manned gun with an empty magazine is filled from its gunner's pack or a stack of its
+            // ammo within 8 cells, using that ammo up
+            foreach (Thing g in guns) if (crewed.Contains(g)) { if (Reload((Building_Turret)g, map)) Reloads++; }
+            // which guns get crews first: mortars while the attackers are still far off, direct-fire guns once they are close
+            IntVec3 home = HarmonyLib.Traverse.Create(defend.LordJob).Field("baseCenter").GetValue<IntVec3>();
+            float nearest = map.mapPawns.SpawnedPawnsInFaction(Faction.OfPlayer).Where(p => !p.Downed && !p.Dead && (p.RaceProps.Humanlike || p.RaceProps.IsMechanoid))
+                                .Select(p => home.IsValid ? p.Position.DistanceTo(home) : 999f).DefaultIfEmpty(999f).Min();
+            bool far = nearest > 30f;
+            guns = guns.OrderBy(g => (g.def.building?.IsMortar == true) == far ? 0 : 1).ToList();
             var able = defend.ownedPawns.Where(p => p.Spawned && !p.Downed && !p.Dead && !p.InMentalState && p.RaceProps.Humanlike && !p.WorkTagIsDisabled(WorkTags.Violent)).ToList();
             int free = able.Count;
             foreach (Thing g in guns)
             {
                 if (crewed.Contains(g)) continue;
-                if ((crewCount + 1) * 2 > crewCount + free) break;   // at most half the able defenders on guns
-                Pawn crew = able.Where(p => p.Position.DistanceTo(g.Position) <= 30f && p.CanReach(g, PathEndMode.InteractionCell, Danger.Deadly))
+                if ((crewCount + 1) * 2 > crewCount + free) { CapHit++; break; }   // at most half the able defenders on guns
+                Pawn crew = able.Where(p => p.Position.DistanceTo(g.Position) <= 45f && p.CanReach(g, PathEndMode.Touch, Danger.Deadly))
                                 .OrderBy(p => p.Position.DistanceToSquared(g.Position)).FirstOrDefault();
-                if (crew == null) continue;
+                if (crew == null) { NoCrew++; continue; }
                 able.Remove(crew);
                 free--;
                 crewCount++;
