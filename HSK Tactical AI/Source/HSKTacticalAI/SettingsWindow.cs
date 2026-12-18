@@ -231,6 +231,8 @@ namespace HSKTacticalAI
             Num("siegePawnsPerGun", 2f, 20f, 0, "", 1f, "siegeGuards");
             Num("siegeMaxGuns", 1f, 8f, 0, "", 1f, "siegeGuards");
             Check("siegeDigIn", "siegeGuards");
+            Check("hiddenTraps");
+            Num("trapSpotChance", 0.01f, 1f, 0, "%", 100f, "hiddenTraps");
             Check("baseFortify");
             Num("fortifyScale", 0.5f, 3f, 1, "x", 1f, "baseFortify");
             Num("fortifyMinDefendersForGuns", 0f, 30f, 0, "", 1f, "baseFortify");

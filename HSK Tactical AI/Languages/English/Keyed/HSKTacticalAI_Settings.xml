@@ -339,6 +339,10 @@
   <HSKTAI_S_scoutCallFortifiedRatio_Tip>The same against a fortified base: 2 or more ready turrets, or walls around it.</HSKTAI_S_scoutCallFortifiedRatio_Tip>
   <HSKTAI_S_waveNeolithic>Human waves: every tribal faction</HSKTAI_S_waveNeolithic>
   <HSKTAI_S_waveNeolithic_Tip>Every Neolithic faction fights as a human wave (as well as the factions named in the list). Off: only the named ones.</HSKTAI_S_waveNeolithic_Tip>
+  <HSKTAI_S_hiddenTraps>Enemy mines and traps are hidden</HSKTAI_S_hiddenTraps>
+  <HSKTAI_S_hiddenTraps_Tip>Mines, IEDs and traps of hostile factions are not shown on the map until one of your colonists spots one nearby (a chance by sight and skill, within 5 cells) or it goes off. Once spotted it is shown and your colonists path round it.</HSKTAI_S_hiddenTraps_Tip>
+  <HSKTAI_S_trapSpotChance>Hidden traps: spot chance</HSKTAI_S_trapSpotChance>
+  <HSKTAI_S_trapSpotChance_Tip>The chance every 2 seconds that a colonist with average sight and skill spots a hidden trap 2 cells away; less farther out, none beyond 5 cells, more for sharp eyes (Intellectual and Shooting).</HSKTAI_S_trapSpotChance_Tip>
   <HSKTAI_S_baseFortify>Faction bases: fortified (crew guns, mortars, traps)</HSKTAI_S_baseFortify>
   <HSKTAI_S_baseFortify_Tip>Hostile faction settlements are built stronger, scaled by the number of defenders: manned crew-weapon posts behind sandbags at the sides facing out (Industrial and later), extra defensive mortars inside (Industrial and later), and traps on the approaches (spike traps for low-tech factions, IEDs from Industrial). Applies to bases generated after the setting is on.</HSKTAI_S_baseFortify_Tip>
   <HSKTAI_S_fortifyPawnsPerGun>Faction bases: one crew gun per (defenders)</HSKTAI_S_fortifyPawnsPerGun>

@@ -31,6 +31,7 @@ namespace HSKTacticalAI
             if (map.IsHashIntervalTick(60)) SiegeCaravan.Tick(map);
             if (map.IsHashIntervalTick(250)) CrewKeeper.Tick(map);
             if (map.IsHashIntervalTick(250)) DefenceLayers.Tick(map);
+            if (map.IsHashIntervalTick(120)) TrapConcealment.Tick(map);   // your colonists may spot hidden enemy traps
             if (map.IsHashIntervalTick(120)) ArtillerySpotting.TickBases(map);   // base spotters mark for their mortars   // keep, reinforcements, evacuation
             if (map.IsHashIntervalTick(250)) DefencePosts.Tick(map);   // ... and put their defenders on posts behind cover   // NPC bases keep their crew weapons manned
             if (map.IsHashIntervalTick(60)) CoverCarry.Tick(map);
