@@ -1757,6 +1757,15 @@ namespace HSKTacticalAI
                 // reload it - Lab colonists and the assaultbase squad fired almost nothing (2026-12-18 shot counter: 0 / 9)
                 try { comp.GetType().GetMethod("ResetAmmoCount")?.Invoke(comp, new object[] { ammo }); }
                 catch (Exception e) { TaiLog.Caught("AILab.GiveCEAmmo (fill magazine)", e); }
+                // CE finds reload ammo in its inventory comp's cached ammo list, refreshed on its own schedule: ammo put
+                // straight into the pack was invisible to it, so the pawn tried to reload over and over (Martin's
+                // screenshot: "Reloading R3 Menstruum!" with 180 cartridges in the pack, never used)
+                try
+                {
+                    foreach (var pc in p.AllComps)
+                        if (pc.GetType().Name == "CompInventory") { pc.GetType().GetMethod("UpdateInventory")?.Invoke(pc, null); break; }
+                }
+                catch (Exception e) { TaiLog.Caught("AILab.GiveCEAmmo (inventory cache)", e); }
                 return;
             }
         }
