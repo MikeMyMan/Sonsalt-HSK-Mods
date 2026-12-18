@@ -21,7 +21,7 @@ namespace HSKTacticalAI
     /// attackers' pawns within 80 cells of the base): below defenceCounterRatio (1.5) they hold the base - those charge
     /// triggers do nothing - and only at or above it do they counterattack. Hunger, a psycast clamor and the player
     /// becoming an enemy still work as before. Human-wave factions and commands that do not weigh odds (no ForceCheck
-    /// doctrine) charge as in vanilla. Player home maps are never touched (raids there are the planner's).
+    /// doctrine) charge as in vanilla. (DefendBase lords only defend their own base or site; raids are never DefendBase.)
     /// </summary>
     public static class DefenceHold
     {
@@ -36,7 +36,7 @@ namespace HSKTacticalAI
         {
             var s = TacticalAIMod.Settings;
             return s != null && s.defenceHold && lord?.faction != null && lord.LordJob is LordJob_DefendBase && lord.CurLordToil is LordToil_DefendBase
-                   && lord.Map != null && !lord.Map.IsPlayerHome && lord.faction.HostileTo(Faction.OfPlayer)
+                   && lord.Map != null && lord.faction.HostileTo(Faction.OfPlayer)   // DefendBase is only a base or site defending its own ground (the Lab builds one on its home map)
                    && !Temperament.IsWave(lord.faction) && Competence.KnowsLord(lord, Doctrine.ForceCheck);
         }
 
