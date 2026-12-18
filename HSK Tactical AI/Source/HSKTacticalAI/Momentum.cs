@@ -221,6 +221,9 @@ namespace HSKTacticalAI
             plan.requiredRatio = required;
             float needed = required * s.pressOnEscalateRatio;
             if (s.forceRatioCheck && Competence.Knows(plan, Doctrine.ForceCheck) && ratio < needed) return false;
+            // a small party (scouts, saboteurs) of a human-wave faction does not charge a base alone: the wave is the whole
+            // raid, not three scouts (Lab scout_pirate_s1: 3 Neanderthal scouts pressed on against 8 colonists at 0.01)
+            if (plan.wave && ratio < needed) return false;
             PlanMode was = plan.mode;
             if (!AssaultPlanner.CommitToAssault(map, lord, plan, alive, now, ratio, needed))
             {
