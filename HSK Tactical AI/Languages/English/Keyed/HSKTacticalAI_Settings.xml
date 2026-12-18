@@ -339,6 +339,10 @@
   <HSKTAI_S_scoutCallFortifiedRatio_Tip>The same against a fortified base: 2 or more ready turrets, or walls around it.</HSKTAI_S_scoutCallFortifiedRatio_Tip>
   <HSKTAI_S_waveNeolithic>Human waves: every tribal faction</HSKTAI_S_waveNeolithic>
   <HSKTAI_S_waveNeolithic_Tip>Every Neolithic faction fights as a human wave (as well as the factions named in the list). Off: only the named ones.</HSKTAI_S_waveNeolithic_Tip>
+  <HSKTAI_S_defenceHold>Faction bases: defenders hold instead of charging out</HSKTAI_S_defenceHold>
+  <HSKTAI_S_defenceHold_Tip>When you attack a faction's settlement or outpost, its defenders no longer all charge out at the first casualty. They weigh the odds like raiders do (their fighters and ready turrets against your attackers near the base) and hold the base until they are strong enough to counterattack. Human-wave factions and dull commanders still charge.</HSKTAI_S_defenceHold_Tip>
+  <HSKTAI_S_defenceCounterRatio>Faction bases: counterattack from (x your strength)</HSKTAI_S_defenceCounterRatio>
+  <HSKTAI_S_defenceCounterRatio_Tip>Defenders leave their base to attack you only when they are at least this many times as strong as your attackers near the base.</HSKTAI_S_defenceCounterRatio_Tip>
   <HSKTAI_S_reinforcements>Reinforcement waves</HSKTAI_S_reinforcements>
   <HSKTAI_S_reinforcements_Tip>A raid of an Industrial or better faction whose commander is alive and with the raid calls in more men when it sees a chance: the odds are close, or your defenders are falling. Spacer factions and up drop them in by pod beside the raid, others walk in from the raid's edge. No new waves once the commander is down, dead or gone.</HSKTAI_S_reinforcements_Tip>
   <HSKTAI_S_reinforceMaxWaves>Reinforcements: most waves per raid</HSKTAI_S_reinforceMaxWaves>

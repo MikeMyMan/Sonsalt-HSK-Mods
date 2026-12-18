@@ -269,6 +269,9 @@ namespace HSKTacticalAI
                 ["defendersChargeTick"] = chargeTick,
                 ["ticksToFirstDefenderDown"] = firstDefenderDown,
                 ["ticksToFirstSquadDown"] = firstSquadDown,
+                ["defenceHeld"] = DefenceHold.Held,
+                ["defenceCounterattacks"] = DefenceHold.Counterattacks,
+                ["defenceLastWhy"] = DefenceHold.LastWhy,
                 ["notes"] = notes,
             };
             Directory.CreateDirectory(cfg.outDir);
