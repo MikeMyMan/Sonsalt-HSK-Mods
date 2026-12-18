@@ -1371,6 +1371,27 @@ namespace HSKTacticalAI
         /// Per turret at the end of the run, for "why is a turret not ready": destroyed or not, power on, its net's stored
         /// energy and draw, flick switch, CE magazine. E.g. "(120,0,98) on, net 812/1000 Wd draw 700 W, mag 30".
         /// </summary>
+        /// <summary>
+        /// EMP probe (end of run): an EMP blast like an EMP grenade's (radius 3, 110) on the first surviving Lab turret, and
+        /// the stun it reads right after - checks that EMP stuns turrets in this mod setup at all.
+        /// </summary>
+        private string EmpProbe()
+        {
+            try
+            {
+                Building_Turret t = labTurrets.FirstOrDefault(x => x != null && x.Spawned && !x.Destroyed);
+                if (t == null) return "no turret";
+                var c = t.TryGetComp<CompStunnable>();
+                if (c == null) return t.def.defName + ": no CompStunnable";
+                int before = c.StunHandler?.StunTicksLeft ?? -1;
+                GenExplosion.DoExplosion(t.Position, t.Map, 3f, DamageDefOf.EMP, null, 110);
+                int after = c.StunHandler?.StunTicksLeft ?? -1;
+                return t.def.defName + ": stun ticks " + before + " -> " + after + ", stunned " + (c.StunHandler?.Stunned ?? false)
+                       + ", AntiTurret.Stunned " + AntiTurret.Stunned(t);
+            }
+            catch (Exception e) { return "probe failed: " + e.GetType().Name + " " + e.Message; }
+        }
+
         private string TurretStates()
         {
             var parts = new List<string>();
@@ -2400,6 +2421,7 @@ namespace HSKTacticalAI
                 ["outworksSilenced"] = Outworks.Silenced,
                 ["turretsReady"] = TurretsReady(),
                 ["turretStates"] = TurretStates(),
+                ["empProbe"] = EmpProbe(),
                 ["turretDef"] = turretDefUsed,
                 ["standoffCommits"] = AssaultPlanner.StandoffCommits,
                 ["standoffReassessed"] = AssaultPlanner.StandoffReassessed,
