@@ -88,16 +88,6 @@ namespace HSKTacticalAI
                                 .OrderBy(p => plan.roleOf.TryGetValue(p, out var r2) && r2 == RaidRole.Breacher ? 1 : 0)
                                 .ToList();
             int nFrag = Mathf.CeilToInt(pawns.Count / 3f), nSmoke = Mathf.CeilToInt(pawns.Count / 5f);
-            // against automatic turrets (blind in smoke) every breacher carries one smoke grenade as well
-            Map map = pawns.FirstOrDefault()?.Map;
-            if (smoke != null && TacticalAIMod.Settings.antiTurret && map != null
-                && map.listerBuildings.allBuildingsColonist.Any(b => b is Building_Turret t && t.TryGetComp<CompMannable>() == null))
-                foreach (var p in pawns.Where(p => p.RaceProps.Humanlike && p.inventory != null && plan.roleOf.TryGetValue(p, out var r) && r == RaidRole.Breacher))
-                {
-                    if (CarriedSmoke(p) != null) continue;
-                    Thing g = ThingMaker.MakeThing(smoke);
-                    if (p.inventory.innerContainer.TryAdd(g)) { SmokesGiven++; BreacherSmokesGiven++; }
-                }
             if (frag != null)
                 foreach (var p in fighters.Take(nFrag))
                 {
@@ -116,6 +106,28 @@ namespace HSKTacticalAI
         }
 
         public static int ShieldFragsGiven, ShieldThrows, BreacherSmokesGiven;
+        private static readonly HashSet<int> breacherSmokedLords = new HashSet<int>();
+
+        /// <summary>
+        /// Against automatic turrets (blind in smoke) every member of the breach team carries one smoke grenade - once per
+        /// raid, after the way in is planned (the team is chosen there). Industrial factions and up, with the raider kit on.
+        /// </summary>
+        public static void SmokeBreachers(Lord lord, AssaultPlan plan)
+        {
+            var s = TacticalAIMod.Settings;
+            if (s == null || !s.grenadeKit || !s.equipRaiders || !s.antiTurret || lord?.faction == null || plan.breachTeam.Count == 0
+                || lord.faction.def.techLevel < TechLevel.Industrial || !breacherSmokedLords.Add(lord.loadID)) return;
+            ThingDef smoke = DefDatabase<ThingDef>.GetNamedSilentFail("CE_Weapon_GrenadeSmoke");
+            Map map = lord.Map;
+            if (smoke == null || map == null
+                || !map.listerBuildings.allBuildingsColonist.Any(b => b is Building_Turret t && t.TryGetComp<CompMannable>() == null)) return;
+            foreach (var p in plan.breachTeam.Where(p => p.RaceProps.Humanlike && p.inventory != null && !p.Dead))
+            {
+                if (CarriedSmoke(p) != null) continue;
+                Thing g = ThingMaker.MakeThing(smoke);
+                if (p.inventory.innerContainer.TryAdd(g)) { SmokesGiven++; BreacherSmokesGiven++; }
+            }
+        }
         internal static readonly HashSet<Pawn> shieldKitted = new HashSet<Pawn>();
 
         /// <summary>The faction's thrown explosive: frag (Industrial+), else stick bomb.</summary>

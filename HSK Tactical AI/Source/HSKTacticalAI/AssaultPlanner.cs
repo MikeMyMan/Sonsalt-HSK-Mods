@@ -441,6 +441,7 @@ namespace HSKTacticalAI
             CrewWeapons.Plan(lord, plan, pawns);   // after the roles: gunner and bearers from the riflemen and base of fire
             if (plan.saved == null) Operations.Plan(lord, plan, pawns);    // after the gun teams: hammer and anvil, armoured spearhead (not a second time after a load: the hammer group split off then)
             Grenades.EquipOnce(lord, plan, pawns);
+            Grenades.SmokeBreachers(lord, plan);   // after the way in: the breach team exists now
             GasRaid.Plan(lord, plan, pawns);
             JobGiver_HSKTAI_RaidingParty.Assign(plan, pawns);
             if (plan.saved == null) CheckForceRatioAtPlanning(lord, plan, pawns);
