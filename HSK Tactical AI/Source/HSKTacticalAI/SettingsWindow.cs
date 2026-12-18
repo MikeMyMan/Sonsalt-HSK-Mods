@@ -60,6 +60,7 @@ namespace HSKTacticalAI
             Check("enabled");
             Check("tacticalCompetence");
             Num("competenceIntelWeight", 0f, 100f, 0, "%", 0.01f, "tacticalCompetence");
+            Check("competenceTechFloor", "tacticalCompetence");
             Check("competenceLossOfCommand", "tacticalCompetence");
             Check("competenceReadout", "tacticalCompetence");
             Check("hskItemsOnly");

@@ -133,7 +133,20 @@ namespace HSKTacticalAI
         public static float Combine(float ceiling, float iq)
         {
             float w = Mathf.Clamp01(TacticalAIMod.Settings.competenceIntelWeight);
-            return Mathf.Clamp01(ceiling * ((1f - w) + w * iq));
+            return Mathf.Clamp01(Mathf.Max(TechFloor(ceiling), ceiling * ((1f - w) + w * iq)));
+        }
+
+        /// <summary>
+        /// The least a faction of this tech level knows, whoever leads (Martin 2026-12-18: "different tech levels also have
+        /// different tactical understanding ... the spacer level should be especially advanced"; Lab tech matrix: a
+        /// Brotherhood raid under an Intellectual-0 leader fell to 0.37 and walked in like a tribe). Drill and doctrine of
+        /// the faction: Neolithic 0.10, Medieval 0.25, Industrial 0.40, Spacer 0.70, Ultra and up 0.80 (by the tech ceiling).
+        /// The leader moves the raid between this floor and the ceiling.
+        /// </summary>
+        public static float TechFloor(float ceiling)
+        {
+            if (!TacticalAIMod.Settings.competenceTechFloor) return 0f;
+            return ceiling >= 1f ? 0.70f : ceiling >= 0.85f ? 0.40f : ceiling >= 0.70f ? 0.25f : ceiling >= 0.55f ? 0.10f : 0f;
         }
 
         /// <summary>The raid's leader (also the role leader): faction leader > leader kind > royal title > highest combat power.</summary>

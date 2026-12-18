@@ -270,6 +270,7 @@ namespace HSKTacticalAI
         public float plunderRecallFraction = 0.6f;   // slow breaches (tools, fire, tunnels): back at the stack once this much wall is down
         // tactical competence (0.2): the leader's intelligence and the faction's tech level decide how smart the raid acts
         public bool tacticalCompetence = true;
+        public bool competenceTechFloor = true;      // a faction's tech level sets a least competence (drill, doctrine): Neolithic 0.10 .. Spacer 0.70
         public float competenceIntelWeight = 0.7f;   // share of the leader's intelligence (the rest: the tech ceiling alone)
         public bool competenceLossOfCommand = true;  // leader down or dead: the next in rank takes over, less sharp, after a moment of confusion
         public bool competenceReadout;               // message + log line with each raid's competence; threat-map button tooltip
@@ -548,7 +549,7 @@ namespace HSKTacticalAI
             Scribe_Values.Look(ref plunderPrepRadius, "plunderPrepRadius", 25f);
             Scribe_Values.Look(ref plunderRecallFraction, "plunderRecallFraction", 0.6f);
             Scribe_Values.Look(ref tacticalCompetence, "tacticalCompetence", true);
-            Scribe_Values.Look(ref competenceIntelWeight, "competenceIntelWeight", 0.7f);
+            Scribe_Values.Look(ref competenceIntelWeight, "competenceIntelWeight", 0.7f); Scribe_Values.Look(ref competenceTechFloor, "competenceTechFloor", true);
             Scribe_Values.Look(ref competenceLossOfCommand, "competenceLossOfCommand", true);
             Scribe_Values.Look(ref competenceReadout, "competenceReadout", false);
             Scribe_Values.Look(ref siegeGuards, "siegeGuards", true);
