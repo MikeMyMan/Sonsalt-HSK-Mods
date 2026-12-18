@@ -40,6 +40,7 @@ namespace HSKTacticalAI
         private int startTick, chargeTick = -1, firstDefenderDown = -1, firstSquadDown = -1, doneFrames;
         private string outcome = "", notes = "";
         private int turrets, mortars, stalled, powered, unpowered, shot, shotAt = 120, gunsHugging;
+        private readonly HashSet<Pawn> fired = new HashSet<Pawn>();
 
         public GameComponent_LabBaseAssault(Game game) { }
 
@@ -179,10 +180,12 @@ namespace HSKTacticalAI
         {
             int n = Math.Max(1, cfg.colonyDefenders);
             IntVec3 edge = CellFinder.TryFindRandomEdgeCellWith(c => c.Standable(map) && !c.Fogged(map) && map.reachability.CanReach(c, baseCenter, PathEndMode.OnCell, TraverseMode.PassDoors, Danger.Deadly), map, 0f, out IntVec3 e) ? e : map.Center;
-            var existing = map.mapPawns.FreeColonistsSpawned.ToList();
+            // only colonists who can fight: one who cannot do violence drops his gun (readout: 3 of 12 with "no gun")
+            var existing = map.mapPawns.FreeColonistsSpawned.Where(c => !c.WorkTagIsDisabled(WorkTags.Violent)).ToList();
+            foreach (Pawn idle in map.mapPawns.FreeColonistsSpawned.Where(c => c.WorkTagIsDisabled(WorkTags.Violent)).ToList()) idle.DeSpawn();
             for (int i = 0; i < n; i++)
             {
-                Pawn p = i < existing.Count ? existing[i] : PawnGenerator.GeneratePawn(PawnKindDefOf.Colonist, Faction.OfPlayer);
+                Pawn p = i < existing.Count ? existing[i] : PawnGenerator.GeneratePawn(new PawnGenerationRequest(PawnKindDefOf.Colonist, Faction.OfPlayer, mustBeCapableOfViolence: true));
                 if (!p.Spawned) GenSpawn.Spawn(p, CellFinder.RandomClosewalkCellNear(edge, map, 6), map);
                 else p.Position = CellFinder.RandomClosewalkCellNear(edge, map, 6);
                 Arm(p, cfg.defenderTier, i);
@@ -284,7 +287,12 @@ namespace HSKTacticalAI
                 Pawn target = null;
                 if (v != null && !v.IsMeleeAttack)
                 {
-                    float range = Mathf.Min(v.verbProps.range, 28f);   // CE ranges reach 50-60 cells: a squad that fires from there snipes forever and never assaults
+                    // fire and move: shoot at anything in 85% of the gun's range, but every other turn move on instead - a squad
+                    // that only fired inside 28 cells was shot down on the way in (industrial squad: 4 shots), one that fired
+                    // at full range sniped forever and never closed
+                    float range = v.verbProps.range * 0.85f;
+                    bool moveTurn = fired.Contains(p);
+                    if (moveTurn) { fired.Remove(p); range = 0f; } else fired.Add(p);
                     target = defenders.Where(d => !Out(d) && d.Position.DistanceTo(p.Position) <= range && GenSight.LineOfSight(p.Position, d.Position, map, true))
                                       .OrderBy(d => d.Position.DistanceToSquared(p.Position)).FirstOrDefault();
                 }
