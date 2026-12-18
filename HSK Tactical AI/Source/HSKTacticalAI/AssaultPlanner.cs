@@ -2792,9 +2792,9 @@ namespace HSKTacticalAI
     /// <summary>Go to my spot at the group's assault position and hold; fight only when shot at.</summary>
     public class JobGiver_HSKTAI_Approach : ThinkNode_JobGiver
     {
-        public static int FireAndMovementShots, ApproachSnapShots;
-        private static readonly Dictionary<Pawn, int> lastSnap = new Dictionary<Pawn, int>();
-        public static void ResetSnaps() => lastSnap.Clear();
+        public static int FireAndMovementShots;
+        public static int ApproachSnapShots => JobGiver_HSKTAI_SnapFire.Shots;
+        public static void ResetSnaps() => JobGiver_HSKTAI_SnapFire.Reset();
         private static readonly JobGiver_AIFightEnemies fight = new JobGiver_AIFightEnemies();
 
         protected override Job TryGiveJob(Pawn pawn)
@@ -2899,29 +2899,6 @@ namespace HSKTacticalAI
             {
                 Job j = fight.TryIssueJobPackage(pawn, default(JobIssueParams)).Job;
                 if (j != null) return j;
-            }
-            // fire on the move (Martin 2026-12-18: "the attackers ... are not really shooting"; Lab: raiders walked under fire
-            // for 6,000 ticks with full magazines): outside the breach, a raider with a defender in range and sight stops for
-            // one short burst every approachSnapTicks, then moves on - the approach is no longer a silent walk
-            if (!breachAssault && TacticalAIMod.Settings.approachSnapShots && plan != null && !ShieldWall.IsBearer(plan, pawn))
-            {
-                Verb sv = pawn.equipment?.PrimaryEq?.PrimaryVerb;
-                int tickNow = Find.TickManager.TicksGame;
-                if (sv != null && !sv.IsMeleeAttack && sv.Available() && (!lastSnap.TryGetValue(pawn, out int ls) || tickNow - ls >= TacticalAIMod.Settings.approachSnapTicks))
-                {
-                    Pawn snapTarget = Targeting.Best(pawn, plan, sv, sv.verbProps.range * 0.85f);
-                    if (snapTarget != null)
-                    {
-                        lastSnap[pawn] = tickNow;
-                        Job snap = JobMaker.MakeJob(JobDefOf.AttackStatic, snapTarget);
-                        snap.maxNumStaticAttacks = 1;
-                        snap.endIfCantShootTargetFromCurPos = true;
-                        snap.expiryInterval = 90;
-                        snap.checkOverrideOnExpire = true;
-                        ApproachSnapShots++;
-                        return snap;
-                    }
-                }
             }
             if (!breachAssault && Find.TickManager.TicksGame - pawn.mindState.lastHarmTick < 240 && (atSpot || EnemyWithin(pawn, 10f)))
             {
