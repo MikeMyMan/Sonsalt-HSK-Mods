@@ -220,6 +220,9 @@ namespace HSKTacticalAI
             Check("antiTurretKitNeedsMemory", "assaultPlanner", "antiTurret");
             Check("siegeOnNoWayIn", "assaultPlanner");
             Check("waveTemperament", "assaultPlanner");
+            Check("reinforcements", "assaultPlanner");
+            Num("reinforceMaxWaves", 0f, 6f, 0, "", 1f, "assaultPlanner", "reinforcements");
+            Num("reinforceBudget", 0f, 3f, 2, "", 1f, "assaultPlanner", "reinforcements");
             Num("antiTurretRushers", 0f, 6f, 0, "", 1f, "assaultPlanner", "antiTurret");
             Check("antiTurretShootLine", "assaultPlanner", "antiTurret");
             Check("outworksFirst", "assaultPlanner");

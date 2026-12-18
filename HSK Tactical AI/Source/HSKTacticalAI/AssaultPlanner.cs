@@ -192,7 +192,9 @@ namespace HSKTacticalAI
         public string momentumWhy = "";
         public int siegeLordId = -1;         // the siege lord this plan handed its raid to (Momentum.TickSieges)
         public bool siegeEscalated;
-        public bool wave;                   // human-wave faction (Temperament): aggressive, not tactical
+        public bool wave;
+        public int reinforceWaves, reinforceTick = -1, reinforceCheckTick = -100000;   // reinforcement waves (Reinforcements)
+        public float reinforcePoints, reinforceBasePoints;                   // human-wave faction (Temperament): aggressive, not tactical
 
         // support log (0.5.0, TaiLog): the raid's tag, its Summary lines so far (budget and history), the force scores behind
         // the last ratio, the colony's damage counter when the raid was planned
@@ -2294,6 +2296,7 @@ namespace HSKTacticalAI
                 if (plan.phase == PlanPhase.Approach || plan.phase == PlanPhase.Assault) FieldFight.Tick(map, plan, alive, now);
                 // pressing on: a raid that came for less (standoff, scouting, sabotage) and finds the colony open plans its assault
                 if (plan.phase == PlanPhase.Approach && Momentum.TryEscalate(map, lord, plan, alive, now)) continue;
+                Reinforcements.Tick(map, lord, plan, alive, now);   // the commander calls the next wave when he sees a chance
                 if (plan.mode == PlanMode.Scout || plan.mode == PlanMode.Sabotage) { RaidGoals.Tick(map, lord, plan, alive, now); continue; }
 
                 // walk-mode assault bleeding out (e.g. in a killbox entrance): pull back and make new entrances. The same, once,
