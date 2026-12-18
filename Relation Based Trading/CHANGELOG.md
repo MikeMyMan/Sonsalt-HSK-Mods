@@ -1,5 +1,10 @@
 # Relation Based Trading changelog
 
+## 2.1.2 (2026-12-18)
+
+- Rebuilt for RimWorld 1.7 stable: the 1.7 assembly now compiles against the 1.7.5041 reference assemblies
+  (`Krafs.Rimworld.Ref` 1.7.5041) instead of the 1.7.4981 unstable build. No code changes were needed.
+
 ## 2.1.1 (2026-10-26)
 
 - Tested on RimWorld 1.6 with HSK `alpha` (its full 163-mod list): the test harness passes, with no errors from the mod.

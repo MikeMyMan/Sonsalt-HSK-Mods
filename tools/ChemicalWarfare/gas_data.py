@@ -80,7 +80,7 @@ GASES = [
     Gas(key="AgentOrange", label="agent orange", short="Agent Orange", slot=SLOTS["Herbicide"],
         research="PGR_Agrochemicals", tier="agrochemical aerosols", color=(0.60, 0.42, 0.24), stripe=(0.95, 0.50, 0.08),
         glyph="leaf",
-        canister_cost={"Chemfuel": 6, "Neutroamine": 1}, canister_value=24, canister_work=900,
+        canister_cost={"Chemfuel": 4, "Chlorine": 3}, canister_value=55, canister_work=900,
         skills={"Crafting": 3, "Intellectual": 3},
         lethality="0.5/5", complexity="1/5",
         lore="A jungle-war defoliant, named for the orange band painted on its drums. Farmers clear fields with it; "
@@ -95,8 +95,8 @@ GASES = [
                 "Breathed in: a gas mask stops it completely; toxic resistance reduces the dose."),
     Gas(key="Verminbane", label="verminbane", short="Verminbane", slot=SLOTS["Pesticide"],
         research="PGR_Agrochemicals", tier="agrochemical aerosols", color=(0.20, 0.72, 0.48), glyph="bug",
-        canister_cost={"Chemfuel": 4, "SmokeleafLeaves": 6, "Neutroamine": 1}, canister_value=30, canister_work=900,
-        skills={"Crafting": 3, "Intellectual": 3},
+        canister_cost={"Chemfuel": 3, "Sulfur": 3, "Chlorine": 1, "Neutroamine": 2}, canister_value=80, canister_work=1000,
+        skills={"Crafting": 3, "Intellectual": 4},
         lethality="1/5, 5/5 against vermin", complexity="1/5",
         lore="Nicotine salts and cheap nerve poisons, sold by the drum to farms plagued by rats and megascarabs. Every "
              "breath carries the same dose; a small body just has less room for it.",
@@ -115,7 +115,7 @@ GASES = [
                 "creatures that shrug off other poisons."),
     Gas(key="Barbsmoke", label="barbsmoke", short="Barbsmoke", slot=SLOTS["Tear"],
         research="PGP_WeaponizedGas", tier="weaponized gas", color=(0.88, 0.18, 0.25), glyph="zigzag",
-        canister_cost={"Chemfuel": 4, "SmokeleafLeaves": 8, "Neutroamine": 1}, canister_value=35, canister_work=1200,
+        canister_cost={"Chemfuel": 3, "Sulfur": 4, "Chlorine": 4, "Neutroamine": 3}, canister_value=125, canister_work=1400, skills={"Crafting": 4, "Intellectual": 6},
         lethality="2/5", complexity="3/5",
         lore="Microscopic crystalline barbs carried in a pink-grey haze. It is not breathed: the barbs work into the skin "
              "through seams, cuffs and collars and set off every nerve they touch.",
@@ -126,7 +126,7 @@ GASES = [
                 "(such as a chemical protection suit) keeps it out."),
     Gas(key="Dreadspore", label="dreadspore vapor", short="Dreadspore", slot=SLOTS["Fear"],
         research="PGP_WeaponizedGas", tier="weaponized gas", color=(0.88, 0.22, 0.72), glyph="spores",
-        canister_cost={"Chemfuel": 3, "PsychoidLeaves": 12, "Neutroamine": 2}, canister_value=50, canister_work=1200,
+        canister_cost={"Chemfuel": 2, "PsychoidLeaves": 15, "IsopropylAlcohol": 3, "Neutroamine": 2}, canister_value=100, canister_work=1200, skills={"Crafting": 4, "Intellectual": 5},
         lethality="1.5/5", complexity="3/5",
         lore="Spores of a cave fungus, bred until a few breaths flood the brain with terror. It does no harm by itself; "
              "the harm comes from the people breathing it.",
@@ -138,7 +138,7 @@ GASES = [
                 "Breathed in: a gas mask stops it completely."),
     Gas(key="GearRot", label="gear-rot fume", short="Gear-rot", slot=SLOTS["Rage"],
         research="PGR_CorrosiveAgents", tier="corrosive agents", color=(0.82, 0.42, 0.12), glyph="gear",
-        canister_cost={"Chemfuel": 6, "Neutroamine": 3, "Silver": 10}, canister_value=55, canister_work=1600,
+        canister_cost={"Chemfuel": 4, "Sulfur": 6, "Lye": 6, "IsopropylAlcohol": 4, "Neutroamine": 3}, canister_value=200, canister_work=2000, skills={"Crafting": 5, "Intellectual": 7},
         lethality="3/5", complexity="4/5",
         lore="The answer to raiders who stroll through gas lines behind sealed masks. Gear-rot ignores the wearer and "
              "eats the kit: fabric, polymer, ceramic plate and steel pit and crumble in minutes.",
@@ -147,10 +147,10 @@ GASES = [
                 "the air.\\n"
                 "- Uncovered skin takes acid burns.\\n"
                 "Mix it with a lethal gas.",
-        implant_value=650),
+        implant_value=940),
     Gas(key="Scourge", label="scourge fog", short="Scourge", slot=SLOTS["Acid"],
         research="PGR_CorrosiveAgents", tier="corrosive agents", color=(0.92, 0.84, 0.12), glyph="drop",
-        canister_cost={"Chemfuel": 8, "Neutroamine": 4, "Uranium": 2}, canister_value=65, canister_work=1600,
+        canister_cost={"Chemfuel": 4, "Sulfur": 8, "Chlorine": 6, "Neutroamine": 2}, canister_value=170, canister_work=1800, skills={"Crafting": 5, "Intellectual": 7},
         lethality="2.5/5", complexity="4/5",
         lore="A heavy, clinging acid for ground you never want back. Nothing worth salvaging survives where it "
              "settles, and it does not care what you are wearing.",
@@ -163,11 +163,11 @@ GASES = [
                 "- Breathed without a mask it burns the lungs. Half a minute in thick fog and the lungs fill with fluid "
                 "over the next hours: fatal unless a doctor treats it. Badly burned lungs scar for good.\\n"
                 "Raiders path around scourge fog unless sapping orders drive them through.",
-        implant_value=700),
+        implant_value=910),
     Gas(key="Slumbercloud", label="slumbercloud", short="Slumbercloud", slot=SLOTS["Sleep"],
         research="PGR_SedativeAerosols", tier="sedative aerosols", color=(0.25, 0.45, 0.95), glyph="moon",
-        canister_cost={"Chemfuel": 3, "Neutroamine": 2, "MedicineHerbal": 3, "SmokeleafLeaves": 10},
-        canister_value=75, canister_work=1600,
+        canister_cost={"Chemfuel": 2, "IsopropylAlcohol": 6, "Neutroamine": 5, "MedicineIndustrial": 3},
+        canister_value=250, canister_work=2400, skills={"Crafting": 6, "Intellectual": 8},
         lethality="3.5/5", complexity="2/5",
         lore="A fast sedative aerosol from colonial police stocks. It takes the fight out of a room without leaving "
              "bodies to bury.",
@@ -180,8 +180,8 @@ GASES = [
                 "Breathed in: a gas mask stops it completely; toxic resistance reduces the dose."),
     Gas(key="Hexvein", label="hexvein mist", short="Hexvein", slot=SLOTS["Antibug"],
         research="PGR_NerveAgents", tier="nerve agents", color=(0.55, 0.20, 0.90), glyph="hex",
-        canister_cost={"Chemfuel": 4, "Neutroamine": 5, "MedicineIndustrial": 2, "PsychoidLeaves": 6},
-        canister_value=105, canister_work=2000, skills={"Crafting": 5, "Intellectual": 7},
+        canister_cost={"Chemfuel": 3, "WhitePhosphorus": 10, "IsopropylAlcohol": 8, "Neutroamine": 4, "PoisonGland": 2},
+        canister_value=415, canister_work=3200, skills={"Crafting": 7, "Intellectual": 10},
         vent_extra={"Plasteel": 10},
         lethality="4.5/5", complexity="2/5",
         lore="Named for the black, branching bruises it leaves under the skin. Hexvein jams the junctions between nerve "
@@ -196,8 +196,8 @@ GASES = [
                 "chemical suit and a gas mask together stop it."),
     Gas(key="Deathbreath", label="deathbreath fog", short="Deathbreath", slot=SLOTS["Toxic"],
         research="PGR_TerminalAsphyxiants", tier="terminal asphyxiants", color=(0.50, 0.85, 0.15), glyph="cross",
-        canister_cost={"Chemfuel": 6, "Neutroamine": 8, "MedicineIndustrial": 2, "Uranium": 3},
-        canister_value=140, canister_work=2400, skills={"Crafting": 6, "Intellectual": 9},
+        canister_cost={"SyntheticAmmonia": 10, "WhitePhosphorus": 8, "Neutroamine": 6, "PoisonGland": 3, "MedicineUltratech": 1},
+        canister_value=795, canister_work=4000, skills={"Crafting": 8, "Intellectual": 12},
         vent_extra={"Plasteel": 10},
         lethality="5/5", complexity="2/5",
         lore="Developed for trench wars on a world with nobody left to remember them. An odourless asphyxiant that "
@@ -210,11 +210,11 @@ GASES = [
                 "- After about 3 seconds the dose is lethal: deathbreath poisoning keeps spreading after the pawn is out "
                 "and kills within hours unless a doctor treats it.\\n"
                 "Breathed in: a gas mask stops it completely; toxic resistance reduces the dose.",
-        implant_value=1200),
+        implant_value=2510),
     Gas(key="Aegis", label="aegis swarm", short="Aegis", slot=SLOTS["DefNanite"],
         research="PGR_IFFNaniteSwarms", tier="IFF nanite swarms", color=(0.80, 0.85, 0.90), glyph="shield",
-        canister_cost={"Plasteel": 8, "ComponentIndustrial": 2, "Silver": 15, "Gold": 2},
-        canister_value=210, canister_work=3000, nanite=True, skills={"Crafting": 8, "Intellectual": 6},
+        canister_cost={"Plasteel": 6, "ComponentSpacer": 1, "ComponentIndustrial": 2, "Gold": 2},
+        canister_value=660, canister_work=3600, nanite=True, skills={"Crafting": 8, "Intellectual": 10},
         vent_extra={"Plasteel": 15, "ComponentSpacer": 1},
         lethality="3.5/5", complexity="4/5",
         lore="Not a gas at all but billions of drifting micro-drones keyed to faction transponders. Safe to vent into "
@@ -226,8 +226,8 @@ GASES = [
                 "- Downed enemies are left alone, so prisoners can be taken."),
     Gas(key="Cypherphage", label="cypherphage cloud", short="Cypherphage", slot=SLOTS["MechVirus"],
         research="PGR_CypherphageNanites", tier="cypherphage nanites", color=(0.15, 0.85, 0.90), glyph="chip",
-        canister_cost={"Plasteel": 10, "ComponentSpacer": 1, "ComponentIndustrial": 2, "Gold": 4},
-        canister_value=470, canister_work=4000, nanite=True, skills={"Crafting": 10, "Intellectual": 8},
+        canister_cost={"Plasteel": 6, "ComponentSpacer": 2, "SignalChip": 1, "Gold": 2},
+        canister_value=1345, canister_work=4500, nanite=True, skills={"Crafting": 10, "Intellectual": 12},
         vent_extra={"Plasteel": 15, "ComponentSpacer": 1},
         lethality="4/5 against mechanoids, 0/5 against the living", complexity="5/5",
         lore="A nanite plague for mechanoid logic cores. It rewrites firmware at random, and now and then the result "
@@ -252,9 +252,11 @@ PAYLOAD = {
     "mortar": (255, 5.9, 4, 160, 2.5),
 }
 
-# HSK market values used to sanity-check canister prices.
+# HSK market values of the canister ingredients (merged game data, RimWorld 1.7 + HSK, 2026-11-08).
+# canister_value is about 1.2x the ingredients at these prices.
 INGREDIENT_VALUE = {
-    "Chemfuel": 2.3, "Neutroamine": 6, "PsychoidLeaves": 1.9, "SmokeleafLeaves": 1.6, "MedicineHerbal": 10,
-    "MedicineIndustrial": 18, "Plasteel": 9, "ComponentIndustrial": 32, "ComponentSpacer": 200, "Silver": 1,
-    "Gold": 10, "Uranium": 6, "Steel": 1.9,
+    "Chemfuel": 6, "Neutroamine": 10, "Chlorine": 7, "Sulfur": 7, "Lye": 7, "IsopropylAlcohol": 7,
+    "PsychoidLeaves": 2.1, "SyntheticAmmonia": 15, "WhitePhosphorus": 3, "PoisonGland": 100,
+    "MedicineIndustrial": 35, "MedicineUltratech": 130, "Plasteel": 45, "ComponentIndustrial": 40,
+    "ComponentSpacer": 150, "SignalChip": 500, "Gold": 25, "Steel": 2.0
 }

@@ -843,7 +843,7 @@
     <smeltable>false</smeltable>
     <techLevel>Industrial</techLevel>
     <statBases>
-      <MarketValue>18.8</MarketValue>
+      <MarketValue>26.5</MarketValue>
       <Mass>0.6</Mass>
       <Bulk>1.1</Bulk>
       <SightsEfficiency>1.0</SightsEfficiency>
@@ -971,7 +971,7 @@
     <smeltable>false</smeltable>
     <techLevel>Industrial</techLevel>
     <statBases>
-      <MarketValue>20.2</MarketValue>
+      <MarketValue>32.8</MarketValue>
       <Mass>0.6</Mass>
       <Bulk>1.1</Bulk>
       <SightsEfficiency>1.0</SightsEfficiency>
@@ -1099,7 +1099,7 @@
     <smeltable>false</smeltable>
     <techLevel>Industrial</techLevel>
     <statBases>
-      <MarketValue>21.5</MarketValue>
+      <MarketValue>44.0</MarketValue>
       <Mass>0.6</Mass>
       <Bulk>1.1</Bulk>
       <SightsEfficiency>1.0</SightsEfficiency>
@@ -1227,7 +1227,7 @@
     <smeltable>false</smeltable>
     <techLevel>Industrial</techLevel>
     <statBases>
-      <MarketValue>25.2</MarketValue>
+      <MarketValue>37.8</MarketValue>
       <Mass>0.6</Mass>
       <Bulk>1.1</Bulk>
       <SightsEfficiency>1.0</SightsEfficiency>
@@ -1355,7 +1355,7 @@
     <smeltable>false</smeltable>
     <techLevel>Industrial</techLevel>
     <statBases>
-      <MarketValue>26.5</MarketValue>
+      <MarketValue>62.8</MarketValue>
       <Mass>0.6</Mass>
       <Bulk>1.1</Bulk>
       <SightsEfficiency>1.0</SightsEfficiency>
@@ -1483,7 +1483,7 @@
     <smeltable>false</smeltable>
     <techLevel>Industrial</techLevel>
     <statBases>
-      <MarketValue>29.0</MarketValue>
+      <MarketValue>55.2</MarketValue>
       <Mass>0.6</Mass>
       <Bulk>1.1</Bulk>
       <SightsEfficiency>1.0</SightsEfficiency>
@@ -1611,7 +1611,7 @@
     <smeltable>false</smeltable>
     <techLevel>Industrial</techLevel>
     <statBases>
-      <MarketValue>31.5</MarketValue>
+      <MarketValue>75.2</MarketValue>
       <Mass>0.6</Mass>
       <Bulk>1.1</Bulk>
       <SightsEfficiency>1.0</SightsEfficiency>
@@ -1739,7 +1739,7 @@
     <smeltable>false</smeltable>
     <techLevel>Industrial</techLevel>
     <statBases>
-      <MarketValue>39.0</MarketValue>
+      <MarketValue>116.5</MarketValue>
       <Mass>0.6</Mass>
       <Bulk>1.1</Bulk>
       <SightsEfficiency>1.0</SightsEfficiency>
@@ -1867,7 +1867,7 @@
     <smeltable>false</smeltable>
     <techLevel>Industrial</techLevel>
     <statBases>
-      <MarketValue>47.8</MarketValue>
+      <MarketValue>211.5</MarketValue>
       <Mass>0.6</Mass>
       <Bulk>1.1</Bulk>
       <SightsEfficiency>1.0</SightsEfficiency>
@@ -1995,7 +1995,7 @@
     <smeltable>false</smeltable>
     <techLevel>Spacer</techLevel>
     <statBases>
-      <MarketValue>65.2</MarketValue>
+      <MarketValue>177.8</MarketValue>
       <Mass>0.6</Mass>
       <Bulk>1.1</Bulk>
       <SightsEfficiency>1.0</SightsEfficiency>
@@ -2123,7 +2123,7 @@
     <smeltable>false</smeltable>
     <techLevel>Spacer</techLevel>
     <statBases>
-      <MarketValue>130.2</MarketValue>
+      <MarketValue>349.0</MarketValue>
       <Mass>0.6</Mass>
       <Bulk>1.1</Bulk>
       <SightsEfficiency>1.0</SightsEfficiency>
@@ -2223,7 +2223,7 @@
       <graphicClass>Graphic_StackCount</graphicClass>
     </graphicData>
     <statBases>
-      <MarketValue>11.0</MarketValue>
+      <MarketValue>14.9</MarketValue>
     </statBases>
     <ammoClass>PGR_Gas_AgentOrange</ammoClass>
     <generateAllowChance>0</generateAllowChance>
@@ -2316,7 +2316,7 @@
       <graphicClass>Graphic_StackCount</graphicClass>
     </graphicData>
     <statBases>
-      <MarketValue>11.8</MarketValue>
+      <MarketValue>18.0</MarketValue>
     </statBases>
     <ammoClass>PGR_Gas_Verminbane</ammoClass>
     <generateAllowChance>0</generateAllowChance>
@@ -2409,7 +2409,7 @@
       <graphicClass>Graphic_StackCount</graphicClass>
     </graphicData>
     <statBases>
-      <MarketValue>12.4</MarketValue>
+      <MarketValue>23.6</MarketValue>
     </statBases>
     <ammoClass>PGR_Gas_Barbsmoke</ammoClass>
     <generateAllowChance>0</generateAllowChance>
@@ -2502,7 +2502,7 @@
       <graphicClass>Graphic_StackCount</graphicClass>
     </graphicData>
     <statBases>
-      <MarketValue>14.2</MarketValue>
+      <MarketValue>20.5</MarketValue>
     </statBases>
     <ammoClass>PGR_Gas_Dreadspore</ammoClass>
     <generateAllowChance>0</generateAllowChance>
@@ -2595,7 +2595,7 @@
       <graphicClass>Graphic_StackCount</graphicClass>
     </graphicData>
     <statBases>
-      <MarketValue>14.9</MarketValue>
+      <MarketValue>33.0</MarketValue>
     </statBases>
     <ammoClass>PGR_Gas_GearRot</ammoClass>
     <generateAllowChance>0</generateAllowChance>
@@ -2688,7 +2688,7 @@
       <graphicClass>Graphic_StackCount</graphicClass>
     </graphicData>
     <statBases>
-      <MarketValue>16.1</MarketValue>
+      <MarketValue>29.2</MarketValue>
     </statBases>
     <ammoClass>PGR_Gas_Scourge</ammoClass>
     <generateAllowChance>0</generateAllowChance>
@@ -2781,7 +2781,7 @@
       <graphicClass>Graphic_StackCount</graphicClass>
     </graphicData>
     <statBases>
-      <MarketValue>17.4</MarketValue>
+      <MarketValue>39.2</MarketValue>
     </statBases>
     <ammoClass>PGR_Gas_Slumbercloud</ammoClass>
     <generateAllowChance>0</generateAllowChance>
@@ -2874,7 +2874,7 @@
       <graphicClass>Graphic_StackCount</graphicClass>
     </graphicData>
     <statBases>
-      <MarketValue>21.1</MarketValue>
+      <MarketValue>59.9</MarketValue>
     </statBases>
     <ammoClass>PGR_Gas_Hexvein</ammoClass>
     <generateAllowChance>0</generateAllowChance>
@@ -2967,7 +2967,7 @@
       <graphicClass>Graphic_StackCount</graphicClass>
     </graphicData>
     <statBases>
-      <MarketValue>25.5</MarketValue>
+      <MarketValue>107.4</MarketValue>
     </statBases>
     <ammoClass>PGR_Gas_Deathbreath</ammoClass>
     <generateAllowChance>0</generateAllowChance>
@@ -3060,7 +3060,7 @@
       <graphicClass>Graphic_StackCount</graphicClass>
     </graphicData>
     <statBases>
-      <MarketValue>34.2</MarketValue>
+      <MarketValue>90.5</MarketValue>
     </statBases>
     <ammoClass>PGR_Gas_Aegis</ammoClass>
     <generateAllowChance>0</generateAllowChance>
@@ -3153,7 +3153,7 @@
       <graphicClass>Graphic_StackCount</graphicClass>
     </graphicData>
     <statBases>
-      <MarketValue>66.8</MarketValue>
+      <MarketValue>176.1</MarketValue>
     </statBases>
     <ammoClass>PGR_Gas_Cypherphage</ammoClass>
     <generateAllowChance>0</generateAllowChance>
