@@ -225,7 +225,7 @@ namespace HSKTacticalAI
                 {
                     if (p.Dead || p.Downed || !p.Spawned) continue;
                     crewCount++;
-                    Thing g = guns.Where(x => !crewed.Contains(x) && x.Position.DistanceTo(p.Position) <= 12f)   // fetching shells counts as at it.OrderBy(x => x.Position.DistanceToSquared(p.Position)).FirstOrDefault();
+                    Thing g = guns.Where(x => !crewed.Contains(x) && x.Position.DistanceTo(p.Position) <= 12f).OrderBy(x => x.Position.DistanceToSquared(p.Position)).FirstOrDefault();   // fetching shells counts as at it
                     if (g != null) crewed.Add(g);
                 }
             }
