@@ -585,7 +585,45 @@ namespace HSKTacticalAI
 
         /// <summary>May this raid still be turned into a siege? Not if it is a siege's own assault, and not if this faction
         /// converted to a siege on this map within the last 30000 ticks: then it stands off or walks in.</summary>
-        public static int SiegesInstead;
+        public static int SiegesInstead, PushedOn;
+
+        /// <summary>
+        /// Is the attack getting somewhere? (Martin 2026-12-18: "they are making good progress and are actually already almost
+        /// inside when they are pulling back and then creating the siege instead"). Any of: a breach open, a breach
+        /// pushOnBreachDone (60%) of the way through its walls, pushOnDefendersDown (25%) of the defenders down, or the odds
+        /// at pushOnOddsShare (0.8) of what is required. Then the raid does not fall back to a siege or withdraw because a
+        /// breach team was lost or the plan ran out: the vanilla breaching assault carries on with whoever is left.
+        /// </summary>
+        internal static bool Progressing(Map map, AssaultPlan plan, List<Pawn> alive, out string why)
+        {
+            var s = TacticalAIMod.Settings;
+            why = null;
+            if (!s.pushOnProgress) return false;
+            foreach (var bp in plan.breaches)
+            {
+                if (bp.abandoned) continue;
+                if (bp.WallsGone) { why = "breach " + bp.index + " is open"; return true; }
+                float left = bp.walls.Where(w => w != null && w.Spawned && !w.Destroyed).Sum(w => (float)w.HitPoints);
+                if (bp.hp > 0f && left <= bp.hp * (1f - s.pushOnBreachDone)) { why = "breach " + bp.index + " " + Mathf.RoundToInt(100f * (1f - left / bp.hp)) + "% through"; return true; }
+            }
+            DefenderLosses(plan, out int down, out int total);
+            if (total > 0 && down >= Mathf.Max(1f, total * s.pushOnDefendersDown)) { why = "defenders " + down + " of " + total + " down"; return true; }
+            float ratio = ForceRatio(map, plan, alive, 1, out float required);
+            required *= Competence.OddsFactor(plan);
+            if (required > 0f && ratio >= required * s.pushOnOddsShare) { why = "odds " + ratio.ToString("0.00") + " of " + required.ToString("0.00"); return true; }
+            return false;
+        }
+
+        /// <summary>The attack is getting somewhere: carry on (vanilla breaching assault) instead of a siege or a withdrawal.</summary>
+        internal static bool TryPushOn(Map map, Lord lord, AssaultPlan plan, List<Pawn> alive, string why)
+        {
+            if (!Progressing(map, plan, alive, out string how)) return false;
+            PushedOn++;
+            plan.capability += "; " + why + ", but " + how + " -> pushes on";
+            if (TaiLog.Summary) TaiLog.Raid(plan, why + ", but " + how + ": pushes on (no fall-back)");
+            HandBackToVanilla(lord, plan);
+            return true;
+        }
 
         /// <summary>
         /// No way in (Martin 2026-12-18: "If the defenses are too strong and the raid has no means to break them or go around
@@ -1645,7 +1683,7 @@ namespace HSKTacticalAI
             string reason = why + ", " + (losing ? Mathf.RoundToInt(lost * 100f) + "% lost" : "force " + ratio.ToString("0.00") + " < " + (required * s.commitRatioTolerance).ToString("0.00"));
             plan.capability += "; " + reason + " -> withdraw (not vanilla breaching)";
             var cause = losing ? WithdrawCause.CombatLoss : WithdrawCause.NoWayIn;
-            if (TrySiegeInstead(map, lord, plan, alive, reason) || TryWaveCharge(lord, plan, reason)) return;
+            if (TryPushOn(map, lord, plan, alive, reason) || TrySiegeInstead(map, lord, plan, alive, reason) || TryWaveCharge(lord, plan, reason)) return;
             if (Competence.PlannedWithdrawal(plan)) { Withdrawal.Begin(map, lord, plan, alive, reason, cause); Log(plan); lord.CurLordToil?.UpdateAllDuties(); }
             else Convert(lord, plan, new LordJob_ExitMapBest(LocomotionUrgency.Jog, false, true), reason, cause);
         }
@@ -2596,7 +2634,7 @@ namespace HSKTacticalAI
                 }
                 // every breach team gone with the walls still standing: nobody else can do it -> withdraw
                 plan.capability += "; all breach teams lost";
-                if (TrySiegeInstead(map, lord, plan, alive, "all breach teams lost") || TryWaveCharge(lord, plan, "all breach teams lost")) return false;
+                if (TryPushOn(map, lord, plan, alive, "all breach teams lost") || TrySiegeInstead(map, lord, plan, alive, "all breach teams lost") || TryWaveCharge(lord, plan, "all breach teams lost")) return false;
                 if (Competence.PlannedWithdrawal(plan)) { Withdrawal.Begin(map, lord, plan, alive, "all breach teams lost", WithdrawCause.CombatLoss); Log(plan); lord.CurLordToil?.UpdateAllDuties(); }
                 else Convert(lord, plan, new LordJob_ExitMapBest(LocomotionUrgency.Jog, false, true), "all breach teams lost", WithdrawCause.CombatLoss);
                 return false;

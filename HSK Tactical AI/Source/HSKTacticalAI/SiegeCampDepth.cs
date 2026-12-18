@@ -49,16 +49,23 @@ namespace HSKTacticalAI
             if (f == null) return all;
             var below = all.Where(d => d.techLevel <= f.def.techLevel).ToList();
             if (below.Count == 0) return all;
+            // its own tech level and the one below it (Martin 2026-12-18: "only using mortars ... not different types of siege
+            // weapons"; the own level alone left Industrial factions the mortar only)
             TechLevel top = below.Max(d => d.techLevel);
-            return below.Where(d => d.techLevel == top).ToList();
+            return below.Where(d => d.techLevel >= top - 1).ToList();
         }
 
         public static List<ThingDef> Roll(Faction f, float points)
         {
             var mine = Pool(f);
             int n = Mathf.Clamp(Mathf.RoundToInt(points / 60f), 1, 2);
+            // a mix where the pool has both: one gun that fires overhead (mortar), one direct (cannon, rockets); never the same twice
             var picks = new List<ThingDef>();
-            for (int i = 0; i < n && mine.Count > 0; i++) picks.Add(mine.RandomElement());
+            var over = mine.Where(Overhead).ToList();
+            var direct = mine.Where(d => !Overhead(d)).ToList();
+            if (n >= 2 && over.Count > 0 && direct.Count > 0) { picks.Add(over.RandomElement()); picks.Add(direct.RandomElement()); return picks; }
+            var pool = new List<ThingDef>(mine);
+            for (int i = 0; i < n && pool.Count > 0; i++) { var d = pool.RandomElement(); picks.Add(d); if (pool.Count > 1) pool.Remove(d); }
             return picks;
         }
 

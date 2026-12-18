@@ -261,11 +261,18 @@ namespace HSKTacticalAI
                 AssaultPlanner.DefenderLosses(plan, out int down, out int total);
                 string why = total > 0 && down > 0 && down >= total * s.pressOnDefendersDown ? "defenders " + down + " of " + total + " down"
                            : NoArmedDefender(plan) ? "no armed defender standing" : null;
-                if (why == null) continue;
+                // the odds are weighed for the "softened" check only after the softening time, about every 1250 ticks
+                if (why == null && (lord.ticksInToil < s.siegeSoftenTicks || now % 1250 >= Mathf.Max(60, s.pressOnCheckTicks))) continue;
                 var alive = lord.ownedPawns.Where(p => p.Spawned && !p.Downed).ToList();
                 if (alive.Count == 0) continue;
                 float ratio = AssaultPlanner.ForceRatio(map, plan, alive, 1, out float required);
                 required *= Competence.OddsFactor(plan);
+                // softened (Martin 2026-12-18: "Once the target has been softened, there should actually be an attempt to breach
+                // again, especially if you have overwhelming force"): after siegeSoftenTicks of shelling, the odds are weighed
+                // again with what the shells did (turrets gone, colonists hurt) - at siegeAssaultRatio of the required, assault
+                if (why == null && lord.ticksInToil >= s.siegeSoftenTicks && required > 0f && ratio >= required * s.siegeAssaultRatio)
+                    why = "softened: odds now " + ratio.ToString("0.00") + " of " + required.ToString("0.00") + " after " + (lord.ticksInToil / 2500) + " h of shelling";
+                if (why == null) continue;
                 if (s.forceRatioCheck && ratio < required * s.pressOnEscalateRatio) continue;
                 plan.siegeEscalated = true;
                 TaiLog.OwnTransition = true;   // this transition is the mod's own: not a "vanilla transition" line

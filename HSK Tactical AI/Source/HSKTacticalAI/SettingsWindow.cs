@@ -226,6 +226,8 @@ namespace HSKTacticalAI
             Check("siegeDigIn", "siegeGuards");
             Num("siegeMaxDays", 0f, 15f, 1, " d", 1f, "siegeGuards", "siegeDigIn");
             Num("breachHoldTicks", 0f, 60f, 0, " s", 60f, "assaultPlanner");
+            Check("pushOnProgress", "assaultPlanner");
+            Num("siegeAssaultRatio", 0.5f, 2f, 2, "x", 1f, "siegeGuards");
             Check("scoutCallIn", "raidGoals");
             Num("scoutCallRatio", 1f, 8f, 1, ":1", 1f, "raidGoals", "scoutCallIn");
             Num("scoutCallFortifiedRatio", 1f, 10f, 1, ":1", 1f, "raidGoals", "scoutCallIn");
