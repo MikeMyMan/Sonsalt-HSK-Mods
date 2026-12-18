@@ -22,4 +22,12 @@
   <HSKTAI_M_Memory>{0} remember {1}.</HSKTAI_M_Memory>
   <HSKTAI_M_MemoryBrings>{0} remember {1}: this raid brings {2}.</HSKTAI_M_MemoryBrings>
 
+  <HSKTAI_AmbushSpottedLabel>Ambush spotted</HSKTAI_AmbushSpottedLabel>
+  <HSKTAI_AmbushSpottedText>{0} spotted an ambush ahead: {1} lie in wait ({2}). Their positions are marked. You can deploy, go round the kill zone or leave by another edge.</HSKTAI_AmbushSpottedText>
+  <HSKTAI_AmbushTypeLine>They were already in position: {0}.</HSKTAI_AmbushTypeLine>
+  <HSKTAI_AmbushType_LShaped>an L-shaped ambush, one line along the route and one across its head</HSKTAI_AmbushType_LShaped>
+  <HSKTAI_AmbushType_Linear>an ambush from both sides of the route</HSKTAI_AmbushType_Linear>
+  <HSKTAI_AmbushType_IED>an IED ambush: charges on the route, more on the side you would run to</HSKTAI_AmbushType_IED>
+  <HSKTAI_AmbushType_Minefield>a roadblock with minefields and guns covering it from down the route</HSKTAI_AmbushType_Minefield>
+  <HSKTAI_AmbushWithdraws>{0} break off the ambush.</HSKTAI_AmbushWithdraws>
 </LanguageData>

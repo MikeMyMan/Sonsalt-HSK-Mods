@@ -136,6 +136,9 @@ namespace HSKTacticalAI
             Check("proneLabel", "posture");
             Num("proneSuppressionLevel", 1f, 10f, 1, "x", 1f, "posture");
             Check("artillerySpotting");
+            Check("ambushes");
+            Num("ambushScoutBase", 0f, 0.5f, 0, "%", 100f, "ambushes");
+            Num("ambushPressTicks", 600f, 10000f, 0, " ticks", 1f, "ambushes");
             Check("approachSnapShots");
             Num("approachSnapTicks", 60f, 600f, 0, " ticks", 1f, "approachSnapShots");
             Check("runAndGunByRole");

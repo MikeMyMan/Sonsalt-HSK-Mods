@@ -377,6 +377,12 @@
   <HSKTAI_S_proneSuppressionLevel_Tip>Raiders and base defenders without cover drop prone once their Combat Extended suppression reaches this multiple of their threshold (1 = just suppressed; CE itself makes them hunker down only at 10).</HSKTAI_S_proneSuppressionLevel_Tip>
   <HSKTAI_S_artillerySpotting>Enemy mortars use spotters</HSKTAI_S_artillerySpotting>
   <HSKTAI_S_artillerySpotting_Tip>Raider and base spotters mark what they can see of you (turrets first, then groups of your people), and enemy mortars fire at marked targets. Under Combat Extended an unmarked target over 75 cells away or out of sight gets a huge scatter; a marked one uses the spotter's aim.</HSKTAI_S_artillerySpotting_Tip>
+  <HSKTAI_S_ambushes>Caravan ambushes are real ambushes</HSKTAI_S_ambushes>
+  <HSKTAI_S_ambushes_Tip>When enemies ambush a caravan they are already in position when the map opens: in cover along a kill zone (L-shaped, both sides, IED-initiated or a minefield with overwatch, by faction), and they open fire at once. A good scout in the caravan may spot it first: then the kill zone lies ahead, the positions are shown and you can deploy, go round or leave. Never on your home map; frequency and size stay vanilla's.</HSKTAI_S_ambushes_Tip>
+  <HSKTAI_S_ambushScoutBase>Ambushes: scout base chance</HSKTAI_S_ambushScoutBase>
+  <HSKTAI_S_ambushScoutBase_Tip>The caravan's best scout spots an ambush with this chance plus 4% per point of scouting skill (Shooting and Intellectual, by sight), minus the ambush's concealment (higher for sharp, high-tech commanders and at night). At most 85%.</HSKTAI_S_ambushScoutBase_Tip>
+  <HSKTAI_S_ambushPressTicks>Ambushes: press in after</HSKTAI_S_ambushPressTicks>
+  <HSKTAI_S_ambushPressTicks_Tip>How long the ambushers fire from their positions before they move in (half as long if the ambush was not spotted). They move in at once when half the caravan is down.</HSKTAI_S_ambushPressTicks_Tip>
   <HSKTAI_S_approachSnapShots>Raiders fire on the move</HSKTAI_S_approachSnapShots>
   <HSKTAI_S_approachSnapShots_Tip>While closing in, a raider with one of your people in range and in sight stops for one short burst, then keeps moving. Without it the approach is a silent walk until the assault starts.</HSKTAI_S_approachSnapShots_Tip>
   <HSKTAI_S_approachSnapTicks>Raiders fire on the move: at most every</HSKTAI_S_approachSnapTicks>

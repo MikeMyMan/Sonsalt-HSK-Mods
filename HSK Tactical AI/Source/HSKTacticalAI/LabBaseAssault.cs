@@ -208,6 +208,7 @@ namespace HSKTacticalAI
             ["spacer"] = (new[] { "Gun_ChargeRifle", "Gun_AssaultRifle" }, new[] { "Apparel_PowerArmor", "Apparel_PowerArmorHelmet" }),
         };
 
+        internal static void ArmForLab(Pawn p, string tier, int index) => Arm(p, tier, index);
         private static void Arm(Pawn p, string tier, int index)
         {
             if (!Kit.TryGetValue(string.IsNullOrEmpty(tier) ? "industrial" : tier, out var kit)) kit = Kit["industrial"];
