@@ -199,7 +199,7 @@ namespace HSKTacticalAI
         {
             foreach (var t in typeof(AILab).Assembly.GetTypes())
             {
-                if (t.IsGenericTypeDefinition) continue;
+                if (t.IsGenericTypeDefinition || t == typeof(AILab)) continue;   // the batch's own index and state stay
                 foreach (var f in t.GetFields(System.Reflection.BindingFlags.Public | System.Reflection.BindingFlags.Static))
                 {
                     if (f.IsLiteral || f.IsInitOnly || (t == typeof(Perf) && f.Name == "Load")) continue;
