@@ -156,10 +156,10 @@ namespace HSKTacticalAI
                 if (placed >= want) break;
                 // behind the base's own sandbag line on this side if it has one (Martin's screenshot: posts stood in the open
                 // outside the sandbags), else just outside the walls with an arc of our own
-                bool behindLine = TryBehindSandbags(map, rect, f, side.c, side.outward, out IntVec3 c);
-                if (!behindLine) c = CellFinder.StandableCellNear(side.c, map, 4f, x => x.InBounds(map) && x.GetEdifice(map) == null && !x.Roofed(map) && !rect.Contains(x));
-                if (!c.IsValid) continue;
                 ThingDef def = candidates.RandomElement();
+                bool behindLine = TryBehindSandbags(map, rect, f, side.c, side.outward, def, side.rot, out IntVec3 c);
+                if (!behindLine) c = CellFinder.StandableCellNear(side.c, map, 4f, x => !rect.Contains(x) && FootprintFree(map, def, x, side.rot));
+                if (!c.IsValid) continue;
                 Thing gun = ThingMaker.MakeThing(def, def.MadeFromStuff ? GenStuff.DefaultStuffFor(def) : null);
                 gun.SetFaction(f);
                 GenSpawn.Spawn(gun, c, map, side.rot);
@@ -202,7 +202,7 @@ namespace HSKTacticalAI
 
         /// <summary>A free cell just inside one of the faction's sandbags on this side (the base's edge line), nearest the
         /// side's middle: sandbag at c + outward, the gun on c, the gunner's side open.</summary>
-        private static bool TryBehindSandbags(Map map, CellRect rect, Faction f, IntVec3 mid, IntVec3 outward, out IntVec3 cell)
+        private static bool TryBehindSandbags(Map map, CellRect rect, Faction f, IntVec3 mid, IntVec3 outward, ThingDef def, Rot4 rot, out IntVec3 cell)
         {
             cell = IntVec3.Invalid;
             CellRect band = rect.ExpandedBy(8).ClipInsideMap(map);
@@ -213,13 +213,37 @@ namespace HSKTacticalAI
             foreach (Thing b in bags)
             {
                 IntVec3 c = b.Position - outward;
-                if (!c.InBounds(map) || !c.Standable(map) || c.GetEdifice(map) != null || c.Roofed(map) || c.GetFirstItem(map) != null) continue;
+                if (!c.InBounds(map) || c.GetFirstItem(map) != null || !FootprintFree(map, def, c, rot)) continue;
                 IntVec3 back = c - outward;
                 if (!back.InBounds(map) || !back.Standable(map)) continue;   // the gunner stands behind it
                 cell = c;
                 return true;
             }
             return false;
+        }
+
+        /// <summary>
+        /// The whole footprint of a gun or mortar free (standable, no building, open sky) and a one-cell margin around it
+        /// with no wall or other building but sandbags, and its gunner's cell standable (Martin's screenshot: a 2x2 mortar
+        /// placed by one cell overlapped a wall corner).
+        /// </summary>
+        internal static bool FootprintFree(Map map, ThingDef def, IntVec3 c, Rot4 rot)
+        {
+            CellRect fp = GenAdj.OccupiedRect(c, rot, def.size);
+            foreach (IntVec3 x in fp)
+                if (!x.InBounds(map) || !x.Standable(map) || x.GetEdifice(map) != null || x.Roofed(map)) return false;
+            foreach (IntVec3 x in fp.ExpandedBy(1).EdgeCells)
+            {
+                if (!x.InBounds(map)) return false;
+                Building e = x.GetEdifice(map);
+                if (e != null && e.def != ThingDefOf.Sandbags) return false;
+            }
+            if (def.hasInteractionCell)
+            {
+                IntVec3 ic = ThingUtility.InteractionCellWhenAt(def, c, rot, map);
+                if (!ic.InBounds(map) || !ic.Standable(map)) return false;
+            }
+            return true;
         }
 
         private static IEnumerable<IntVec3> SandbagArc(IntVec3 c, IntVec3 outward)
@@ -242,13 +266,15 @@ namespace HSKTacticalAI
             {
                 CellRect inner = rect.ContractedBy(3);
                 if (inner.Width < 6 || inner.Height < 6) break;
-                IntVec3 c = inner.Cells.Where(x => x.Standable(map) && x.GetEdifice(map) == null && !x.Roofed(map)).InRandomOrder().FirstOrDefault();
+                ThingDef mdef = Patch_BaseMortarTech.MortarFor(f);
+                if (mdef == null) break;
+                Rot4 rot = Rot4.North;
+                IntVec3 c = inner.Cells.InRandomOrder().FirstOrDefault(x => FootprintFree(map, mdef, x, rot));
                 if (!c.IsValid || c == default) break;
-                int before = map.listerBuildings.allBuildingsNonColonist.Count(b => b.def.building?.IsMortar == true);
-                BaseGen.globalSettings.map = map;
-                BaseGen.symbolStack.Push("mannedMortar", new ResolveParams { rect = CellRect.CenteredOn(c, 2).ClipInsideMap(map), faction = f });
-                BaseGen.Generate();
-                if (map.listerBuildings.allBuildingsNonColonist.Count(b => b.def.building?.IsMortar == true) > before) { placed++; Mortars++; }
+                Thing m = ThingMaker.MakeThing(mdef, mdef.MadeFromStuff ? GenStuff.DefaultStuffFor(mdef) : null);
+                m.SetFaction(f);
+                GenSpawn.Spawn(m, c, map, rot);   // crew: the crew keeper; shells: the ammo top-up below
+                placed++; Mortars++;
             }
             return placed;
         }
@@ -427,6 +453,16 @@ namespace HSKTacticalAI
     [HarmonyPatch(typeof(SymbolResolver_MannedMortar), nameof(SymbolResolver_MannedMortar.Resolve))]
     public static class Patch_BaseMortarTech
     {
+        /// <summary>A base mortar of the faction's top tech level it has any of (at most its own).</summary>
+        public static ThingDef MortarFor(Faction f)
+        {
+            var all = DefDatabase<ThingDef>.AllDefsListForReading.Where(d => d.category == ThingCategory.Building && d.building != null && d.building.IsMortar
+                          && d.building.buildingTags.Contains("Artillery_MannedMortar") && d.techLevel != TechLevel.Undefined && d.techLevel <= f.def.techLevel).ToList();
+            if (all.Count == 0) return null;
+            TechLevel top = all.Max(d => d.techLevel);
+            return all.Where(d => d.techLevel == top).RandomElement();
+        }
+
         public static void Prefix(ref ResolveParams rp)
         {
             try
@@ -434,11 +470,7 @@ namespace HSKTacticalAI
                 if (rp.mortarDef != null || TacticalAIMod.Settings?.baseFortify != true) return;
                 Faction f = rp.faction;
                 if (f == null) return;
-                var all = DefDatabase<ThingDef>.AllDefsListForReading.Where(d => d.category == ThingCategory.Building && d.building != null && d.building.IsMortar
-                              && d.building.buildingTags.Contains("Artillery_MannedMortar") && d.techLevel != TechLevel.Undefined && d.techLevel <= f.def.techLevel).ToList();
-                if (all.Count == 0) return;
-                TechLevel top = all.Max(d => d.techLevel);
-                rp.mortarDef = all.Where(d => d.techLevel == top).RandomElement();
+                rp.mortarDef = MortarFor(f) ?? rp.mortarDef;
             }
             catch (Exception e) { TaiLog.Caught("Patch_BaseMortarTech", e); }
         }

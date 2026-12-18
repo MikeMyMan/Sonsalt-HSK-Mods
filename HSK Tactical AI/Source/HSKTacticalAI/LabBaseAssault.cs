@@ -39,7 +39,7 @@ namespace HSKTacticalAI
         private readonly List<Pawn> defenders = new List<Pawn>();
         private int startTick, chargeTick = -1, firstDefenderDown = -1, firstSquadDown = -1, doneFrames;
         private string outcome = "", notes = "";
-        private int turrets, mortars, stalled, powered, unpowered, shot, shotAt = 120;
+        private int turrets, mortars, stalled, powered, unpowered, shot, shotAt = 120, gunsHugging;
 
         public GameComponent_LabBaseAssault(Game game) { }
 
@@ -155,6 +155,11 @@ namespace HSKTacticalAI
             var users = map.listerBuildings.allBuildingsNonColonist.Where(b => b.Faction == enemy).Select(b => b.TryGetComp<CompPowerTrader>()).Where(c => c != null).ToList();
             powered = users.Count(c => c.PowerOn); unpowered = users.Count - powered;
             notes += "powered=" + powered + "/" + users.Count + " ";
+            int hugging = 0;
+            foreach (Building b in map.listerBuildings.allBuildingsNonColonist.Where(x => x.Faction == enemy && x is Building_Turret))
+                foreach (IntVec3 x in b.OccupiedRect().ExpandedBy(1).EdgeCells)
+                    if (x.InBounds(map) && x.GetEdifice(map) is Building e && e != b && e.def != ThingDefOf.Sandbags && e.def.passability == Traversability.Impassable) { hugging++; notes += "hug:" + b.def.defName + "@" + b.Position + " "; break; }
+            gunsHugging = hugging;
             notes += "defenders=" + defenders.Count + " turrets=" + turrets + " mortars=" + mortars + " rect=" + rect + " ";
             BuildSquad(cfg);
         }
@@ -337,6 +342,7 @@ namespace HSKTacticalAI
                 ["gunsLoadedAtStart"] = CrewKeeper.Loaded,
                 ["gunReloads"] = CrewKeeper.Reloads,
                 ["squadShots"] = LabShots.PlayerShots,
+                ["gunsAgainstWalls"] = gunsHugging,
                 ["defenderShots"] = LabShots.HostileShots,
                 ["defenderProneEvents"] = Posture.DefenderProneEvents,
                 ["proneEventsAll"] = Posture.ProneEvents,
