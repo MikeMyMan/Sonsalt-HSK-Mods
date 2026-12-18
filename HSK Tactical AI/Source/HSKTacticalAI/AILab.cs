@@ -77,6 +77,7 @@ namespace HSKTacticalAI
         public string scenario = "killbox";   // killbox | open
         public float points = 1500f;
         public int seed = 12345;
+        public bool tickSeed = false;           // reseed Rand every tick from seed + tick (Patch_LabTickSeed): frame-rate independent dice
         public int defenders = 5;
         public int defenderShooting = 10;
         public string defenderWeapon = "";
@@ -2301,6 +2302,8 @@ namespace HSKTacticalAI
                 ["version"] = TacticalAIMod.Version,
                 ["scenario"] = cfg.scenario,
                 ["seed"] = cfg.seed,
+                ["tickSeed"] = cfg.tickSeed,
+                ["tickReseeds"] = Patch_LabTickSeed.Reseeds,
                 ["points"] = cfg.points,
                 ["aiEnabled"] = cfg.aiEnabled,
                 ["outcome"] = outcome,
@@ -2717,6 +2720,24 @@ namespace HSKTacticalAI
 namespace HSKTacticalAI
 {
     /// <summary>Lab only: every toil change of a hostile lord (from, to, the transition's triggers) - why a raid left.</summary>
+    /// <summary>
+    /// Lab determinism (config tickSeed): reseed the game's random generator at the start of every tick from the run's seed
+    /// and the tick. Draw and UI code also draw from Rand between ticks, so without this the dice of the simulation
+    /// depend on the frame rate; with it, a tick rolls the same dice whenever its inputs are the same.
+    /// </summary>
+    [HarmonyPatch(typeof(TickManager), nameof(TickManager.DoSingleTick))]
+    public static class Patch_LabTickSeed
+    {
+        public static int Reseeds;
+        public static void Prefix()
+        {
+            var cfg = AILab.Config;
+            if (cfg == null || !cfg.tickSeed || Find.TickManager == null) return;
+            Rand.Seed = Gen.HashCombineInt(cfg.seed * 92821 + 11, Find.TickManager.TicksGame);
+            Reseeds++;
+        }
+    }
+
     [HarmonyPatch(typeof(Transition), nameof(Transition.Execute))]
     public static class Patch_LabTransitions
     {
