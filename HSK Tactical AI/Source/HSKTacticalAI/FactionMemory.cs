@@ -159,7 +159,8 @@ namespace HSKTacticalAI
             JobGiver_HSKTAI_Breach.lastLauncherOrder.Clear(); JobGiver_HSKTAI_Breach.firingPos.Clear();
             Competence.ResetForNewGame();
             BreachKit.equippedLords.Clear(); BreachKit.meansChecked.Clear(); BreachKit.gearOf.Clear();
-            Grenades.equippedLords.Clear(); Grenades.shieldKitted.Clear(); Grenades.lastThrow.Clear();
+            Grenades.equippedLords.Clear(); Grenades.shieldKitted.Clear(); Grenades.lastThrow.Clear(); Grenades.breacherSmokedLords.Clear();
+            AntiTurret.ResetForGame(); Outworks.seenTurrets.Clear();
             GasRaid.kitted.Clear();
             RaidIntel.pending.Clear(); RaidIntel.scaled.Clear(); RaidIntel.byLord.Clear(); RaidIntel.noDefendersSince.Clear();
             Operations.chosen.Clear(); Operations.split.Clear();

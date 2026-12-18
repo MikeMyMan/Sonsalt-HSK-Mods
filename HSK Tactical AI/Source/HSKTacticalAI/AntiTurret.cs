@@ -300,6 +300,15 @@ namespace HSKTacticalAI
 
         private static readonly HashSet<int> empKitted = new HashSet<int>();
 
+        /// <summary>Per-game state (FactionMemory.ResetStaticState): a new game or a load in the same session reuses lord ids
+        /// ("already kitted") and would keep the old game's turrets and pawns alive. Lab counters are left alone.</summary>
+        public static void ResetForGame()
+        {
+            threatsSeen.Clear(); smokedTick.Clear(); crewOrderTick.Clear(); stunnedNow.Clear(); LineTargets.Clear();
+            empTick.Clear(); rushers.Clear(); launcherKitted.Clear(); empKitted.Clear();
+            observedTick = -1;
+        }
+
         /// <summary>
         /// EMP kit: against EMP-stunnable automatic turrets an Industrial-or-better raid carries one EMP grenade per 6 raiders
         /// - assault men first, then riflemen (never base of fire, medic, shield, crew or breach team). Raider kit setting.

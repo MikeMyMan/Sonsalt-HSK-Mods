@@ -21,7 +21,7 @@ namespace HSKTacticalAI
     public static class Outworks
     {
         public static int Seen, Jobs, Holds;
-        private static readonly HashSet<Building_Turret> seenTurrets = new HashSet<Building_Turret>();
+        internal static readonly HashSet<Building_Turret> seenTurrets = new HashSet<Building_Turret>();
 
         /// <summary>Silenced = outworks seen in this game session that can no longer fire (AI Lab).</summary>
         public static int Silenced => seenTurrets.Count(t => t == null || t.Destroyed || !ForceEstimate.TurretReady(t));

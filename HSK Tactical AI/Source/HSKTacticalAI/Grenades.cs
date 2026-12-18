@@ -106,7 +106,7 @@ namespace HSKTacticalAI
         }
 
         public static int ShieldFragsGiven, ShieldThrows, BreacherSmokesGiven;
-        private static readonly HashSet<int> breacherSmokedLords = new HashSet<int>();
+        internal static readonly HashSet<int> breacherSmokedLords = new HashSet<int>();
 
         /// <summary>
         /// Against automatic turrets (blind in smoke) every member of the breach team carries one smoke grenade - once per
