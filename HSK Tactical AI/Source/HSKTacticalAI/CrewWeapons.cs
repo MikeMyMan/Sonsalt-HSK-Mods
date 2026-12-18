@@ -301,10 +301,13 @@ namespace HSKTacticalAI
             }
         }
 
-        private static bool Leaving(Pawn p)
+        internal static bool Leaving(Pawn p)
         {
             var d = p.mindState?.duty?.def;
-            return p.GetLord()?.CurLordToil is LordToil_ExitMap || d == DutyDefOf.ExitMapBest || d == DutyDefOf.ExitMapBestAndDefendSelf || d == DutyDefOf.ExitMapRandom;
+            var toil = p.GetLord()?.CurLordToil;
+            // leaving with captives or loot counts too (Lab: kidnap raids left both guns standing)
+            return toil is LordToil_ExitMap || toil is LordToil_KidnapCover || toil is LordToil_StealCover
+                   || d == DutyDefOf.ExitMapBest || d == DutyDefOf.ExitMapBestAndDefendSelf || d == DutyDefOf.ExitMapRandom;
         }
 
         /// <summary>
@@ -324,7 +327,7 @@ namespace HSKTacticalAI
                                  && plan.members.Contains(p) && p.CanReach(t.gun, PathEndMode.Touch, Danger.Deadly);
             IntVec3 at = t.gun.Position;
             Pawn who = t.Crew.Where(Able).OrderBy(p => p == t.gunner ? 0 : 1).ThenBy(p => p.Position.DistanceToSquared(at)).FirstOrDefault()
-                       ?? plan.members.Where(p => Able(p) && p.Position.DistanceTo(at) <= 15f).OrderBy(p => p.Position.DistanceToSquared(at)).FirstOrDefault();
+                       ?? plan.members.Where(p => Able(p) && p.Position.DistanceTo(at) <= 40f).OrderBy(p => p.Position.DistanceToSquared(at)).FirstOrDefault();   // 15 -> 40 (Martin 2026-12-18: "they leave all of the weapons intact")
             if (who == null) { Abandon(t); return; }
             // the gun is still held (a crew member manning it): he packs it himself, or lets go first (s1_comp_off:
             // "could not reserve" when another raider was sent while the gunner still manned it)
@@ -340,7 +343,7 @@ namespace HSKTacticalAI
             float fire = tm != null && tm.CompletedCycles > 0 ? tm.FireAt(at) : 0f;
             float dist = who.Position.DistanceTo(at);
             JobDef jd = fire <= TacticalAIMod.Settings.safeFire * 4f && dist <= 30f ? TAI_DefOf.HSKTAI_PackCSW
-                      : dist <= 15f ? TAI_DefOf.HSKTAI_WreckCSW : null;
+                      : dist <= 40f ? TAI_DefOf.HSKTAI_WreckCSW : null;
             if (jd == null) { Abandon(t); return; }
             t.recoverTries++;
             t.recoverer = who;
@@ -368,6 +371,7 @@ namespace HSKTacticalAI
             if (gun == null || !gun.Spawned) return;
             var t = TeamWithGun(p, gun);
             FleckMaker.ThrowMicroSparks(gun.DrawPos, gun.Map);
+            SiegeDigIn.NoteWrecked(gun);
             gun.Destroy(DestroyMode.KillFinalize);
             Wrecked++;
             if (t != null) { t.wrecked = true; t.abandoned = true; }

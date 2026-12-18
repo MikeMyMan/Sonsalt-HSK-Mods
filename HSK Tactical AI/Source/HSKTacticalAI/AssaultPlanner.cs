@@ -2261,6 +2261,7 @@ namespace HSKTacticalAI
             int now = Find.TickManager.TicksGame;
             var s = TacticalAIMod.Settings;
             CrewWeapons.TickLeaving(map);   // raids leaving the map (any way): pack up or wreck their set-up guns
+            SiegeDigIn.TickLeavingArtillery(map);   // ... and a leaving siege its artillery
             Momentum.TickSieges(map, now);  // a siege whose defenders collapse assaults now (0.5.0)
             foreach (Lord lord in map.lordManager.lords.ToList())
             {

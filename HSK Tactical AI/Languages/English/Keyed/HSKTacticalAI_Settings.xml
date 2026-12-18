@@ -307,6 +307,10 @@
   <HSKTAI_S_mortarAmmoChoice_Tip>Raiders' mortars load the shell that suits what they aim at, from the shells in their camp: HE at walls and buildings, EMP at turrets that EMP stuns, incendiary at wooden buildings, tox gas only at people. A siege supply drop of shells that cannot break anything (gas, smoke, EMP) comes half as HE instead.</HSKTAI_S_mortarAmmoChoice_Tip>
   <HSKTAI_S_competenceTechFloor>Tech level sets a least competence</HSKTAI_S_competenceTechFloor>
   <HSKTAI_S_competenceTechFloor_Tip>A faction's drill and doctrine: whoever leads, a raid is at least this competent - Neolithic 10%, Medieval 25%, Industrial 40%, Spacer 70%. The leader's intelligence moves it between that and the tech ceiling. Off: a dull leader can make a spacer raid act like a tribe.</HSKTAI_S_competenceTechFloor_Tip>
+  <HSKTAI_S_siegeDigIn>Sieges dig in while supplied</HSKTAI_S_siegeDigIn>
+  <HSKTAI_S_siegeDigIn_Tip>A siege with rations in its camp and its artillery standing stays dug in: a wounded besieger or the passing days no longer start its assault, and losses only from half the siege. Without builders or artillery, once your defence collapses, or when the rations run out, it assaults as before. A siege that leaves wrecks its artillery instead of leaving it to you.</HSKTAI_S_siegeDigIn_Tip>
+  <HSKTAI_S_siegeMaxDays>Sieges: dig in at most (days)</HSKTAI_S_siegeMaxDays>
+  <HSKTAI_S_siegeMaxDays_Tip>After this many days the siege's own clock counts again (vanilla: an assault after 1.5 to 3 days).</HSKTAI_S_siegeMaxDays_Tip>
   <HSKTAI_S_reinforcements>Reinforcement waves</HSKTAI_S_reinforcements>
   <HSKTAI_S_reinforcements_Tip>A raid of an Industrial or better faction whose commander is alive and with the raid calls in more men when it sees a chance: the odds are close, or your defenders are falling. Spacer factions and up drop them in by pod beside the raid, others walk in from the raid's edge. No new waves once the commander is down, dead or gone.</HSKTAI_S_reinforcements_Tip>
   <HSKTAI_S_reinforceMaxWaves>Reinforcements: most waves per raid</HSKTAI_S_reinforceMaxWaves>
