@@ -14,7 +14,7 @@
     <CopyLocalLockFileAssemblies>false</CopyLocalLockFileAssemblies>
     <DebugType>none</DebugType>
     <NoWarn>$(NoWarn);MSB3277;CS0618</NoWarn>
-    <Version>0.1.0</Version>
+    <Version>0.1.2</Version>
     <RimWorldDir Condition="'$(RimWorldDir)' == ''">D:\SteamLibrary\steamapps\common\RimWorld</RimWorldDir>
   </PropertyGroup>
   <ItemGroup>
