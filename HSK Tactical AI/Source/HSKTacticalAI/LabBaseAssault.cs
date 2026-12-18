@@ -311,6 +311,7 @@ namespace HSKTacticalAI
                 ["ticksToFirstDefenderDown"] = firstDefenderDown,
                 ["ticksToFirstSquadDown"] = firstSquadDown,
                 ["fortify"] = BaseFortify.LastWhy,
+                ["bareOutposts"] = BaseFortify.Bare,
                 ["fortifyCrews"] = BaseFortify.Crews,
                 ["crewsReplaced"] = CrewKeeper.Replaced,
                 ["postsAssigned"] = DefencePosts.Assigned,

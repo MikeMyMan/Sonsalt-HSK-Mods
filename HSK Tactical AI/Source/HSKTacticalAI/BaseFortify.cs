@@ -67,10 +67,45 @@ namespace HSKTacticalAI
             bool major = (map.Parent is RimWorld.Planet.Settlement || AILab.Active) && n >= s.fortifyMinDefendersForGuns;
             if (major && tech >= TechLevel.Medieval) guns = PlaceGuns(map, rect, f, defenders, Mathf.Clamp(Mathf.CeilToInt(n / Mathf.Max(1f, s.fortifyPawnsPerGun)), 1, 4));
             if (major && tech >= TechLevel.Medieval) mortars = PlaceMortars(map, rect, f, Mathf.Clamp(Mathf.FloorToInt(n / Mathf.Max(1f, s.fortifyPawnsPerMortar)), 0, 3));
-            traps = PlaceTraps(map, rect, f, Mathf.Clamp(Mathf.RoundToInt(n * s.fortifyTrapsPerPawn), 4, 30));
+            // how much is there worth defending (Martin: "very small outposts and outer cabins should often have no static
+            // defences. It really depends on the size and the value which is there, and the amount of defenders"):
+            // worth = defenders / 8 + wealth / 20000 + area / 1600. Below 1 a base may be bare: with chance 1 - worth it
+            // has no static defences at all (vanilla's turrets and mortars removed, no traps); otherwise its traps scale with worth.
+            float wealth = 0f;
+            foreach (IntVec3 c in rect.ExpandedBy(4).ClipInsideMap(map))
+                foreach (Thing t in c.GetThingList(map))
+                    if (t.def.category == ThingCategory.Item || t.def.category == ThingCategory.Building && t.Faction == f) wealth += t.MarketValue * t.stackCount;
+            float worth = n / 8f + wealth / 20000f + rect.Area / 1600f;
+            bool bare = !major && worth < 1f && Rand.Chance(1f - worth);
+            int stripped = 0;
+            if (bare) stripped = Strip(map, rect, f);
+            else traps = PlaceTraps(map, rect, f, Mathf.Clamp(Mathf.RoundToInt(n * s.fortifyTrapsPerPawn * Mathf.Min(1f, worth)), major ? 4 : 0, 30));
             Fortified++;
-            LastWhy = f.def.defName + " (" + tech + ", " + n + " defenders): " + guns + " crew guns, " + mortars + " mortars, " + traps + " traps";
+            LastWhy = f.def.defName + " (" + tech + ", " + n + " defenders, worth " + worth.ToString("0.00") + ", wealth " + wealth.ToString("0") + "): "
+                      + (bare ? "no static defences (" + stripped + " removed)" : guns + " crew guns, " + mortars + " mortars, " + traps + " traps");
             if (TaiLog.Summary) TaiLog.Msg("base fortified: " + LastWhy);
+        }
+
+        public static int Bare;
+
+        /// <summary>A bare outpost: the turrets, mortars and their shells vanilla's edge defence put there are removed.</summary>
+        private static int Strip(Map map, CellRect rect, Faction f)
+        {
+            int n = 0;
+            foreach (Building b in map.listerBuildings.allBuildingsNonColonist.ToList())
+            {
+                if (b.Faction != f || b.Destroyed || !rect.ExpandedBy(8).Contains(b.Position)) continue;
+                if (b is Building_Turret) { b.Destroy(DestroyMode.Vanish); n++; }
+            }
+            foreach (Lord l in map.lordManager.lords.ToList())   // their gunners rejoin the defence
+                if (l.faction == f && l.LordJob is LordJob_ManTurrets)
+                {
+                    Lord defend = map.lordManager.lords.FirstOrDefault(x => x.faction == f && x.LordJob is LordJob_DefendBase);
+                    var crew = l.ownedPawns.ToList();
+                    foreach (Pawn p in crew) { l.RemovePawn(p); defend?.AddPawn(p); }
+                }
+            Bare++;
+            return n;
         }
 
         // ---------------- crew guns ----------------
