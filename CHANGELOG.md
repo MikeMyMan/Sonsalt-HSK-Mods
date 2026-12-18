@@ -148,6 +148,31 @@ power and roles".
   guns at the map edge; drop-pod reinforcements joining before they landed.
 - **AI Lab** (testing only): raid record/replay, batches of runs in one game launch, a minimal mod list, and new
   measures (blind / stunned turret seconds, casualty records).
+### HSK Tactical AI 0.5.0 – Caravan ambushes (2026-12-18)
+
+When enemies ambush one of your caravans, they are already in position when the map opens, and the ambush is sprung at
+once. Before this they walked in from the map edge. It never happens on your home map; vanilla's frequency and points
+stay, so bigger caravans are still ambushed more often.
+
+- **Kill zone:** a route runs through the caravan; the ambushers wait in cover along it, with cut-off men at both ends.
+- **Types, by the faction's tech level, style and commander:**
+  - **L-shaped:** a line along the route and a line across its head.
+  - **Both sides:** staggered so the two lines don't shoot each other.
+  - **IED:** command charges blow on the lead element, with more IEDs on the side you would run to.
+  - **Minefield:** a roadblock with mines, covered by long guns further down the route.
+  - **Hit and run:** a volley, then they move on and strike again.
+  - **Snipers:** they break contact when you close in.
+  - **Toll roadblock:** pay a fifth of your silver to pass, or fight.
+  - **Tribal stampede:** a maddened herd is driven at you first.
+  - **Area ambush:** a second ambush waits further down the route.
+  - **Ford:** you are caught in the water.
+  - **Kidnapping ambush:** they close in to grab someone and run.
+- **Scout:** your caravan's best scout may spot the ambush first, by skill against the ambush's concealment (sharp
+  commanders and night are harder to spot), at most 85%. Spotted, the kill zone lies ahead, their positions are shown and
+  you can deploy, go round or leave. Missed, you are in the middle of it.
+- **Letters:** they name the kind of ambush.
+- **Settings:** on/off, the scout's base chance, and how long they fire before moving in.
+- **AI Lab:** a new "caravanambush" scenario.
 ### HSK Tactical AI 0.5.0 – NPC base defence (2026-12-18)
 
 When you attack a faction's settlement or outpost, the defenders now fight it as a defence rather than vanilla's all-out charge.
