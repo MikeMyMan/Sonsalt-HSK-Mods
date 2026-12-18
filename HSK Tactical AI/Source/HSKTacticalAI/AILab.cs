@@ -134,9 +134,90 @@ namespace HSKTacticalAI
     /// </summary>
     public static class AILab
     {
-        public static readonly LabConfig Config;
+        public static LabConfig Config { get; private set; }
         public static bool Active => Config != null;
         public static string ConfigPath => Path.Combine(GenFilePaths.ConfigFolderPath, "HSKTacticalAI_Lab.json");
+
+        // ---------------- batches: several runs in one game launch (Martin 2026-12-18) ----------------
+        // A Lab run took ~2 min, ~1.5 of it RimWorld start-up and map generation. Settings and Lab config need no restart
+        // (the mod reads its settings live), only code and defs do. With HSKTacticalAI_LabBatch.json (a JSON array of Lab
+        // configs) the runs follow one another in the same launch: after a run's result is written the counters are reset,
+        // the settings put back as they were at the start, and a fresh quicktest game is started from the main menu.
+        public static string BatchPath => Path.Combine(GenFilePaths.ConfigFolderPath, "HSKTacticalAI_LabBatch.json");
+        public static List<string> Batch;
+        public static int BatchIndex;
+        public static bool PendingNewGame;
+        private static Dictionary<System.Reflection.FieldInfo, object> settingsAtStart;
+
+        /// <summary>The next run of the batch, if any: config, counters and settings prepared, a new game pending.</summary>
+        public static bool AdvanceBatch()
+        {
+#if RW16
+            return false;
+#else
+            if (Batch == null || BatchIndex + 1 >= Batch.Count) return false;
+            BatchIndex++;
+            Config = Parse(Batch[BatchIndex]);
+            ResetCounters();
+            PendingNewGame = true;
+            TaiLog.Lab("AI Lab batch: run " + (BatchIndex + 1) + " of " + Batch.Count + " (" + Config.runId + ") - new game");
+            return true;
+#endif
+        }
+
+#if !RW16
+        private static LabConfig Parse(string json)
+        {
+            var c = JsonSerializer.Deserialize<LabConfig>(json, new JsonSerializerOptions { IncludeFields = true, PropertyNameCaseInsensitive = true });
+            if (c != null && string.IsNullOrEmpty(c.outDir)) c.outDir = Path.Combine(GenFilePaths.ConfigFolderPath, "HSKTacticalAI_LabResults");
+            return c;
+        }
+#endif
+
+        /// <summary>The settings as they were when the first run began; every later run starts from them again.</summary>
+        public static void SnapshotOrRestoreSettings()
+        {
+            var s = TacticalAIMod.Settings;
+            if (s == null) return;
+            var fields = typeof(TacticalAISettings).GetFields(System.Reflection.BindingFlags.Public | System.Reflection.BindingFlags.Instance);
+            if (settingsAtStart == null)
+            {
+                settingsAtStart = new Dictionary<System.Reflection.FieldInfo, object>();
+                foreach (var f in fields) if (f.FieldType.IsValueType || f.FieldType == typeof(string)) settingsAtStart[f] = f.GetValue(s);
+                return;
+            }
+            foreach (var kv in settingsAtStart) kv.Key.SetValue(s, kv.Value);
+            if (!TacticalAIMod.Patched) TacticalAIMod.SetEnabled(true);
+        }
+
+        /// <summary>
+        /// Counters between runs of a batch: every public static number of this assembly back to 0 (strings to ""), the few
+        /// collections the results read cleared, and the fields that start elsewhere set back. Per-game state is reset by
+        /// FactionMemory.ResetStaticState when the new game starts.
+        /// </summary>
+        public static void ResetCounters()
+        {
+            foreach (var t in typeof(AILab).Assembly.GetTypes())
+            {
+                if (t.IsGenericTypeDefinition) continue;
+                foreach (var f in t.GetFields(System.Reflection.BindingFlags.Public | System.Reflection.BindingFlags.Static))
+                {
+                    if (f.IsLiteral || f.IsInitOnly || (t == typeof(Perf) && f.Name == "Load")) continue;
+                    try
+                    {
+                        if (f.FieldType == typeof(int)) f.SetValue(null, 0);
+                        else if (f.FieldType == typeof(long)) f.SetValue(null, 0L);
+                        else if (f.FieldType == typeof(float)) f.SetValue(null, 0f);
+                        else if (f.FieldType == typeof(double)) f.SetValue(null, 0d);
+                        else if (f.FieldType == typeof(string)) f.SetValue(null, "");
+                    }
+                    catch (Exception e) { TaiLog.Caught("AILab.ResetCounters " + t.Name + "." + f.Name, e); }
+                }
+            }
+            AntiTurret.MinSmokeTurretDist = 999;
+            AntiTurret.LineTargets.Clear();
+            FireDoctrine.Decisions.Clear(); FireDoctrine.Skipped.Clear();
+        }
 
         static AILab()
         {
@@ -147,6 +228,12 @@ namespace HSKTacticalAI
                 Config = LabJson.ReadConfig(File.ReadAllText(ConfigPath));
 #else
                 Config = JsonSerializer.Deserialize<LabConfig>(File.ReadAllText(ConfigPath), new JsonSerializerOptions { IncludeFields = true, PropertyNameCaseInsensitive = true });
+                if (File.Exists(BatchPath))
+                {
+                    using (var doc = JsonDocument.Parse(File.ReadAllText(BatchPath)))
+                        Batch = doc.RootElement.EnumerateArray().Select(e => e.GetRawText()).ToList();
+                    if (Batch.Count > 0) { BatchIndex = 0; Config = Parse(Batch[0]); }
+                }
 #endif
                 if (Config != null && string.IsNullOrEmpty(Config.outDir)) Config.outDir = Path.Combine(GenFilePaths.ConfigFolderPath, "HSKTacticalAI_LabResults");
             }
@@ -303,6 +390,8 @@ namespace HSKTacticalAI
             if (state == State.Done && AILab.Config.quitWhenDone && ++doneFrames > 30)
             {
                 state = State.Quitting;
+                // a batch: the next run in a fresh quicktest game, same launch (Patch_LabBatchNext starts it from the menu)
+                if (AILab.AdvanceBatch()) { GenScene.GoToMainMenu(); return; }
                 TaiLog.Lab("AI Lab finished, quitting.");
                 Root.Shutdown();
             }
@@ -862,6 +951,7 @@ namespace HSKTacticalAI
         /// <summary>AI variant for A/B tests: overrides TacticalAISettings fields by name for this run (not saved).</summary>
         private void ApplyVariant(LabConfig cfg)
         {
+            AILab.SnapshotOrRestoreSettings();   // a batch: each run starts from the settings the first one found
             if (cfg.settings == null || cfg.settings.Count == 0) return;
             var s = TacticalAIMod.Settings;
             foreach (var kv in cfg.settings)
@@ -2743,6 +2833,22 @@ namespace HSKTacticalAI
     /// and the tick. Draw and UI code also draw from Rand between ticks, so without this the dice of the simulation
     /// depend on the frame rate; with it, a tick rolls the same dice whenever its inputs are the same.
     /// </summary>
+    /// <summary>A Lab batch: on the main menu with a run pending, start its quicktest game (as the dev "Quick test" button).</summary>
+    [HarmonyPatch(typeof(Root_Entry), nameof(Root_Entry.Start))]
+    public static class Patch_LabBatchNext
+    {
+        public static void Postfix()
+        {
+            if (!AILab.Active || !AILab.PendingNewGame) return;
+            AILab.PendingNewGame = false;
+            LongEventHandler.QueueLongEvent(delegate
+            {
+                Root_Play.SetupForQuickTestPlay();
+                PageUtility.InitGameStart();
+            }, "GeneratingMap", true, GameAndMapInitExceptionHandlers.ErrorWhileGeneratingMap);
+        }
+    }
+
     [HarmonyPatch(typeof(TickManager), nameof(TickManager.DoSingleTick))]
     public static class Patch_LabTickSeed
     {
