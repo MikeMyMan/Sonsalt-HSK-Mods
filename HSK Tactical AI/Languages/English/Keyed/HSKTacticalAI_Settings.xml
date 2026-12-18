@@ -293,6 +293,12 @@
   <HSKTAI_S_antiTurretBreacherShots_Tip>How often a raider who carries the launcher for a breach may fire at a turret that covers his breach first. 0 (default): never - in tests it delayed the breach so long that the raid never got in.</HSKTAI_S_antiTurretBreacherShots_Tip>
   <HSKTAI_S_antiTurretSmokeTicks>Against turrets: smoke them after the attack starts for</HSKTAI_S_antiTurretSmokeTicks>
   <HSKTAI_S_antiTurretSmokeTicks_Tip>Raiders carrying smoke grenades throw them onto your automatic turrets - those cannot pick a target through the cloud - while the raid approaches and for this long after the attack starts. Manned guns still see through it.</HSKTAI_S_antiTurretSmokeTicks_Tip>
+  <HSKTAI_S_antiTurretEmp>Against turrets: EMP grenades</HSKTAI_S_antiTurretEmp>
+  <HSKTAI_S_antiTurretEmp_Tip>Raiders carrying EMP grenades close in to throwing distance and EMP your automatic turrets, which then stop firing for up to about a minute. With the raider kit on, Industrial raids bring one EMP grenade per six raiders against such turrets.</HSKTAI_S_antiTurretEmp_Tip>
+  <HSKTAI_S_antiTurretRushers>Against turrets: raiders who rush a stunned turret</HSKTAI_S_antiTurretRushers>
+  <HSKTAI_S_antiTurretRushers_Tip>While one of your turrets is stunned by EMP, this many nearby raiders run in and break it, or the power line beside it, in melee. 0: nobody rushes.</HSKTAI_S_antiTurretRushers_Tip>
+  <HSKTAI_S_antiTurretShootLine>Against turrets: shoot the power line from out of range</HSKTAI_S_antiTurretShootLine>
+  <HSKTAI_S_antiTurretShootLine_Tip>Support gunners and marksmen who stand outside every turret's range shoot at an exposed piece of a turret's power line they can hit.</HSKTAI_S_antiTurretShootLine_Tip>
   <HSKTAI_S_outworksFirst>Outworks first (riflemen)</HSKTAI_S_outworksFirst>
   <HSKTAI_S_outworksFirst_Tip>The base of fire shoots at turrets outside your walls before the assault, and the assault waits for it. Off by default: in tests rifle fire hit the sandbags around the turrets and did not silence them, while the raid waited in their fire.</HSKTAI_S_outworksFirst_Tip>
   <HSKTAI_S_outworksHoldTicks>Outworks first: the assault waits at most</HSKTAI_S_outworksHoldTicks>

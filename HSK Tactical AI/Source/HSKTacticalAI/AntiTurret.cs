@@ -160,6 +160,167 @@ namespace HSKTacticalAI
         }
         private static readonly Dictionary<Thing, int> crewOrderTick = new Dictionary<Thing, int>();
 
+        // ---------------- EMP, stun rush, shooting the line ----------------
+
+        public static int EmpOrders, EmpCloseIns, RushJobs, ShootLineJobs, EmpGiven;
+        private static readonly Dictionary<Thing, int> empTick = new Dictionary<Thing, int>();
+        private static readonly Dictionary<Thing, HashSet<Pawn>> rushers = new Dictionary<Thing, HashSet<Pawn>>();
+
+        public static bool IsEmp(ThingDef d) => d?.Verbs != null && d.Verbs.Any(v => v.defaultProjectile?.projectile?.damageDef == DamageDefOf.EMP);
+        public static Thing CarriedEmp(Pawn p) => p.inventory?.innerContainer?.FirstOrDefault(t => IsEmp(t.def));
+
+        /// <summary>The turret's stun handler when EMP stuns it (CompStunnable with EMP; vanilla and CE turrets stop firing while stunned).</summary>
+        private static StunHandler EmpStunner(Building_Turret t)
+        {
+            var c = t.TryGetComp<CompStunnable>();
+            return c != null && c.CanBeStunnedByDamage(DamageDefOf.EMP) ? c.StunHandler : null;
+        }
+
+        public static bool Stunned(Building_Turret t) => EmpStunner(t)?.Stunned ?? false;
+
+        private static readonly HashSet<int> empKitted = new HashSet<int>();
+
+        /// <summary>
+        /// EMP kit: against EMP-stunnable automatic turrets an Industrial-or-better raid carries one EMP grenade per 6 raiders
+        /// - assault men first, then riflemen (never base of fire, medic, shield, crew or breach team). Raider kit setting.
+        /// </summary>
+        public static void EmpKit(Lord lord, AssaultPlan plan, List<Pawn> pawns)
+        {
+            var s = TacticalAIMod.Settings;
+            if (s == null || !s.antiTurret || !s.antiTurretEmp || !s.grenadeKit || !s.equipRaiders || lord?.faction == null
+                || lord.faction.def.techLevel < TechLevel.Industrial || !empKitted.Add(lord.loadID)) return;
+            Map map = lord.Map;
+            ThingDef emp = DefDatabase<ThingDef>.GetNamedSilentFail("Weapon_GrenadeEMP");
+            if (emp == null || map == null || !map.listerBuildings.allBuildingsColonist.Any(b => b is Building_Turret t && AutoTurret(t) && EmpStunner(t) != null)) return;
+            int n = Mathf.CeilToInt(pawns.Count / 6f);
+            foreach (var p in pawns.Where(p => p.inventory != null && CutterOk(plan, p))
+                                   .OrderBy(p => plan.roleOf.TryGetValue(p, out var r) && r == RaidRole.Assault ? 0 : 1).Take(n))
+            {
+                if (CarriedEmp(p) != null) continue;
+                if (p.inventory.innerContainer.TryAdd(ThingMaker.MakeThing(emp))) EmpGiven++;
+            }
+        }
+
+        /// <summary>
+        /// EMP (Martin 2026-12-18; 1.7 code: EMP stuns a turret for 30 ticks per point of damage - an EMP grenade, 110 at the
+        /// centre, for up to about 55 s; the turret adapts for 2200 ticks after). A raider carrying an EMP grenade throws it
+        /// onto the nearest covering EMP-stunnable turret within reach; if it is further but he is inside its field anyway,
+        /// he closes in to throwing distance (Goto, jogging) - smoke orders run first, so a screen usually covers him.
+        /// Each turret once per 600 ticks, never while it is still stunned.
+        /// </summary>
+        public static Job EmpOrder(Pawn pawn, AssaultPlan plan)
+        {
+            var s = TacticalAIMod.Settings;
+            if (!s.antiTurret || !s.antiTurretEmp || plan.throwOrders.ContainsKey(pawn)) return null;
+            Thing emp = CarriedEmp(pawn);
+            if (emp == null) return null;
+            int now = Find.TickManager.TicksGame;
+            Map map = pawn.Map;
+            float reach = Grenades.Range(emp);
+            Building_Turret target = Threats(map, plan)
+                .Where(t => AutoTurret(t) && EmpStunner(t) != null && !Stunned(t) && (!empTick.TryGetValue(t, out int last) || now - last >= 600)
+                            && t.Position.DistanceTo(pawn.Position) <= Outworks.Range(t) + 8f)
+                .OrderBy(t => t.Position.DistanceToSquared(pawn.Position)).FirstOrDefault();
+            if (target == null) return null;
+            float dist = target.Position.DistanceTo(pawn.Position);
+            if (dist <= reach)
+            {
+                if (!OrderThrow(pawn, plan, emp, target.Position, false)) return null;
+                empTick[target] = now;
+                EmpOrders++;
+                return null;   // the throw job giver carries it out
+            }
+            // close in along the line to throwing distance
+            Vector3 dir = (pawn.Position - target.Position).ToVector3().normalized;
+            IntVec3 cell = (target.Position.ToVector3Shifted() + dir * (reach * 0.8f)).ToIntVec3();
+            cell = CellFinder.StandableCellNear(cell, map, 3f);
+            if (!cell.IsValid || !pawn.CanReach(cell, PathEndMode.OnCell, Danger.Deadly)) return null;
+            Job go = JobMaker.MakeJob(JobDefOf.Goto, cell);
+            go.locomotionUrgency = LocomotionUrgency.Sprint;
+            go.expiryInterval = 240;
+            go.checkOverrideOnExpire = true;
+            EmpCloseIns++;
+            return go;
+        }
+
+        /// <summary>
+        /// Stun rush: while a covering turret is stunned (EMP), up to antiTurretRushers raiders near it run in and break it
+        /// in melee - the nearest piece of its power line within 5 cells (a conduit has 80 HP), else the turret itself.
+        /// Not the base of fire, medics, shields or crew; the breach team keeps to the wall.
+        /// </summary>
+        public static Job RushJob(Pawn pawn, AssaultPlan plan)
+        {
+            var s = TacticalAIMod.Settings;
+            if (!s.antiTurret || s.antiTurretRushers <= 0 || pawn.Downed) return null;
+            Map map = pawn.Map;
+            foreach (var t in Threats(map, plan).Where(Stunned).OrderBy(t => t.Position.DistanceToSquared(pawn.Position)))
+            {
+                if (t.Position.DistanceTo(pawn.Position) > 30f) continue;
+                if (!rushers.TryGetValue(t, out var set)) rushers[t] = set = new HashSet<Pawn>();
+                set.RemoveWhere(p => p == null || p.Dead || p.Downed || !p.Spawned);
+                if (!set.Contains(pawn))
+                {
+                    if (set.Count >= s.antiTurretRushers || !CutterOk(plan, pawn)) continue;
+                    set.Add(pawn);
+                }
+                Thing target = t;
+                var pt = t.TryGetComp<CompPowerTrader>();
+                if (pt?.PowerNet != null)
+                {
+                    Thing piece = LineToSource(map, pt).Where(x => x != t && !x.Destroyed && x.Position.DistanceTo(t.Position) <= 5f)
+                                                      .OrderBy(x => x.Position.DistanceToSquared(pawn.Position)).FirstOrDefault();
+                    if (piece != null) target = piece;
+                }
+                if (!pawn.CanReach(target, PathEndMode.Touch, Danger.Deadly)) continue;
+                Job hit = JobMaker.MakeJob(JobDefOf.AttackMelee, target);
+                hit.expiryInterval = 240;
+                hit.checkOverrideOnExpire = true;
+                hit.locomotionUrgency = LocomotionUrgency.Sprint;
+                RushJobs++;
+                return hit;
+            }
+            return null;
+        }
+
+        /// <summary>
+        /// Shooting the line (from out of reach): a rifleman of the base of fire or a marksman who stands outside every
+        /// covering turret's range shoots at a piece of a turret's power line he can hit from where he is. Conduits are
+        /// weak (80 HP) and the turrets cannot answer.
+        /// </summary>
+        public static Job ShootLineJob(Pawn pawn, AssaultPlan plan)
+        {
+            var s = TacticalAIMod.Settings;
+            if (!s.antiTurret || !s.antiTurretShootLine || plan.phase != PlanPhase.Approach) return null;
+            if (!(RaidRoles.IsBaseOfFire(plan, pawn) || (plan.roleOf.TryGetValue(pawn, out var r) && r == RaidRole.Marksman))) return null;
+            Verb verb = pawn.equipment?.PrimaryEq?.PrimaryVerb;
+            if (verb == null || verb.verbProps.IsMeleeAttack || Explosive(verb)) return null;
+            Map map = pawn.Map;
+            var threats = Threats(map, plan);
+            if (threats.Count == 0 || threats.Any(t => t.Position.DistanceTo(pawn.Position) <= Outworks.Range(t) + 1f)) return null;
+            Thing best = null;
+            float bd = float.MaxValue;
+            foreach (var t in threats)
+            {
+                var pt = t.TryGetComp<CompPowerTrader>();
+                if (pt == null || !pt.PowerOn || pt.PowerNet == null) continue;
+                foreach (Thing piece in LineToSource(map, pt))
+                {
+                    if (piece == t || piece.Destroyed) continue;
+                    float d = piece.Position.DistanceTo(pawn.Position);
+                    if (d > verb.verbProps.range || d >= bd || !verb.CanHitTargetFrom(pawn.Position, piece)) continue;
+                    bd = d; best = piece;
+                }
+            }
+            if (best == null) return null;
+            Job shoot = JobMaker.MakeJob(JobDefOf.AttackStatic, best);
+            shoot.maxNumStaticAttacks = 3;
+            shoot.endIfCantShootTargetFromCurPos = true;
+            shoot.expiryInterval = 300;
+            shoot.checkOverrideOnExpire = true;
+            ShootLineJobs++;
+            return shoot;
+        }
+
         /// <summary>
         /// Hand grenades (round 2, Lab castle: frags were carried but only ever thrown at people): a raider carrying a frag
         /// near a threat turret gets a covered throw at it (Grenades.TryOrderCoveredThrow, the throw job giver does it).
@@ -409,7 +570,10 @@ namespace HSKTacticalAI
             try
             {
                 AntiTurret.SmokeOrder(pawn, plan);     // approach and the first moments of the assault
+                Job j = AntiTurret.RushJob(pawn, plan) ?? AntiTurret.EmpOrder(pawn, plan);   // stunned turret: run in; EMP carriers close in
+                if (j != null) return j;
                 if (plan.phase != PlanPhase.Approach) return null;
+                if ((j = AntiTurret.ShootLineJob(pawn, plan)) != null) return j;
                 AntiTurret.BurnOrder(pawn, plan);
                 AntiTurret.GrenadeOrder(pawn, plan);   // a covered throw order; the throw job giver carries it out
                 return AntiTurret.ExplosiveJob(pawn, plan) ?? (plan.breachTeam.Contains(pawn) ? null : AntiTurret.CutJob(pawn, plan));
