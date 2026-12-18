@@ -387,6 +387,10 @@
   <HSKTAI_S_ambushScoutBase_Tip>The caravan's best scout spots an ambush with this chance plus 4% per point of scouting skill (Shooting and Intellectual, by sight), minus the ambush's concealment (higher for sharp, high-tech commanders and at night). At most 85%.</HSKTAI_S_ambushScoutBase_Tip>
   <HSKTAI_S_ambushPressTicks>Ambushes: press in after</HSKTAI_S_ambushPressTicks>
   <HSKTAI_S_ambushPressTicks_Tip>How long the ambushers fire from their positions before they move in (half as long if the ambush was not spotted). They move in at once when half the caravan is down.</HSKTAI_S_ambushPressTicks_Tip>
+  <HSKTAI_S_revengeAmbushes>Ambushes: revenge after you raid a place</HSKTAI_S_revengeAmbushes>
+  <HSKTAI_S_revengeAmbushes_Tip>When your people kill members of a faction at its own camp, outpost, town or city, that faction may lay an ambush for your caravan on its way out: camp 35%, outpost 50%, town 65%, city 80%, plus 5% per kill (at most 95%). It comes within 3 to 36 hours, a quarter stronger than a normal ambush.</HSKTAI_S_revengeAmbushes_Tip>
+  <HSKTAI_S_revengeChanceScale>Ambushes: revenge chance</HSKTAI_S_revengeChanceScale>
+  <HSKTAI_S_revengeChanceScale_Tip>Multiplies the chance of a revenge ambush (0 = never).</HSKTAI_S_revengeChanceScale_Tip>
   <HSKTAI_S_approachSnapShots>Raiders fire on the move</HSKTAI_S_approachSnapShots>
   <HSKTAI_S_approachSnapShots_Tip>While closing in, a raider with one of your people in range and in sight stops for one short burst, then keeps moving. Without it the approach is a silent walk until the assault starts.</HSKTAI_S_approachSnapShots_Tip>
   <HSKTAI_S_approachSnapTicks>Raiders fire on the move: at most every</HSKTAI_S_approachSnapTicks>

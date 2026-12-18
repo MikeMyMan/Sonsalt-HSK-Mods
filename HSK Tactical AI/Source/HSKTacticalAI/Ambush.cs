@@ -563,7 +563,8 @@ namespace HSKTacticalAI
                 Ambush.Setup(map, generatedEnemies, parms.faction, at);
                 TaggedString label = __instance.def.letterLabel, text = __instance.def.letterText.Formatted(caravan.Name, parms.faction.def.pawnsPlural, parms.faction.NameColored).Resolve();
                 PawnRelationUtility.Notify_PawnsSeenByPlayer_Letter(generatedEnemies, ref label, ref text, "LetterRelatedPawnsGroupGeneric".Translate(Faction.OfPlayer.def.pawnsPlural), true, true);
-                Find.LetterStack.ReceiveLetter(label, text + "\n\n" + "HSKTAI_AmbushTypeLine".Translate(Ambush.TypeLabel(Ambush.LastType)), __instance.def.letterDef, new LookTargets(generatedEnemies), parms.faction);
+                string revenge = GameComponent_Revenge.ForcedFaction != null ? "\n\n" + "HSKTAI_RevengeLine".Translate(parms.faction.NameColored, GameComponent_Revenge.ForcedPlace) : "";
+                Find.LetterStack.ReceiveLetter(label, text + "\n\n" + "HSKTAI_AmbushTypeLine".Translate(Ambush.TypeLabel(Ambush.LastType)) + revenge, __instance.def.letterDef, new LookTargets(generatedEnemies), parms.faction);
                 Find.TickManager.Notify_GeneratedPotentiallyHostileMap();
                 __result = true;
                 return false;

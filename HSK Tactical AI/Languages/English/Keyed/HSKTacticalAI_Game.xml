@@ -44,4 +44,5 @@
   <HSKTAI_TollRefuse>Refuse</HSKTAI_TollRefuse>
   <HSKTAI_TollNotEnough>Not enough silver</HSKTAI_TollNotEnough>
   <HSKTAI_TollPaid>{0} take the toll and let the caravan pass.</HSKTAI_TollPaid>
+  <HSKTAI_RevengeLine>{0} followed you from {1}: this is revenge for the raid.</HSKTAI_RevengeLine>
 </LanguageData>
