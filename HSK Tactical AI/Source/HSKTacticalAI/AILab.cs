@@ -1384,7 +1384,8 @@ namespace HSKTacticalAI
                 var c = t.TryGetComp<CompStunnable>();
                 if (c == null) return t.def.defName + ": no CompStunnable";
                 int before = c.StunHandler?.StunTicksLeft ?? -1;
-                GenExplosion.DoExplosion(t.Position, t.Map, 3f, DamageDefOf.EMP, null, 110);
+                // direct damage (an explosion spreads its damage over the following ticks)
+                t.TakeDamage(new DamageInfo(DamageDefOf.EMP, 55f));
                 int after = c.StunHandler?.StunTicksLeft ?? -1;
                 return t.def.defName + ": stun ticks " + before + " -> " + after + ", stunned " + (c.StunHandler?.Stunned ?? false)
                        + ", AntiTurret.Stunned " + AntiTurret.Stunned(t);
