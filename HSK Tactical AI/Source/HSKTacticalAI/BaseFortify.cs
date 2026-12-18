@@ -22,7 +22,7 @@ namespace HSKTacticalAI
     ///   faction can field (CrewWeapons candidates: MGs, AGS ...), at the middles of the base's sides facing out, each
     ///   behind a sandbag arc, with a stack of its ammo; the nearest defender becomes its gunner (his own ManTurrets lord,
     ///   as vanilla does for its manned mortars) and carries more ammo;
-    /// - defensive mortars (Industrial and up): one per fortifyPawnsPerMortar defenders (at most 3), vanilla's own
+    /// - defensive mortars (Medieval catapults, Industrial mortars, Spacer howitzers - Patch_BaseMortarTech): one per fortifyPawnsPerMortar defenders (at most 3), vanilla's own
     ///   "mannedMortar" inside the base (a gunner and shells come with it);
     /// - traps on the approaches: fortifyTrapsPerPawn per defender (4-30), 4-14 cells outside the base on open ground -
     ///   spike traps below Industrial, IEDs from Industrial; theirs, so they hurt the attackers.
@@ -63,7 +63,7 @@ namespace HSKTacticalAI
             if (n == 0) return;
             int guns = 0, mortars = 0, traps = 0;
             if (tech >= TechLevel.Medieval) guns = PlaceGuns(map, rect, f, defenders, Mathf.Clamp(Mathf.CeilToInt(n / Mathf.Max(1f, s.fortifyPawnsPerGun)), 1, 4));
-            if (tech >= TechLevel.Industrial) mortars = PlaceMortars(map, rect, f, Mathf.Clamp(Mathf.FloorToInt(n / Mathf.Max(1f, s.fortifyPawnsPerMortar)), 0, 3));
+            if (tech >= TechLevel.Medieval) mortars = PlaceMortars(map, rect, f, Mathf.Clamp(Mathf.FloorToInt(n / Mathf.Max(1f, s.fortifyPawnsPerMortar)), 0, 3));
             traps = PlaceTraps(map, rect, f, Mathf.Clamp(Mathf.RoundToInt(n * s.fortifyTrapsPerPawn), 4, 30));
             Fortified++;
             LastWhy = f.def.defName + " (" + tech + ", " + n + " defenders): " + guns + " crew guns, " + mortars + " mortars, " + traps + " traps";
@@ -249,6 +249,31 @@ namespace HSKTacticalAI
         }
     }
 
+    /// <summary>
+    /// Vanilla's mannedMortar picks any building tagged Artillery_MannedMortar at random; HSK tags 155 mm howitzers,
+    /// missile systems and catapults so, and pirate bases got howitzers. Now a base's mortar is one of its own top tech
+    /// level (the highest it has any of, at most its own): Medieval catapults, Industrial mortars, Spacer howitzers and
+    /// missile systems.
+    /// </summary>
+    [HarmonyPatch(typeof(SymbolResolver_MannedMortar), nameof(SymbolResolver_MannedMortar.Resolve))]
+    public static class Patch_BaseMortarTech
+    {
+        public static void Prefix(ref ResolveParams rp)
+        {
+            try
+            {
+                if (rp.mortarDef != null || TacticalAIMod.Settings?.baseFortify != true) return;
+                Faction f = rp.faction;
+                if (f == null) return;
+                var all = DefDatabase<ThingDef>.AllDefsListForReading.Where(d => d.category == ThingCategory.Building && d.building != null && d.building.IsMortar
+                              && d.building.buildingTags.Contains("Artillery_MannedMortar") && d.techLevel != TechLevel.Undefined && d.techLevel <= f.def.techLevel).ToList();
+                if (all.Count == 0) return;
+                TechLevel top = all.Max(d => d.techLevel);
+                rp.mortarDef = all.Where(d => d.techLevel == top).RandomElement();
+            }
+            catch (Exception e) { TaiLog.Caught("Patch_BaseMortarTech", e); }
+        }
+    }
     [HarmonyPatch(typeof(SymbolResolver_Settlement), nameof(SymbolResolver_Settlement.Resolve))]
     public static class Patch_FortifyNote
     {

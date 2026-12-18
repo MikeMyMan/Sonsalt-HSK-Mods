@@ -39,7 +39,7 @@ namespace HSKTacticalAI
         private readonly List<Pawn> defenders = new List<Pawn>();
         private int startTick, chargeTick = -1, firstDefenderDown = -1, firstSquadDown = -1, doneFrames;
         private string outcome = "", notes = "";
-        private int turrets, mortars;
+        private int turrets, mortars, stalled;
 
         public GameComponent_LabBaseAssault(Game game) { }
 
@@ -220,8 +220,16 @@ namespace HSKTacticalAI
                 Vector3 dir = (goal - p.Position).ToVector3();
                 IntVec3 step = dir.magnitude <= 8f ? goal : (p.Position.ToVector3Shifted() + dir.normalized * 8f).ToIntVec3();
                 step = CellFinder.StandableCellNear(step, map, 3f);
-                if (!step.IsValid || !p.CanReach(step, PathEndMode.OnCell, Danger.Deadly)) continue;
-                p.jobs.TryTakeOrderedJob(JobMaker.MakeJob(JobDefOf.Goto, step));
+                if (step.IsValid && p.CanReach(step, PathEndMode.OnCell, Danger.Deadly)) { p.jobs.TryTakeOrderedJob(JobMaker.MakeJob(JobDefOf.Goto, step)); continue; }
+                // walled off (their doors are shut to us): shoot the nearest door, else the nearest wall, of theirs we can see
+                Building way = map.listerBuildings.allBuildingsNonColonist
+                    .Where(b => b.Faction == enemy && !b.Destroyed && (b.def.IsDoor || b.def == ThingDefOf.Wall) && b.Position.DistanceTo(p.Position) <= (v?.verbProps.range ?? 20f)
+                                && GenSight.LineOfSight(p.Position, b.Position, map, true))
+                    .OrderBy(b => b.def.IsDoor ? 0 : 1).ThenBy(b => b.Position.DistanceToSquared(p.Position)).FirstOrDefault();
+                if (way != null) { Job hit = JobMaker.MakeJob(v != null && !v.IsMeleeAttack ? JobDefOf.AttackStatic : JobDefOf.AttackMelee, way); hit.maxNumStaticAttacks = 5; p.jobs.TryTakeOrderedJob(hit); stalled++; continue; }
+                // nothing in sight: walk to the nearest reachable cell toward the goal
+                IntVec3 near = CellFinder.StandableCellNear(goal, map, 12f, c => p.CanReach(c, PathEndMode.OnCell, Danger.Deadly));
+                if (near.IsValid) p.jobs.TryTakeOrderedJob(JobMaker.MakeJob(JobDefOf.Goto, near));
             }
         }
 
@@ -275,6 +283,7 @@ namespace HSKTacticalAI
                 ["defenceHeld"] = DefenceHold.Held,
                 ["defenceCounterattacks"] = DefenceHold.Counterattacks,
                 ["defenceLastWhy"] = DefenceHold.LastWhy,
+                ["squadBreachOrders"] = stalled,
                 ["notes"] = notes,
             };
             Directory.CreateDirectory(cfg.outDir);
