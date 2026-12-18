@@ -162,7 +162,7 @@ When you attack a faction's settlement or outpost, the defenders now fight it as
 - **Fortification scale:** a setting, default 1.0. It multiplies the crew guns, extra mortars and traps; above 1 there are more of them, including a second ring of gun posts in big bases.
 - **Scout-called raid cap:** a raid called in by scouts is limited to 1.5x the storyteller's current raid points (a setting) instead of a flat 10,000.
 - **Defences by kind of place:**
-  - camps (lumber, mining, hunting, bandit camps) have no emplacements at all;
+  - camps (lumber, mining, hunting, bandit camps) have no emplacements, only a quick camp kit: mines around the camp (IEDs from Industrial, spike traps below), a few sandbag arcs, and guard animals (dogs, wolves, wargs) with the defenders;
   - outposts have at most 2 turrets, 1 crew gun, no mortar and a few traps;
   - towns (settlements under 15 defenders) have at most 4 turrets, 2 crew guns and 1 mortar;
   - only cities (15 or more defenders) get the full set.
