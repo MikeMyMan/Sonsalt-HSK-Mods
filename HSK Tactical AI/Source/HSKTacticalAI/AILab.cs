@@ -96,6 +96,7 @@ namespace HSKTacticalAI
         public float attackRatio = 3f;   // raiders per defender (playtest: "the attack ratio should be about 3 to 1"); 0 = keep `defenders`
         public string defenderSizing = "attackRatio";   // attackRatio: defenders = raid / attackRatio (as before) | colony: colonyDefenders colonists and turrets, whatever the raid
         public int colonyDefenders = 8;   // colony sizing: this many colonists
+        public int baseSize = 40;         // assaultbase: the settlement's size in cells (colonyDefenders: the attacking squad)
         public int turrets = -1;          // powered turrets facing the raid: -1 = 4 in colony sizing, 0 otherwise
         public string turretDef = "";     // "" = Turret_MiniTurret, else the cheapest 1x1 unmanned gun turret
         public string defenderTier = "";  // "" = defenderGear decides | medieval | industrial | spacer
@@ -357,7 +358,7 @@ namespace HSKTacticalAI
 
         public override void GameComponentUpdate()
         {
-            if (!AILab.Active || Current.ProgramState != ProgramState.Playing) return;
+            if (!AILab.Active || Current.ProgramState != ProgramState.Playing || GameComponent_LabBaseAssault.Active) return;
             bool showcase = AILab.Config.showcase;
             // keep the run moving: no pausing dialogs (a showcase leaves windows alone once the raid runs: settings, inspect)
             var ws = Find.WindowStack;
@@ -399,7 +400,7 @@ namespace HSKTacticalAI
 
         public override void GameComponentTick()
         {
-            if (!AILab.Active) return;
+            if (!AILab.Active || GameComponent_LabBaseAssault.Active) return;   // assaultbase: its own component
             try
             {
                 int now = Find.TickManager.TicksGame;

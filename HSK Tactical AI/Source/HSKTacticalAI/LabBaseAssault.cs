@@ -1,0 +1,284 @@
+using System;
+using System.Collections.Generic;
+using System.IO;
+using System.Linq;
+using RimWorld;
+using RimWorld.BaseGen;
+using UnityEngine;
+using Verse;
+using Verse.AI;
+using Verse.AI.Group;
+
+namespace HSKTacticalAI
+{
+    /// <summary>
+    /// AI Lab scenario "assaultbase" (NPC base defence, Martin 2026-12-18: "the AI defenses when the player attacks their
+    /// bases and other outposts ... the way they react, their defense weapons and everything else"). The other way round
+    /// from every other Lab scenario: a faction settlement is generated in the middle of the test map by vanilla's own base
+    /// generator ("settlement" symbol - walls, rooms, edge defences with turrets and manned mortars, its defenders under
+    /// LordJob_DefendBase), and a player squad (colonyDefenders colonists, defenderTier gear) attacks it from the edge.
+    ///
+    /// The squad is driven by a simple script, the same every run: drafted, it advances on the base centre in bounds of
+    /// 8 cells; a pawn with an enemy in range and in sight shoots it (the nearest). The run ends when every defender is
+    /// down or gone ("baseTaken"), every squad member is down ("squadLost"), or at maxTicks.
+    ///
+    /// Results (runId.json): faction, defenders, squad size, turrets / mortars in the base, defenders and squad lost,
+    /// the tick of the defenders' charge (vanilla: LordToil_DefendBase -> AssaultColony), ticks to the first loss on each
+    /// side, and the defence-side counters of the mod.
+    /// </summary>
+    public class GameComponent_LabBaseAssault : GameComponent
+    {
+        public static bool Active => AILab.Active && AILab.Config.scenario == "assaultbase";
+
+        private enum State { Waiting, Running, Done, Quitting }
+        private State state = State.Waiting;
+        private Map map;
+        private Faction enemy;
+        private IntVec3 baseCenter;
+        private readonly List<Pawn> squad = new List<Pawn>();
+        private readonly List<Pawn> defenders = new List<Pawn>();
+        private int startTick, chargeTick = -1, firstDefenderDown = -1, firstSquadDown = -1, doneFrames;
+        private string outcome = "", notes = "";
+        private int turrets, mortars;
+
+        public GameComponent_LabBaseAssault(Game game) { }
+
+        public override void GameComponentUpdate()
+        {
+            if (!Active || Current.ProgramState != ProgramState.Playing) return;
+            var ws = Find.WindowStack;
+            if (ws != null) foreach (Window w in ws.Windows.ToList()) if (w.forcePause || w.absorbInputAroundWindow) ws.TryRemove(w, false);
+            if (state == State.Running && Find.TickManager.CurTimeSpeed != TimeSpeed.Ultrafast) Find.TickManager.CurTimeSpeed = TimeSpeed.Ultrafast;
+            if (state == State.Waiting && Find.TickManager.Paused) Find.TickManager.CurTimeSpeed = TimeSpeed.Normal;
+            if (state == State.Done && AILab.Config.quitWhenDone && ++doneFrames > 30)
+            {
+                state = State.Quitting;
+                if (AILab.AdvanceBatch()) { GenScene.GoToMainMenu(); return; }
+                Root.Shutdown();
+            }
+        }
+
+        public override void GameComponentTick()
+        {
+            if (!Active) return;
+            try
+            {
+                int now = Find.TickManager.TicksGame;
+                switch (state)
+                {
+                    case State.Waiting:
+                        map = Find.CurrentMap;
+                        if (map == null || now < 120) return;
+                        Build();
+                        startTick = now;
+                        state = State.Running;
+                        return;
+                    case State.Running:
+                        if (now % 60 != 0) return;
+                        Observe(now);
+                        if (now % 120 == 0) DriveSquad();
+                        if (defenders.Count > 0 && defenders.All(Out)) Finish("baseTaken");
+                        else if (squad.Count > 0 && squad.All(p => p.Dead || p.Downed)) Finish("squadLost");
+                        else if (now - startTick > AILab.Config.maxTicks) Finish("timeout");
+                        return;
+                }
+            }
+            catch (Exception e) { TaiLog.Error("AI Lab (assaultbase) error: " + e); Finish("labError"); }
+        }
+
+        private static bool Out(Pawn p) => p.Dead || p.Downed || !p.Spawned || p.MapHeld == null;
+
+        // ---------------- setup ----------------
+
+        private void Build()
+        {
+            var cfg = AILab.Config;
+            enemy = PickFaction(cfg.faction);
+            if (enemy == null) { Finish("noFaction"); return; }
+            notes += "faction=" + enemy.def.defName + " (" + enemy.def.techLevel + ") ";
+            // clear the middle, then the settlement as GenStep_Settlement makes it
+            baseCenter = map.Center;
+            int size = Mathf.Clamp(cfg.baseSize, 24, 60);
+            var rect = CellRect.CenteredOn(baseCenter, size / 2).ClipInsideMap(map);
+            foreach (IntVec3 c in rect.ExpandedBy(4).ClipInsideMap(map))
+                foreach (Thing t in c.GetThingList(map).ToList())
+                    if (!(t is Pawn) && t.def.destroyable && !t.Destroyed) t.Destroy(DestroyMode.Vanish);
+            Rand.PushState(cfg.seed * 7741 + 3);
+            try
+            {
+                BaseGen.globalSettings.map = map;
+                BaseGen.globalSettings.minBuildings = 1;
+                BaseGen.globalSettings.minBarracks = 1;
+                var rp = new ResolveParams { rect = rect, faction = enemy, settlementPawnGroupPoints = cfg.points };
+                BaseGen.symbolStack.Push("settlement", rp);
+                BaseGen.Generate();
+            }
+            finally { Rand.PopState(); }
+            foreach (Pawn p in map.mapPawns.SpawnedPawnsInFaction(enemy)) if (p.RaceProps.Humanlike || p.RaceProps.IsMechanoid) defenders.Add(p);
+            foreach (Building b in map.listerBuildings.allBuildingsNonColonist.Where(b => b.Faction == enemy))
+            {
+                if (!(b is Building_Turret t)) continue;
+                if (t.def.building?.IsMortar == true) mortars++; else turrets++;
+            }
+            notes += "defenders=" + defenders.Count + " turrets=" + turrets + " mortars=" + mortars + " rect=" + rect + " ";
+            BuildSquad(cfg);
+        }
+
+        private Faction PickFaction(string name)
+        {
+            if (!string.IsNullOrEmpty(name))
+            {
+                var f = Find.FactionManager.AllFactions.FirstOrDefault(x => x.def.defName == name && !x.IsPlayer);
+                if (f != null) return f;
+            }
+            return Find.FactionManager.AllFactions.Where(f => !f.IsPlayer && !f.Hidden && f.HostileTo(Faction.OfPlayer) && f.def.humanlikeFaction)
+                       .OrderBy(f => f.loadID).FirstOrDefault();
+        }
+
+        private void BuildSquad(LabConfig cfg)
+        {
+            int n = Math.Max(1, cfg.colonyDefenders);
+            IntVec3 edge = CellFinder.TryFindRandomEdgeCellWith(c => c.Standable(map) && !c.Fogged(map) && map.reachability.CanReach(c, baseCenter, PathEndMode.OnCell, TraverseMode.PassDoors, Danger.Deadly), map, 0f, out IntVec3 e) ? e : map.Center;
+            var existing = map.mapPawns.FreeColonistsSpawned.ToList();
+            for (int i = 0; i < n; i++)
+            {
+                Pawn p = i < existing.Count ? existing[i] : PawnGenerator.GeneratePawn(PawnKindDefOf.Colonist, Faction.OfPlayer);
+                if (!p.Spawned) GenSpawn.Spawn(p, CellFinder.RandomClosewalkCellNear(edge, map, 6), map);
+                else p.Position = CellFinder.RandomClosewalkCellNear(edge, map, 6);
+                Arm(p, cfg.defenderTier);
+                squad.Add(p);
+            }
+            notes += "squad=" + squad.Count + " at " + edge + " tier=" + (cfg.defenderTier ?? "") + " ";
+        }
+
+        private static readonly Dictionary<string, (string[] guns, string[] apparel)> Kit = new Dictionary<string, (string[], string[])>(StringComparer.OrdinalIgnoreCase)
+        {
+            ["medieval"] = (new[] { "Bow_Great", "Bow_Recurve" }, new string[0]),
+            ["industrial"] = (new[] { "Gun_AssaultRifle", "Gun_BoltActionRifle" }, new[] { "Apparel_FlakVest", "Apparel_FlakPants", "Apparel_AdvancedHelmet" }),
+            ["spacer"] = (new[] { "Gun_ChargeRifle", "Gun_AssaultRifle" }, new[] { "Apparel_PowerArmor", "Apparel_PowerArmorHelmet" }),
+        };
+
+        private static void Arm(Pawn p, string tier)
+        {
+            if (!Kit.TryGetValue(string.IsNullOrEmpty(tier) ? "industrial" : tier, out var kit)) kit = Kit["industrial"];
+            ThingDef gun = kit.guns.Select(n => DefDatabase<ThingDef>.GetNamedSilentFail(n)).FirstOrDefault(d => d != null);
+            if (gun != null)
+            {
+                p.equipment?.DestroyAllEquipment();
+                var g = (ThingWithComps)ThingMaker.MakeThing(gun, gun.MadeFromStuff ? GenStuff.DefaultStuffFor(gun) : null);
+                p.equipment?.AddEquipment(g);
+                LabAmmo(p, g);
+            }
+            foreach (string a in kit.apparel)
+            {
+                ThingDef ad = DefDatabase<ThingDef>.GetNamedSilentFail(a);
+                if (ad == null || p.apparel == null) continue;
+                var ap = (Apparel)ThingMaker.MakeThing(ad, ad.MadeFromStuff ? GenStuff.DefaultStuffFor(ad) : null);
+                if (ApparelUtility.HasPartsToWear(p, ad)) p.apparel.Wear(ap, false);
+            }
+            var shoot = p.skills?.GetSkill(SkillDefOf.Shooting);
+            if (shoot != null && !shoot.TotallyDisabled) shoot.Level = Math.Max(shoot.Level, 10);
+        }
+
+        /// <summary>CE: a magazine's worth of the gun's first ammo, several times over, in the pack.</summary>
+        private static void LabAmmo(Pawn p, ThingWithComps gun)
+        {
+            ThingDef ammo = Launchers.TurretAmmo(gun.def, out int mag);
+            if (ammo == null || p.inventory?.innerContainer == null) return;
+            Thing t = ThingMaker.MakeThing(ammo);
+            t.stackCount = Mathf.Min(ammo.stackLimit, Math.Max(30, mag * 6));
+            p.inventory.innerContainer.TryAdd(t);
+        }
+
+        // ---------------- the squad's script ----------------
+
+        private void DriveSquad()
+        {
+            foreach (Pawn p in squad)
+            {
+                if (p.Dead || p.Downed || !p.Spawned || p.drafter == null) continue;
+                if (!p.Drafted) p.drafter.Drafted = true;
+                if (p.CurJobDef == JobDefOf.AttackStatic || p.stances?.curStance is Stance_Busy) continue;
+                Verb v = p.equipment?.PrimaryEq?.PrimaryVerb;
+                Pawn target = null;
+                if (v != null && !v.IsMeleeAttack)
+                {
+                    float range = v.verbProps.range;
+                    target = defenders.Where(d => !Out(d) && d.Position.DistanceTo(p.Position) <= range && GenSight.LineOfSight(p.Position, d.Position, map, true))
+                                      .OrderBy(d => d.Position.DistanceToSquared(p.Position)).FirstOrDefault();
+                }
+                if (target != null)
+                {
+                    Job shoot = JobMaker.MakeJob(JobDefOf.AttackStatic, target);
+                    shoot.maxNumStaticAttacks = 3;
+                    shoot.endIfCantShootTargetFromCurPos = true;
+                    p.jobs.TryTakeOrderedJob(shoot);
+                    continue;
+                }
+                if (p.CurJobDef == JobDefOf.Goto && p.pather.Moving) continue;
+                IntVec3 goal = defenders.Where(d => !Out(d)).OrderBy(d => d.Position.DistanceToSquared(p.Position)).Select(d => d.Position).DefaultIfEmpty(baseCenter).First();
+                Vector3 dir = (goal - p.Position).ToVector3();
+                IntVec3 step = dir.magnitude <= 8f ? goal : (p.Position.ToVector3Shifted() + dir.normalized * 8f).ToIntVec3();
+                step = CellFinder.StandableCellNear(step, map, 3f);
+                if (!step.IsValid || !p.CanReach(step, PathEndMode.OnCell, Danger.Deadly)) continue;
+                p.jobs.TryTakeOrderedJob(JobMaker.MakeJob(JobDefOf.Goto, step));
+            }
+        }
+
+        // ---------------- measuring ----------------
+
+        private void Observe(int now)
+        {
+            if (firstDefenderDown < 0 && defenders.Any(Out)) firstDefenderDown = now - startTick;
+            if (firstSquadDown < 0 && squad.Any(p => p.Dead || p.Downed)) firstSquadDown = now - startTick;
+            if (chargeTick < 0)
+            {
+                Lord l = defenders.Select(d => d.GetLord()).FirstOrDefault(x => x != null);
+                if (l != null && l.CurLordToil is LordToil_AssaultColony) chargeTick = now - startTick;
+            }
+        }
+
+        private void Finish(string why)
+        {
+            if (state == State.Done || state == State.Quitting) return;
+            outcome = why;
+            state = State.Done;
+            try { Write(); } catch (Exception e) { TaiLog.Error("AI Lab (assaultbase) result not written: " + e); }
+        }
+
+        private void Write()
+        {
+            var cfg = AILab.Config;
+            var r = new Dictionary<string, object>
+            {
+                ["runId"] = cfg.runId,
+                ["scenario"] = cfg.scenario,
+                ["seed"] = cfg.seed,
+                ["outcome"] = outcome,
+                ["ticks"] = Find.TickManager.TicksGame - startTick,
+                ["faction"] = enemy?.def.defName ?? "",
+                ["techLevel"] = enemy?.def.techLevel.ToString() ?? "",
+                ["defenders"] = defenders.Count,
+                ["defendersDown"] = defenders.Count(Out),
+                ["defendersDead"] = defenders.Count(p => p.Dead),
+                ["squad"] = squad.Count,
+                ["squadDown"] = squad.Count(p => p.Dead || p.Downed),
+                ["squadDead"] = squad.Count(p => p.Dead),
+                ["turrets"] = turrets,
+                ["mortars"] = mortars,
+                ["defendersChargeTick"] = chargeTick,
+                ["ticksToFirstDefenderDown"] = firstDefenderDown,
+                ["ticksToFirstSquadDown"] = firstSquadDown,
+                ["notes"] = notes,
+            };
+            Directory.CreateDirectory(cfg.outDir);
+            string path = Path.Combine(cfg.outDir, cfg.runId + ".json");
+#if RW16
+            File.WriteAllText(path, LabJson.Write(r));
+#else
+            File.WriteAllText(path, System.Text.Json.JsonSerializer.Serialize(r, new System.Text.Json.JsonSerializerOptions { WriteIndented = true }));
+#endif
+            TaiLog.Lab("AI Lab result written: " + path + " outcome=" + outcome);
+        }
+    }
+}
