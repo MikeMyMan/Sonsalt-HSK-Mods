@@ -172,8 +172,48 @@ namespace HSKTacticalAI
         public static int Holds;
         internal static readonly Dictionary<(int lord, IntVec3 entry), List<(int tick, Pawn p)>> went = new Dictionary<(int, IntVec3), List<(int, Pawn)>>();
 
+        public static int KillzoneHolds, KillzoneVolleys, KillzoneGoneIn;
+        internal static readonly Dictionary<(int lord, IntVec3 entry), (int start, int lastVolley)> holdAt = new Dictionary<(int, IntVec3), (int, int)>();
+
+        /// <summary>
+        /// Into a killing ground? (Martin 2026-12-18: "they're making a breach and then they go inside and get slaughtered by
+        /// the defending enemy who is well prepared"). If the cells just inside the opening lie under heavy defender fire
+        /// (threat map > breachHoldFire x safeFire) the entry waits at the opening - corner fire through the gap, a frag and
+        /// smoke volley through it every 600 ticks (Grenades.OrderAtOpening) - until the fire there drops, or at most
+        /// breachHoldTicks, then they go. A command that knows FunnelCaution only (human waves and dull ones go straight in).
+        /// </summary>
+        private static bool Killzone(AssaultPlan plan, IntVec3 entry, Pawn p)
+        {
+            var s = TacticalAIMod.Settings;
+            if (s == null || s.breachHoldTicks <= 0 || !Competence.Knows(plan, Doctrine.FunnelCaution)) return false;
+            Map map = p.Map;
+            var tm = MapComponent_TacticalAI.For(map)?.Threat;
+            if (tm == null || tm.CompletedCycles == 0) return false;
+            float heat = 0f;
+            foreach (IntVec3 c in GenRadial.RadialCellsAround(entry, 2.5f, true)) if (c.InBounds(map)) heat = Mathf.Max(heat, tm.FireAt(c));
+            int now = Find.TickManager.TicksGame;
+            var key = (plan.lordId, entry);
+            if (heat <= s.safeFire * s.breachHoldFire)
+            {
+                if (holdAt.Remove(key)) KillzoneGoneIn++;
+                return false;
+            }
+            if (!holdAt.TryGetValue(key, out var h)) { h = (now, -100000); KillzoneHolds++; if (TaiLog.Summary) TaiLog.Raid(plan, "breach at " + entry + " is a killing ground (fire " + heat.ToString("0.0") + "): holding at the opening"); }
+            if (now - h.start > s.breachHoldTicks) return false;   // waited long enough: in
+            if (now - h.lastVolley >= 600)
+            {
+                var group = plan.members.Where(m => m.Spawned && !m.Downed && m.Position.DistanceTo(entry) <= 15f).ToList();
+                if (group.Count > 0) { Grenades.OrderAtOpening(map, plan, group, entry); KillzoneVolleys++; }
+                h.lastVolley = now;
+            }
+            holdAt[key] = h;
+            return true;
+        }
+
         public static bool MayGo(AssaultPlan plan, IntVec3 entry, Pawn p)
         {
+            try { if (Killzone(plan, entry, p)) { Holds++; return false; } }
+            catch (System.Exception e) { TaiLog.Caught("BreachWaves.Killzone", e); }
             if (!went.TryGetValue((plan.lordId, entry), out var list)) return true;
             int now = Find.TickManager.TicksGame;
             list.RemoveAll(e => now - e.tick > WaveTicks);

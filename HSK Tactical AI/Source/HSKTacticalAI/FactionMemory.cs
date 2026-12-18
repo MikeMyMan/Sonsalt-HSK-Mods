@@ -166,7 +166,7 @@ namespace HSKTacticalAI
             Operations.chosen.Clear(); Operations.split.Clear();
             FactionMemory.adapted.Clear();
             Contact.seen.Clear();
-            CornerFire.postsOf.Clear(); CornerFire.postOf.Clear(); CornerFire.hotCache.Clear(); BreachWaves.went.Clear();
+            CornerFire.postsOf.Clear(); CornerFire.postOf.Clear(); CornerFire.hotCache.Clear(); BreachWaves.went.Clear(); BreachWaves.holdAt.Clear();
             CoverCarry.carrierOf.Clear();
             JobGiver_HSKTAI_CSW.coverOf.Clear();
             Evasion.incoming.Clear();

@@ -313,6 +313,8 @@
   <HSKTAI_S_siegeDigIn_Tip>A siege with rations in its camp and its artillery standing stays dug in: a wounded besieger or the passing days no longer start its assault, and losses only from half the siege. Without builders or artillery, once your defence collapses, or when the rations run out, it assaults as before. A siege that leaves wrecks its artillery instead of leaving it to you.</HSKTAI_S_siegeDigIn_Tip>
   <HSKTAI_S_siegeMaxDays>Sieges: dig in at most (days)</HSKTAI_S_siegeMaxDays>
   <HSKTAI_S_siegeMaxDays_Tip>After this many days the siege's own clock counts again (vanilla: an assault after 1.5 to 3 days).</HSKTAI_S_siegeMaxDays_Tip>
+  <HSKTAI_S_breachHoldTicks>Breach into a killing ground: wait at the opening up to</HSKTAI_S_breachHoldTicks>
+  <HSKTAI_S_breachHoldTicks_Tip>If the inside of a breach lies under heavy fire from your defenders, the raiders hold at the opening instead of running in: they shoot through the gap and throw a frag and smoke volley through it every 10 seconds. They go in when the fire there drops, or after this long. Human waves and dull commanders go straight in. 0: never wait.</HSKTAI_S_breachHoldTicks_Tip>
   <HSKTAI_S_reinforcements>Reinforcement waves</HSKTAI_S_reinforcements>
   <HSKTAI_S_reinforcements_Tip>A raid of an Industrial or better faction whose commander is alive and with the raid calls in more men when it sees a chance: the odds are close, or your defenders are falling. Spacer factions and up drop them in by pod beside the raid, others walk in from the raid's edge. No new waves once the commander is down, dead or gone.</HSKTAI_S_reinforcements_Tip>
   <HSKTAI_S_reinforceMaxWaves>Reinforcements: most waves per raid</HSKTAI_S_reinforceMaxWaves>

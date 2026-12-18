@@ -225,6 +225,7 @@ namespace HSKTacticalAI
             Check("siegeCampDepth", "siegeGuards");
             Check("siegeDigIn", "siegeGuards");
             Num("siegeMaxDays", 0f, 15f, 1, " d", 1f, "siegeGuards", "siegeDigIn");
+            Num("breachHoldTicks", 0f, 60f, 0, " s", 60f, "assaultPlanner");
             Check("reinforcements", "assaultPlanner");
             Num("reinforceMaxWaves", 0f, 6f, 0, "", 1f, "assaultPlanner", "reinforcements");
             Num("reinforceBudget", 0f, 3f, 2, "", 1f, "assaultPlanner", "reinforcements");
