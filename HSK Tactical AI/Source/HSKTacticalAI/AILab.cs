@@ -2412,6 +2412,7 @@ namespace HSKTacticalAI
                 ["siegeHarmRollsHeld"] = SiegeDigIn.HarmRollsHeld,
                 ["killzoneHolds"] = BreachWaves.KillzoneHolds,
                 ["scoutCalls"] = ScoutCall.Calls,
+                ["casualties"] = LabCasualties.Summary(),
                 ["pushedOn"] = AssaultPlanner.PushedOn,
                 ["siegeAssaults"] = Momentum.SiegeAssaults,
                 ["scoutCalledArrived"] = ScoutCall.Arrived,

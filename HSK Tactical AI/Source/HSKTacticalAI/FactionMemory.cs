@@ -286,6 +286,7 @@ namespace HSKTacticalAI
             AssaultPlan plan = AssaultPlanner.PlanOf(p) ?? AssaultPlanner.Plans.Values.FirstOrDefault(pl => pl.members.Contains(p));
             if (plan == null || plan.memoryDone || plan.downedBy.ContainsKey(p)) return;
             plan.downedBy[p] = Cause(p, dinfo);   // (no Dictionary.TryAdd on .NET Framework: the 1.6 build)
+            if (AILab.Active) LabCasualties.Note(plan, p, plan.downedBy[p]);
             if (p.Spawned) MapComponent_TacticalAI.For(p.Map)?.Threat?.NoteDeath(p.Position);   // the danger map remembers where (0.5.0)
         }
 
