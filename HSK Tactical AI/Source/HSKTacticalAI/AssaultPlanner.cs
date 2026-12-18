@@ -194,7 +194,8 @@ namespace HSKTacticalAI
         public bool siegeEscalated;
         public bool wave;
         public int reinforceWaves, reinforceTick = -1, reinforceCheckTick = -100000;   // reinforcement waves (Reinforcements)
-        public float reinforcePoints, reinforceBasePoints;                   // human-wave faction (Temperament): aggressive, not tactical
+        public float reinforcePoints, reinforceBasePoints;
+        public readonly List<Pawn> reinforcePending = new List<Pawn>();   // in drop pods, not yet on the map                   // human-wave faction (Temperament): aggressive, not tactical
 
         // support log (0.5.0, TaiLog): the raid's tag, its Summary lines so far (budget and history), the force scores behind
         // the last ratio, the colony's damage counter when the raid was planned
@@ -1843,6 +1844,7 @@ namespace HSKTacticalAI
             foreach (Pawn p in lord.ownedPawns)
             {
                 if (p.mindState == null) continue;
+                if (!p.Spawned) continue;   // in a drop pod or carried: no position to plan with (Lab rf_spacer: NRE in OverwatchCell)
                 if (plan.mode == PlanMode.Scout || plan.mode == PlanMode.Sabotage) { RaidGoals.Duty(plan, p); continue; }
                 var crew = CrewWeapons.TeamOf(plan, p);
                 if (crew != null && crew.post.IsValid) { p.mindState.duty = new PawnDuty(TAI_DefOf.HSKTAI_CSW, crew.post); continue; }

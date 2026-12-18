@@ -34,6 +34,17 @@ namespace HSKTacticalAI
         {
             var s = TacticalAIMod.Settings;
             if (!s.reinforcements || lord?.faction == null || map == null) return;
+            // drop pods: the newcomers join the raid once they stand on the map
+            if (plan.reinforcePending.Count > 0)
+            {
+                var landed = plan.reinforcePending.Where(p => p != null && p.Spawned && !p.Dead && p.Map == map).ToList();
+                plan.reinforcePending.RemoveAll(p => p == null || p.Dead || p.Destroyed || landed.Contains(p));
+                if (landed.Count > 0)
+                {
+                    lord.AddPawns(landed);
+                    foreach (var p in landed) plan.members.Add(p);
+                }
+            }
             if (plan.phase != PlanPhase.Approach && plan.phase != PlanPhase.Assault) return;
             if (plan.mode == PlanMode.Scout || plan.mode == PlanMode.Sabotage || plan.mode == PlanMode.Standoff) return;
             if (lord.faction.def.techLevel < TechLevel.Industrial || !lord.faction.def.humanlikeFaction) return;
@@ -82,10 +93,17 @@ namespace HSKTacticalAI
             bool drop = lord.faction.def.techLevel >= TechLevel.Spacer;
             IntVec3 at = drop ? DropCell(map, plan) : EdgeCell(map, plan);
             if (!at.IsValid) { foreach (var p in pawns) p.Destroy(); Denied++; return; }
-            if (drop) DropPodUtility.DropThingsNear(at, map, pawns.Cast<Thing>(), 110, false, false, true, false, true, lord.faction);
-            else foreach (var p in pawns) GenSpawn.Spawn(p, CellFinder.RandomClosewalkCellNear(at, map, 5), map);
-            lord.AddPawns(pawns);
-            foreach (var p in pawns) plan.members.Add(p);
+            if (drop)
+            {
+                DropPodUtility.DropThingsNear(at, map, pawns.Cast<Thing>(), 110, false, false, true, false, true, lord.faction);
+                plan.reinforcePending.AddRange(pawns);   // they join when they land
+            }
+            else
+            {
+                foreach (var p in pawns) GenSpawn.Spawn(p, CellFinder.RandomClosewalkCellNear(at, map, 5), map);
+                lord.AddPawns(pawns);
+                foreach (var p in pawns) plan.members.Add(p);
+            }
             plan.reinforceWaves++;
             plan.reinforceTick = now;
             plan.reinforcePoints += pts;
@@ -117,13 +135,20 @@ namespace HSKTacticalAI
             return best;
         }
 
-        /// <summary>The edge the raid came from: the edge cell nearest the gathering point.</summary>
+        /// <summary>The edge the raid came from: the reachable edge cell nearest the gathering point.</summary>
         private static IntVec3 EdgeCell(Map map, AssaultPlan plan)
         {
             IntVec3 root = plan.gather.IsValid ? plan.gather : plan.objective;
-            return CellFinder.TryFindRandomEdgeCellWith(c => c.Standable(map) && !c.Fogged(map) && map.reachability.CanReach(c, root, Verse.AI.PathEndMode.OnCell, TraverseMode.PassDoors, Danger.Deadly)
-                                                              && c.DistanceTo(root) <= Mathf.Max(map.Size.x, map.Size.z) * 0.6f, map, 0f, out IntVec3 e)
-                ? e : IntVec3.Invalid;
+            IntVec3 best = IntVec3.Invalid;
+            float bd = float.MaxValue;
+            foreach (IntVec3 c in CellRect.WholeMap(map).EdgeCells)
+            {
+                float d = c.DistanceToSquared(root);
+                if (d >= bd || !c.Standable(map) || c.Fogged(map)) continue;
+                if (!map.reachability.CanReach(c, root, Verse.AI.PathEndMode.OnCell, TraverseMode.PassDoors, Danger.Deadly)) continue;
+                bd = d; best = c;
+            }
+            return best;
         }
     }
 }
