@@ -88,6 +88,16 @@ namespace HSKTacticalAI
                                 .OrderBy(p => plan.roleOf.TryGetValue(p, out var r2) && r2 == RaidRole.Breacher ? 1 : 0)
                                 .ToList();
             int nFrag = Mathf.CeilToInt(pawns.Count / 3f), nSmoke = Mathf.CeilToInt(pawns.Count / 5f);
+            // against automatic turrets (blind in smoke) every breacher carries one smoke grenade as well
+            Map map = pawns.FirstOrDefault()?.Map;
+            if (smoke != null && TacticalAIMod.Settings.antiTurret && map != null
+                && map.listerBuildings.allBuildingsColonist.Any(b => b is Building_Turret t && t.TryGetComp<CompMannable>() == null))
+                foreach (var p in pawns.Where(p => p.RaceProps.Humanlike && p.inventory != null && plan.roleOf.TryGetValue(p, out var r) && r == RaidRole.Breacher))
+                {
+                    if (CarriedSmoke(p) != null) continue;
+                    Thing g = ThingMaker.MakeThing(smoke);
+                    if (p.inventory.innerContainer.TryAdd(g)) { SmokesGiven++; BreacherSmokesGiven++; }
+                }
             if (frag != null)
                 foreach (var p in fighters.Take(nFrag))
                 {
@@ -105,7 +115,7 @@ namespace HSKTacticalAI
                 }
         }
 
-        public static int ShieldFragsGiven, ShieldThrows;
+        public static int ShieldFragsGiven, ShieldThrows, BreacherSmokesGiven;
         internal static readonly HashSet<Pawn> shieldKitted = new HashSet<Pawn>();
 
         /// <summary>The faction's thrown explosive: frag (Industrial+), else stick bomb.</summary>

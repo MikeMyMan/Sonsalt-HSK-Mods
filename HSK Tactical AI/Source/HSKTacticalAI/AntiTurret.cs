@@ -92,12 +92,18 @@ namespace HSKTacticalAI
             var s = TacticalAIMod.Settings;
             int now = Find.TickManager.TicksGame;
             bool window = plan.phase == PlanPhase.Approach || (plan.phase == PlanPhase.Assault && plan.hHourTick >= 0 && now - plan.hHourTick < s.antiTurretSmokeTicks);
-            if (!s.antiTurret || !window || plan.throwOrders.ContainsKey(pawn) || plan.breachTeam.Contains(pawn)) return;
-            if (plan.turretSmokeTick >= 0 && now - plan.turretSmokeTick < 300) return;
+            if (!s.antiTurret || !window || plan.throwOrders.ContainsKey(pawn)) return;
             Thing smoke = Grenades.CarriedSmoke(pawn);
             if (smoke == null) return;
+            // a breacher smokes the turret that can hit him now, the moment he is in its field (no raid-wide pause);
+            // everyone else the nearest covering turret, one order per 300 ticks per raid
+            bool breacher = plan.breachTeam.Contains(pawn);
+            if (!breacher && plan.turretSmokeTick >= 0 && now - plan.turretSmokeTick < 300) return;
+            float reach = Grenades.Range(smoke);
             Building_Turret target = Threats(pawn.Map, plan)
-                .Where(t => AutoTurret(t) && t.Position.DistanceTo(pawn.Position) <= 35f && (!smokedTick.TryGetValue(t, out int last) || now - last >= 900))
+                .Where(t => AutoTurret(t) && (!smokedTick.TryGetValue(t, out int last) || now - last >= 900)
+                            && (breacher ? t.Position.DistanceTo(pawn.Position) <= Math.Min(reach, Outworks.Range(t))
+                                         : t.Position.DistanceTo(pawn.Position) <= 35f))
                 .OrderBy(t => t.Position.DistanceToSquared(pawn.Position)).FirstOrDefault();
             if (target == null) { SmokeNoTarget++; return; }
             if (!OrderThrow(pawn, plan, smoke, target.Position, true)) { SmokeNoPos++; return; }
