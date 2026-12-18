@@ -69,13 +69,13 @@ namespace HSKTacticalAI
             if (major && tech >= TechLevel.Medieval) mortars = PlaceMortars(map, rect, f, Mathf.Clamp(Mathf.FloorToInt(n / Mathf.Max(1f, s.fortifyPawnsPerMortar)), 0, 3));
             // how much is there worth defending (Martin: "very small outposts and outer cabins should often have no static
             // defences. It really depends on the size and the value which is there, and the amount of defenders"):
-            // worth = defenders / 8 + wealth / 20000 + area / 1600. Below 1 a base may be bare: with chance 1 - worth it
+            // worth = defenders / 8 + stored goods / 10000 + area / 3200. Below 1 a base may be bare: with chance 1 - worth it
             // has no static defences at all (vanilla's turrets and mortars removed, no traps); otherwise its traps scale with worth.
             float wealth = 0f;
             foreach (IntVec3 c in rect.ExpandedBy(4).ClipInsideMap(map))
                 foreach (Thing t in c.GetThingList(map))
-                    if (t.def.category == ThingCategory.Item || t.def.category == ThingCategory.Building && t.Faction == f) wealth += t.MarketValue * t.stackCount;
-            float worth = n / 8f + wealth / 20000f + rect.Area / 1600f;
+                    if (t.def.category == ThingCategory.Item) wealth += t.MarketValue * t.stackCount;   // goods stored there, not the buildings
+            float worth = n / 8f + wealth / 10000f + rect.Area / 3200f;
             bool bare = !major && worth < 1f && Rand.Chance(1f - worth);
             int stripped = 0;
             if (bare) stripped = Strip(map, rect, f);
