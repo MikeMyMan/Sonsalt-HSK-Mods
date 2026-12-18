@@ -147,6 +147,32 @@ power and roles".
   guns at the map edge; drop-pod reinforcements joining before they landed.
 - **AI Lab** (testing only): raid record/replay, batches of runs in one game launch, a minimal mod list, and new
   measures (blind / stunned turret seconds, casualty records).
+### HSK Tactical AI 0.5.0 – NPC base defence (2026-12-18)
+
+When you attack a faction's settlement or outpost, the defenders now fight it as a defence rather than vanilla's all-out charge.
+
+- **Defenders hold:** they weigh the odds as raiders do (their fighters and ready turrets against your attackers) and
+  counterattack only at 1.5:1 or better. Human-wave factions and dull commanders still charge.
+- **Fortified settlements:** settlements are fortified by their size and tech level.
+  - Crew-served gun posts behind the base's own sandbag line: ballistas and culverins for Medieval factions, MGs and AGS
+    from Industrial.
+  - Extra mortars matched to the faction's tech level: catapults, mortars, howitzers.
+  - Traps on the approaches.
+  - Crew guns and extra mortars go only into proper settlements with 8 or more defenders.
+- **Small outposts and cabins:** they are often bare, depending on their defenders, the goods stored there and their size.
+- **Guns stay manned:** a fallen gunner is replaced by the nearest defender.
+- **Posts behind cover:** defenders take posts behind sandbags and walls on the side facing you. Short guns and melee
+  take the front posts, long guns the rear ones.
+- **Sorties stay close:** a counterattack turns back 40 cells from the base instead of chasing you across the map.
+- **Inner keep:** once you break into the sandbag ring, or 40% of the defenders are down, the rest hold the doors of
+  their buildings.
+- **Reinforcements:** Industrial and later factions call up to two groups from a nearby settlement while the base's
+  leader stands. Spacer factions come by drop pod.
+- **Evacuation:** a base that is clearly lost evacuates, leader first. In 60% of cases it first wrecks its guns and sets
+  its rooms and stores on fire.
+- **Settings:** every part has its own setting.
+- **AI Lab:** a new "assaultbase" scenario, in which a player squad attacks a generated faction base. It takes pictures
+  of the base and wires its power as a real base map does.
 ## 1.10.1 (2026-12-17): HSK Tactical AI 0.4.1
 
 **HSK Tactical AI 0.4.1** (bug-fix release): raids that left too early or stood still. No balance values changed.
