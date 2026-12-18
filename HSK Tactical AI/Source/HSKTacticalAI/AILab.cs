@@ -2424,6 +2424,7 @@ namespace HSKTacticalAI
                 ["killzoneVolleys"] = BreachWaves.KillzoneVolleys,
                 ["killzoneGoneIn"] = BreachWaves.KillzoneGoneIn,
                 ["siegeCampMovedBack"] = SiegeCampDepth.MovedBack,
+                ["siegeGunsRolled"] = SiegeCampDepth.GunsRolled,
                 ["siegeCampWhy"] = SiegeCampDepth.LastWhy,
                 ["siegeClockHeld"] = SiegeDigIn.ClockHeld,
                 ["siegeLossesHeld"] = SiegeDigIn.LossesHeld,

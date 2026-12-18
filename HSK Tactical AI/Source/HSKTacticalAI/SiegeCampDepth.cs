@@ -24,7 +24,7 @@ namespace HSKTacticalAI
     /// </summary>
     public static class SiegeCampDepth
     {
-        public static int MovedBack, Kept;
+        public static int MovedBack, Kept, GunsRolled;
         public static string LastWhy = "";
         [ThreadStatic] internal static List<ThingDef> pendingPicks;
 
@@ -55,17 +55,40 @@ namespace HSKTacticalAI
             return below.Where(d => d.techLevel >= top - 1).ToList();
         }
 
-        public static List<ThingDef> Roll(Faction f, float points)
+        /// <summary>
+        /// How many guns: by the size of the siege (Martin 2026-12-18: "amount of siege weapons can differ depending on the
+        /// size of siege") - one per siegePawnsPerGun (6) besiegers, at least vanilla's count (points / 60, 1-2), at most
+        /// siegeMaxGuns (5).
+        /// </summary>
+        public static int GunCount(float points, int besiegers)
+        {
+            var s = TacticalAIMod.Settings;
+            int vanilla = Mathf.Clamp(Mathf.RoundToInt(points / 60f), 1, 2);
+            int bySize = Mathf.CeilToInt(besiegers / Mathf.Max(1f, s.siegePawnsPerGun));
+            return Mathf.Clamp(Mathf.Max(vanilla, bySize), 1, Mathf.Max(1, s.siegeMaxGuns));
+        }
+
+        public static List<ThingDef> Roll(Faction f, float points, int besiegers = 0)
         {
             var mine = Pool(f);
-            int n = Mathf.Clamp(Mathf.RoundToInt(points / 60f), 1, 2);
+            int n = GunCount(points, besiegers);
             // a mix where the pool has both: one gun that fires overhead (mortar), one direct (cannon, rockets); never the same twice
             var picks = new List<ThingDef>();
             var over = mine.Where(Overhead).ToList();
             var direct = mine.Where(d => !Overhead(d)).ToList();
-            if (n >= 2 && over.Count > 0 && direct.Count > 0) { picks.Add(over.RandomElement()); picks.Add(direct.RandomElement()); return picks; }
-            var pool = new List<ThingDef>(mine);
-            for (int i = 0; i < n && pool.Count > 0; i++) { var d = pool.RandomElement(); picks.Add(d); if (pool.Count > 1) pool.Remove(d); }
+            // alternate overhead and direct-fire where both exist, each gun type at most once until all have been used
+            var usedOver = new List<ThingDef>(); var usedDirect = new List<ThingDef>();
+            for (int i = 0; i < n; i++)
+            {
+                bool wantOver = over.Count > 0 && (direct.Count == 0 || i % 2 == 0);
+                var src = wantOver ? over : direct;
+                var used = wantOver ? usedOver : usedDirect;
+                var fresh = src.Where(d => !used.Contains(d)).ToList();
+                if (fresh.Count == 0) { used.Clear(); fresh = src; }
+                var d = fresh.RandomElement();
+                used.Add(d);
+                picks.Add(d);
+            }
             return picks;
         }
 
@@ -78,9 +101,10 @@ namespace HSKTacticalAI
             Map map = toil.Map;
             var data = toil.data as LordToilData_Siege;
             if (map == null || data == null || !map.IsPlayerHome || !toil.lord.faction.HostileTo(Faction.OfPlayer)) return;
-            var picks = Roll(toil.lord.faction, data.blueprintPoints);
+            var picks = Roll(toil.lord.faction, data.blueprintPoints, toil.lord.ownedPawns.Count(p => p.RaceProps.Humanlike));
             if (picks.Count == 0) return;
             pendingPicks = picks;
+            GunsRolled += picks.Count;
             if (picks.Any(p => !Overhead(p))) { Kept++; LastWhy = "direct-fire gun (" + string.Join(", ", picks.Select(p => p.defName)) + "): camp kept"; return; }
             float reach = picks.Min(Reach);
             if (reach <= 0f) return;
@@ -160,7 +184,7 @@ namespace HSKTacticalAI
             {
                 Rot4 rot = Rot4.Random;
                 IntVec3 root = (IntVec3)FindArtySpot.Invoke(null, new object[] { def, rot, map });
-                if (!root.IsValid) yield break;
+                if (!root.IsValid) continue;   // no spot for this one: the next may fit (vanilla stopped here)
                 ClearPlans.Invoke(null, new object[] { root, rot, def, ThingDefOf.Steel, map });
                 yield return GenConstruct.PlaceBlueprintForBuild(def, root, map, rot, faction, ThingDefOf.Steel);
             }

@@ -307,6 +307,10 @@
   <HSKTAI_S_mortarAmmoChoice_Tip>Raiders' mortars load the shell that suits what they aim at, from the shells in their camp: HE at walls and buildings, EMP at turrets that EMP stuns, incendiary at wooden buildings, tox gas only at people. A siege supply drop of shells that cannot break anything (gas, smoke, EMP) comes half as HE instead.</HSKTAI_S_mortarAmmoChoice_Tip>
   <HSKTAI_S_competenceTechFloor>Tech level sets a least competence</HSKTAI_S_competenceTechFloor>
   <HSKTAI_S_competenceTechFloor_Tip>A faction's drill and doctrine: whoever leads, a raid is at least this competent - Neolithic 10%, Medieval 25%, Industrial 40%, Spacer 70%. The leader's intelligence moves it between that and the tech ceiling. Off: a dull leader can make a spacer raid act like a tribe.</HSKTAI_S_competenceTechFloor_Tip>
+  <HSKTAI_S_siegePawnsPerGun>Sieges: one gun per this many besiegers</HSKTAI_S_siegePawnsPerGun>
+  <HSKTAI_S_siegePawnsPerGun_Tip>A bigger siege brings more siege guns: one per this many besiegers (at least vanilla's one or two), mortars and direct-fire guns in turn.</HSKTAI_S_siegePawnsPerGun_Tip>
+  <HSKTAI_S_siegeMaxGuns>Sieges: most siege guns</HSKTAI_S_siegeMaxGuns>
+  <HSKTAI_S_siegeMaxGuns_Tip>The most siege guns one siege builds, however big it is.</HSKTAI_S_siegeMaxGuns_Tip>
   <HSKTAI_S_siegeCampDepth>Mortar-only sieges camp further back</HSKTAI_S_siegeCampDepth>
   <HSKTAI_S_siegeCampDepth_Tip>A siege that will build only mortars (no direct-fire guns) sets up its camp near the edge of its mortars' reach, out of reach of your guns; its forward observer spots for the long shots. Sieges with a direct-fire gun keep their camp where the gun can see your wall.</HSKTAI_S_siegeCampDepth_Tip>
   <HSKTAI_S_siegeDigIn>Sieges dig in while supplied</HSKTAI_S_siegeDigIn>
