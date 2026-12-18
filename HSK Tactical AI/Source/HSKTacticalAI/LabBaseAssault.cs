@@ -317,6 +317,8 @@ namespace HSKTacticalAI
                 ["crewsReplaced"] = CrewKeeper.Replaced,
                 ["gunsLoadedAtStart"] = CrewKeeper.Loaded,
                 ["gunReloads"] = CrewKeeper.Reloads,
+                ["defenderProneEvents"] = Posture.DefenderProneEvents,
+                ["proneEventsAll"] = Posture.ProneEvents,
                 ["ammoStacksPlaced"] = BaseFortify.AmmoStacks,
                 ["crewNoneInReach"] = CrewKeeper.NoCrew,
                 ["crewCapHit"] = CrewKeeper.CapHit,

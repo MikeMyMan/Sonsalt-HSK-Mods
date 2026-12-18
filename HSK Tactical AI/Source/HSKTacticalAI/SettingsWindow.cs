@@ -134,6 +134,7 @@ namespace HSKTacticalAI
             Check("posture");
             Check("proneVisual", "posture");
             Check("proneLabel", "posture");
+            Num("proneSuppressionLevel", 1f, 10f, 1, "x", 1f, "posture");
             Check("runAndGunByRole");
             Check("nolbRescueFilter");
 

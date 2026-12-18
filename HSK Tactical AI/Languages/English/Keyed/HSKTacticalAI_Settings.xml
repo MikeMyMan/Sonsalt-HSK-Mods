@@ -371,6 +371,8 @@
   <HSKTAI_S_defenceScorch_Tip>A base that gives up may first wreck its guns and turrets and set its buildings and stores on fire, so nothing is left for you.</HSKTAI_S_defenceScorch_Tip>
   <HSKTAI_S_defenceScorchChance>Faction bases: scorched earth chance</HSKTAI_S_defenceScorchChance>
   <HSKTAI_S_defenceScorchChance_Tip>The chance an evacuating base burns itself. Human-wave factions fight to the end instead.</HSKTAI_S_defenceScorchChance_Tip>
+  <HSKTAI_S_proneSuppressionLevel>Prone from suppression (x threshold)</HSKTAI_S_proneSuppressionLevel>
+  <HSKTAI_S_proneSuppressionLevel_Tip>Raiders and base defenders without cover drop prone once their Combat Extended suppression reaches this multiple of their threshold (1 = just suppressed; CE itself makes them hunker down only at 10).</HSKTAI_S_proneSuppressionLevel_Tip>
   <HSKTAI_S_defenceHold>Faction bases: defenders hold instead of charging out</HSKTAI_S_defenceHold>
   <HSKTAI_S_defenceHold_Tip>When you attack a faction's settlement or outpost, its defenders no longer all charge out at the first casualty. They weigh the odds like raiders do (their fighters and ready turrets against your attackers near the base) and hold the base until they are strong enough to counterattack. Human-wave factions and dull commanders still charge.</HSKTAI_S_defenceHold_Tip>
   <HSKTAI_S_defenceCounterRatio>Faction bases: counterattack from (x your strength)</HSKTAI_S_defenceCounterRatio>

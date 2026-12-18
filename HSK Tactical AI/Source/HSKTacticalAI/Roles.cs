@@ -113,6 +113,29 @@ namespace HSKTacticalAI
 
         public static bool Available { get { Resolve(); return compType != null; } }
 
+        private static PropertyInfo currentProp, thresholdProp;
+        /// <summary>CE suppression as a multiple of the pawn's threshold: 1 = suppressed, 10 = hunkering (CE: IsHunkering is
+        /// currentSuppression > SuppressionThreshold x 10). 0 without CE.</summary>
+        public static float Level(Pawn p)
+        {
+            Resolve();
+            if (compType == null || p == null) return 0f;
+            if (currentProp == null) { currentProp = compType.GetProperty("CurrentSuppression"); thresholdProp = compType.GetProperty("SuppressionThreshold"); }
+            if (currentProp == null || thresholdProp == null) return 0f;
+            foreach (var c in p.AllComps)
+            {
+                if (!compType.IsInstanceOfType(c)) continue;
+                try
+                {
+                    float th = (float)thresholdProp.GetValue(c);
+                    return th > 0f ? (float)currentProp.GetValue(c) / th : 0f;
+                }
+                catch (System.Exception e) { TaiLog.Caught("Suppression.Level", e); }
+                return 0f;
+            }
+            return 0f;
+        }
+
         /// <summary>0 = free, 1 = suppressed, 2 = hunkering.</summary>
         public static int State(Pawn p)
         {
