@@ -49,10 +49,15 @@ namespace HSKTacticalAI
             if (f == null) return all;
             var below = all.Where(d => d.techLevel <= f.def.techLevel).ToList();
             if (below.Count == 0) return all;
-            // its own tech level and the one below it (Martin 2026-12-18: "only using mortars ... not different types of siege
-            // weapons"; the own level alone left Industrial factions the mortar only)
-            TechLevel top = below.Max(d => d.techLevel);
-            return below.Where(d => d.techLevel >= top - 1).ToList();
+            // per kind of gun the most modern it has (Martin 2026-12-18: "I don't want catapults at the time when they can bring
+            // mortars"): the overhead guns of the highest tech level that has any, and the direct-fire guns likewise. Industrial:
+            // mortars + the best cannons below (200-pounder, ordnance rifle); no catapults or bombards once mortars exist.
+            var over = below.Where(Overhead).ToList();
+            var direct = below.Where(d => !Overhead(d)).ToList();
+            var pool = new List<ThingDef>();
+            if (over.Count > 0) { var t = over.Max(d => d.techLevel); pool.AddRange(over.Where(d => d.techLevel == t)); }
+            if (direct.Count > 0) { var t = direct.Max(d => d.techLevel); pool.AddRange(direct.Where(d => d.techLevel == t)); }
+            return pool.Count > 0 ? pool : below;
         }
 
         /// <summary>
