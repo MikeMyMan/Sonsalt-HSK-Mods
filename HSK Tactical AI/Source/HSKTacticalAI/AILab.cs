@@ -1375,6 +1375,27 @@ namespace HSKTacticalAI
         /// EMP probe (end of run): an EMP blast like an EMP grenade's (radius 3, 110) on the first surviving Lab turret, and
         /// the stun it reads right after - checks that EMP stuns turrets in this mod setup at all.
         /// </summary>
+        /// <summary>Lab: smoke and EMP grenades still carried by hostile pawns on the map at the end ("smoke 3, emp 4").</summary>
+        private static string CarriedAtEnd()
+        {
+            try
+            {
+                int smoke = 0, emp = 0;
+                foreach (Map m in Find.Maps)
+                    foreach (Pawn p in m.mapPawns.AllPawnsSpawned)
+                    {
+                        if (p.Faction == null || !p.Faction.HostileTo(Faction.OfPlayer) || p.inventory == null) continue;
+                        foreach (Thing t in p.inventory.innerContainer)
+                        {
+                            if (Grenades.IsSmoke(t.def)) smoke += t.stackCount;
+                            else if (AntiTurret.IsEmp(t.def)) emp += t.stackCount;
+                        }
+                    }
+                return "smoke " + smoke + ", emp " + emp;
+            }
+            catch (Exception e) { return "failed: " + e.Message; }
+        }
+
         private string EmpProbe()
         {
             try
@@ -2409,6 +2430,9 @@ namespace HSKTacticalAI
                 ["turretSmokeCloseIns"] = AntiTurret.SmokeCloseIns,
                 ["turretBlindSeconds"] = AntiTurret.BlindSeconds,
                 ["turretStunSeconds"] = AntiTurret.StunSeconds,
+                ["smokeCellsMax"] = AntiTurret.MaxSmokeCells,
+                ["smokeNearestTurret"] = AntiTurret.MinSmokeTurretDist,
+                ["carriedAtEnd"] = CarriedAtEnd(),
                 ["empThrowJobs"] = AntiTurret.EmpThrowJobs,
                 ["empOrdersDropped"] = AntiTurret.EmpOrdersDropped,
                 ["lineDamage"] = AntiTurret.LineDamage(),

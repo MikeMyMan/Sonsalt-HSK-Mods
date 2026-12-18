@@ -134,7 +134,7 @@ namespace HSKTacticalAI
             return go;
         }
 
-        public static int SmokeCloseIns, BlindSeconds, StunSeconds;
+        public static int SmokeCloseIns, BlindSeconds, StunSeconds, MaxSmokeCells, MinSmokeTurretDist = 999;
         private static int observedTick = -1;
 
         /// <summary>Lab: once a second, the covering auto turrets sitting in blinding smoke (own or adjacent cell) or stunned.</summary>
@@ -149,6 +149,17 @@ namespace HSKTacticalAI
                 if (GenAdj.CellsOccupiedBy(t).Concat(GenAdj.CellsAdjacent8Way(t)).Any(c => c.InBounds(map) && c.AnyGas(map, GasType.BlindSmoke))) BlindSeconds++;
                 if (Stunned(t)) StunSeconds++;
             }
+            if (!AILab.Active) return;
+            // Lab: is there blinding smoke anywhere, and how near the nearest turret does it get
+            int n = 0;
+            var turrets = Threats(map, plan).Where(AutoTurret).ToList();
+            foreach (IntVec3 c in map.AllCells)
+            {
+                if (map.gasGrid.DensityAt(c, GasType.BlindSmoke) == 0) continue;
+                n++;
+                foreach (var t in turrets) { int d = (int)t.Position.DistanceTo(c); if (d < MinSmokeTurretDist) MinSmokeTurretDist = d; }
+            }
+            if (n > MaxSmokeCells) MaxSmokeCells = n;
         }
         /// <summary>
         /// Fire on the power line (Martin 2026-12-17): conduits burn (PowerConduit flammability 1, 80 HP; HSK's hidden and
