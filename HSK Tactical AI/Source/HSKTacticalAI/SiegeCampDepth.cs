@@ -55,8 +55,11 @@ namespace HSKTacticalAI
             var over = below.Where(Overhead).ToList();
             var direct = below.Where(d => !Overhead(d)).ToList();
             var pool = new List<ThingDef>();
-            if (over.Count > 0) { var t = over.Max(d => d.techLevel); pool.AddRange(over.Where(d => d.techLevel == t)); }
-            if (direct.Count > 0) { var t = direct.Max(d => d.techLevel); pool.AddRange(direct.Where(d => d.techLevel == t)); }
+            // a kind whose best gun is more than one tech level behind the faction is left out (Lab pool_spa_big: Spacer
+            // raiders built a medieval ordnance rifle - there is no Spacer direct-fire siege gun in the list)
+            TechLevel own = f.def.techLevel;
+            if (over.Count > 0) { var t = over.Max(d => d.techLevel); if (t >= own - 1) pool.AddRange(over.Where(d => d.techLevel == t)); }
+            if (direct.Count > 0) { var t = direct.Max(d => d.techLevel); if (t >= own - 1) pool.AddRange(direct.Where(d => d.techLevel == t)); }
             return pool.Count > 0 ? pool : below;
         }
 
