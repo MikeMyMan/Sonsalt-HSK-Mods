@@ -118,6 +118,7 @@ namespace HSKTacticalAI
         private void Build()
         {
             var cfg = AILab.Config;
+            GameComponent_AILab.ApplyVariantStatic(cfg);   // -Settings: this run's setting overrides
             enemy = PickFaction(cfg.faction);
             if (enemy == null) { Finish("noFaction"); return; }
             notes += "faction=" + enemy.def.defName + " (" + enemy.def.techLevel + ") ";

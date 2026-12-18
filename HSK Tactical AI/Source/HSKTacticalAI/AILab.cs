@@ -950,6 +950,7 @@ namespace HSKTacticalAI
         }
 
         /// <summary>AI variant for A/B tests: overrides TacticalAISettings fields by name for this run (not saved).</summary>
+        internal static void ApplyVariantStatic(LabConfig cfg) => new GameComponent_AILab(Current.Game).ApplyVariant(cfg);
         private void ApplyVariant(LabConfig cfg)
         {
             AILab.SnapshotOrRestoreSettings();   // a batch: each run starts from the settings the first one found
