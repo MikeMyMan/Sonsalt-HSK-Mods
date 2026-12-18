@@ -235,7 +235,7 @@ namespace HSKTacticalAI
                 Pawn target = null;
                 if (v != null && !v.IsMeleeAttack)
                 {
-                    float range = v.verbProps.range;
+                    float range = Mathf.Min(v.verbProps.range, 28f);   // CE ranges reach 50-60 cells: a squad that fires from there snipes forever and never assaults
                     target = defenders.Where(d => !Out(d) && d.Position.DistanceTo(p.Position) <= range && GenSight.LineOfSight(p.Position, d.Position, map, true))
                                       .OrderBy(d => d.Position.DistanceToSquared(p.Position)).FirstOrDefault();
                 }
