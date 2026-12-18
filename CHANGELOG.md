@@ -97,6 +97,7 @@ power and roles".
   equipment for raiders" on, a gas raid hands out deathbreath and barbsmoke grenades.
 - **"Pressing on" while quiet at your base** now counts only once the assault has started, not while the raid is
   still lining up.
+- **Hidden mines and traps:** enemy mines, IEDs and traps are not shown until one of your colonists spots one. Colonists within 5 cells have a chance by sight and skill, more likely up close. Once spotted, a trap is shown and your colonists path around it; otherwise you find it the hard way.
 - **Fixes:**
   - the "best-armoured" spearhead and the raid memory's armour reading now see worn armour (under Combat Extended
     they saw only natural armour, the same for everybody);
