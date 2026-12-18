@@ -221,6 +221,7 @@ namespace HSKTacticalAI
             Check("antiTurretKitNeedsMemory", "assaultPlanner", "antiTurret");
             Check("siegeOnNoWayIn", "assaultPlanner");
             Check("waveTemperament", "assaultPlanner");
+            Check("waveNeolithic", "assaultPlanner", "waveTemperament");
             Check("mortarAmmoChoice", "siegeGuards");
             Check("siegeCampDepth", "siegeGuards");
             Num("siegePawnsPerGun", 2f, 20f, 0, "", 1f, "siegeGuards");

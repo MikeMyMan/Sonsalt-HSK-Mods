@@ -135,8 +135,9 @@ power and roles".
 - **Tech level and temperament:**
   - Every tech level has a least competence (drill and doctrine), so a Spacer raid no longer acts like a tribe under
     a dull leader.
-  - Savage tribes, ferals and the Horax cult are human waves: they attack whatever the odds and charge on when their
-    way in fails.
+  - Low-tech armies and factions of low intelligence in the lore are human waves: every tribal faction, plus the
+    ferals, the Norbal tribe, the Horax cult and the ogre mutants. They attack whatever the odds and charge on when
+    their way in fails.
 - **Reinforcements and scouts:**
   - While its commander lives and sees a chance, a raid calls in up to 3 reinforcement waves: drop pods for Spacer
     factions, from the edge for Industrial ones.

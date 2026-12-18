@@ -302,7 +302,7 @@
   <HSKTAI_S_siegeOnNoWayIn>Siege when there is no way in</HSKTAI_S_siegeOnNoWayIn>
   <HSKTAI_S_siegeOnNoWayIn_Tip>When a raid loses all its breach teams, or finds no way in and is beaten at your defences, a faction that can besiege falls back to a siege camp out of reach instead of leaving. Not human-wave factions, not the dullest commanders, and not twice on the same map within half a day.</HSKTAI_S_siegeOnNoWayIn_Tip>
   <HSKTAI_S_waveTemperament>Human-wave factions</HSKTAI_S_waveTemperament>
-  <HSKTAI_S_waveTemperament_Tip>Savage tribes, ferals and cults (by default TribeSavage, TribeSavageImpid, TribeRoughNeanderthal, Feral, HoraxCult) attack whatever the odds, have no orderly retreat, fight on to heavier losses and never besiege. When their way in fails they charge the colony instead of turning back.</HSKTAI_S_waveTemperament_Tip>
+  <HSKTAI_S_waveTemperament_Tip>Low-tech armies and factions of low intelligence in the lore (every tribal faction, plus by default Feral, NorbalTribe, HoraxCult, OgreMutants) attack whatever the odds, have no orderly retreat, fight on to heavier losses and never besiege. When their way in fails they charge the colony instead of turning back.</HSKTAI_S_waveTemperament_Tip>
   <HSKTAI_S_mortarAmmoChoice>Siege mortars: right shell for the target</HSKTAI_S_mortarAmmoChoice>
   <HSKTAI_S_mortarAmmoChoice_Tip>Raiders' mortars load the shell that suits what they aim at, from the shells in their camp: HE at walls and buildings, EMP at turrets that EMP stuns, incendiary at wooden buildings, tox gas only at people. A siege supply drop of shells that cannot break anything (gas, smoke, EMP) comes half as HE instead.</HSKTAI_S_mortarAmmoChoice_Tip>
   <HSKTAI_S_competenceTechFloor>Tech level sets a least competence</HSKTAI_S_competenceTechFloor>
@@ -337,6 +337,8 @@
   <HSKTAI_S_scoutCallRatio_Tip>The called raid is this many times as strong as the defence the scouts measured (colonists who can fight, their gear, ready turrets, cover).</HSKTAI_S_scoutCallRatio_Tip>
   <HSKTAI_S_scoutCallFortifiedRatio>Scouts: raid size against a fortified base</HSKTAI_S_scoutCallFortifiedRatio>
   <HSKTAI_S_scoutCallFortifiedRatio_Tip>The same against a fortified base: 2 or more ready turrets, or walls around it.</HSKTAI_S_scoutCallFortifiedRatio_Tip>
+  <HSKTAI_S_waveNeolithic>Human waves: every tribal faction</HSKTAI_S_waveNeolithic>
+  <HSKTAI_S_waveNeolithic_Tip>Every Neolithic faction fights as a human wave (as well as the factions named in the list). Off: only the named ones.</HSKTAI_S_waveNeolithic_Tip>
   <HSKTAI_S_reinforcements>Reinforcement waves</HSKTAI_S_reinforcements>
   <HSKTAI_S_reinforcements_Tip>A raid of an Industrial or better faction whose commander is alive and with the raid calls in more men when it sees a chance: the odds are close, or your defenders are falling. Spacer factions and up drop them in by pod beside the raid, others walk in from the raid's edge. No new waves once the commander is down, dead or gone.</HSKTAI_S_reinforcements_Tip>
   <HSKTAI_S_reinforceMaxWaves>Reinforcements: most waves per raid</HSKTAI_S_reinforceMaxWaves>
