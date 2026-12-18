@@ -234,6 +234,11 @@ namespace HSKTacticalAI
             Check("defenceHold");
             Check("defencePosts");
             Num("defenceLeash", 15f, 120f, 0, "", 5f, "defencePosts");
+            Check("defenceLayers");
+            Num("defenceKeepLoss", 0.1f, 0.9f, 0, "%", 100f, "defenceLayers");
+            Num("defenceReinforceWaves", 0f, 4f, 0, "", 1f, "defenceLayers");
+            Num("defenceReinforceShare", 0.1f, 1f, 0, "%", 100f, "defenceLayers");
+            Num("defenceEvacuateLoss", 0.4f, 1f, 0, "%", 100f, "defenceLayers");
             Num("defenceCounterRatio", 0.5f, 4f, 2, "x", 1f, "defenceHold");
             Num("siegeMaxDays", 0f, 15f, 1, " d", 1f, "siegeGuards", "siegeDigIn");
             Num("breachHoldTicks", 0f, 60f, 0, " s", 60f, "assaultPlanner");

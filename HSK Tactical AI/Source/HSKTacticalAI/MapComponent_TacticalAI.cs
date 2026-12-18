@@ -30,6 +30,7 @@ namespace HSKTacticalAI
             if (map.IsHashIntervalTick(60)) RunAndGunCompat.Tick(map);
             if (map.IsHashIntervalTick(60)) SiegeCaravan.Tick(map);
             if (map.IsHashIntervalTick(250)) CrewKeeper.Tick(map);
+            if (map.IsHashIntervalTick(250)) DefenceLayers.Tick(map);   // keep, reinforcements, evacuation
             if (map.IsHashIntervalTick(250)) DefencePosts.Tick(map);   // ... and put their defenders on posts behind cover   // NPC bases keep their crew weapons manned
             if (map.IsHashIntervalTick(60)) CoverCarry.Tick(map);
             if (map.IsHashIntervalTick(60)) { t = Perf.Start(); Contact.Tick(map); Perf.Stop("tick.contact", t); }

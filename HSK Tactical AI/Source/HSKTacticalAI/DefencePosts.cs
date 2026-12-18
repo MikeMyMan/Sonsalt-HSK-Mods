@@ -83,7 +83,8 @@ namespace HSKTacticalAI
 
             var defenders = lord.ownedPawns.Where(p => p.Spawned && !p.Downed && !p.Dead && !p.InMentalState && p.RaceProps.Humanlike).ToList();
             if (defenders.Count == 0) return;
-            var posts = Posts(map, lord.faction, center, toThreat, defenders.Count);
+            var posts = DefenceLayers.InKeep(lord) ? DefenceLayers.KeepPosts(map, lord.faction, center, toThreat, defenders.Count) : Posts(map, lord.faction, center, toThreat, defenders.Count);
+            if (posts.Count == 0 && DefenceLayers.InKeep(lord)) posts = Posts(map, lord.faction, center, toThreat, defenders.Count);
             if (posts.Count == 0) return;
             // long guns to the posts farthest back from the threat, short guns and melee to the front ones
             var byRange = defenders.OrderBy(p => Range(p)).ToList();
