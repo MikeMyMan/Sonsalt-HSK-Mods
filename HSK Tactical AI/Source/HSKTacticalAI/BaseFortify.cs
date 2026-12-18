@@ -18,7 +18,7 @@ namespace HSKTacticalAI
     ///
     /// After vanilla's base generator has built a hostile settlement ("settlement" symbol), it is fortified by the number of
     /// its defenders (n) and its tech level:
-    /// - crew-weapon posts (Industrial and up): ceil(n / fortifyPawnsPerGun) guns (at most 4) from the crew weapons the
+    /// - crew-weapon posts (Medieval and up - ballistas, culverins; Industrial - MGs, AGS ...): ceil(n / fortifyPawnsPerGun) guns (at most 4) from the crew weapons the
     ///   faction can field (CrewWeapons candidates: MGs, AGS ...), at the middles of the base's sides facing out, each
     ///   behind a sandbag arc, with a stack of its ammo; the nearest defender becomes its gunner (his own ManTurrets lord,
     ///   as vanilla does for its manned mortars) and carries more ammo;
@@ -62,7 +62,7 @@ namespace HSKTacticalAI
             int n = defenders.Count;
             if (n == 0) return;
             int guns = 0, mortars = 0, traps = 0;
-            if (tech >= TechLevel.Industrial) guns = PlaceGuns(map, rect, f, defenders, Mathf.Clamp(Mathf.CeilToInt(n / Mathf.Max(1f, s.fortifyPawnsPerGun)), 1, 4));
+            if (tech >= TechLevel.Medieval) guns = PlaceGuns(map, rect, f, defenders, Mathf.Clamp(Mathf.CeilToInt(n / Mathf.Max(1f, s.fortifyPawnsPerGun)), 1, 4));
             if (tech >= TechLevel.Industrial) mortars = PlaceMortars(map, rect, f, Mathf.Clamp(Mathf.FloorToInt(n / Mathf.Max(1f, s.fortifyPawnsPerMortar)), 0, 3));
             traps = PlaceTraps(map, rect, f, Mathf.Clamp(Mathf.RoundToInt(n * s.fortifyTrapsPerPawn), 4, 30));
             Fortified++;
@@ -225,7 +225,7 @@ namespace HSKTacticalAI
                 {
                     if (p.Dead || p.Downed || !p.Spawned) continue;
                     crewCount++;
-                    Thing g = guns.Where(x => x.Position.DistanceTo(p.Position) <= 6f).OrderBy(x => x.Position.DistanceToSquared(p.Position)).FirstOrDefault();
+                    Thing g = guns.Where(x => !crewed.Contains(x) && x.Position.DistanceTo(p.Position) <= 12f)   // fetching shells counts as at it.OrderBy(x => x.Position.DistanceToSquared(p.Position)).FirstOrDefault();
                     if (g != null) crewed.Add(g);
                 }
             }
