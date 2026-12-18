@@ -206,8 +206,10 @@ namespace HSKTacticalAI
             Vector3 z = zone.ToVector3();
             if (type == Type.IED && ied != null)
             {
-                // command charges along the route in the kill zone; a pressure field on the far side, where the cover is
-                for (int k = -12; k <= 12; k += 6) { IntVec3 c = (z + dir * k).ToIntVec3(); if (Place(map, f, ied, c)) command.Add(c); }
+                // command charges on the route at the head of the caravan (the lead element), not on all of it - the blast breaks
+                // the caravan, it does not wipe it (Lab: 5 charges along the whole kill zone downed all 6 colonists in 16 s);
+                // a pressure field on the far side, where the cover is
+                for (int k = 7; k <= 15; k += 4) { IntVec3 c = (z + dir * k + side * Rand.Range(-1f, 1f)).ToIntVec3(); if (Place(map, f, ied, c)) command.Add(c); }
                 for (int i = 0; i < 10; i++) Place(map, f, ied, (z - side * Rand.Range(5f, 12f) + dir * Rand.Range(-15f, 15f)).ToIntVec3());
             }
             if (type == Type.Minefield)
