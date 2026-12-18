@@ -87,6 +87,8 @@ namespace HSKTacticalAI
         public static bool Mark(Pawn spotter, Thing target)
         {
             if (!Resolve() || spotter == null || target == null || !target.Spawned) return false;
+            TechLevel tech = spotter.Faction?.def.techLevel ?? TechLevel.Industrial;
+            if (tech <= TechLevel.Neolithic) return false;   // tribes have no forward observers
             if (MarkedBy(target, spotter.Faction)) return true;
             int now = Find.TickManager.TicksGame;
             if (lastMarkBy.TryGetValue(spotter.thingIDNumber, out int t) && now - t < 60) return false;
@@ -94,7 +96,8 @@ namespace HSKTacticalAI
             try
             {
                 Thing m = ThingMaker.MakeThing(markerDef);
-                fAim.SetValue(m, aimStat != null ? spotter.GetStatValue(aimStat) : 1f);
+                // a Medieval spotter (no optics, flags and shouting) gives half the aim of an Industrial or Spacer one
+                fAim.SetValue(m, (aimStat != null ? spotter.GetStatValue(aimStat) : 1f) * (tech <= TechLevel.Medieval ? 0.5f : 1f));
                 fSights?.SetValue(m, 1f);
                 fCaster?.SetValue(m, spotter);
                 GenSpawn.Spawn(m, target.Position, target.Map);

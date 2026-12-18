@@ -308,7 +308,13 @@ namespace HSKTacticalAI
                 IntVec3 goal = defenders.Where(d => !Out(d)).OrderBy(d => d.Position.DistanceToSquared(p.Position)).Select(d => d.Position).DefaultIfEmpty(baseCenter).First();
                 Vector3 dir = (goal - p.Position).ToVector3();
                 IntVec3 step = dir.magnitude <= 8f ? goal : (p.Position.ToVector3Shifted() + dir.normalized * 8f).ToIntVec3();
-                step = CellFinder.StandableCellNear(step, map, 3f);
+                // bound from cover to cover, like a player: of the cells within 3 of the next bound, one with cover towards the
+                // nearest defender, not taken by a squad mate
+                IntVec3 coverFrom = goal;
+                IntVec3 covered = GenRadial.RadialCellsAround(step, 3f, true)
+                    .Where(c => c.InBounds(map) && c.Standable(map) && c.GetFirstPawn(map) == null && JobGiver_HSKTAI_Support.HasCover(c, coverFrom, map))
+                    .OrderBy(c => c.DistanceToSquared(step)).FirstOrDefault();
+                step = covered.IsValid && covered != default ? covered : CellFinder.StandableCellNear(step, map, 3f);
                 if (step.IsValid && p.CanReach(step, PathEndMode.OnCell, Danger.Deadly)) { p.jobs.TryTakeOrderedJob(JobMaker.MakeJob(JobDefOf.Goto, step)); continue; }
                 // walled off (their doors are shut to us): shoot the nearest door, else the nearest wall, of theirs we can see
                 Building way = map.listerBuildings.allBuildingsNonColonist
