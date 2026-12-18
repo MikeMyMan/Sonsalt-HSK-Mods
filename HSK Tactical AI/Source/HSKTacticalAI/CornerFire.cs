@@ -180,12 +180,12 @@ namespace HSKTacticalAI
         /// the defending enemy who is well prepared"). If the cells just inside the opening lie under heavy defender fire
         /// (threat map > breachHoldFire x safeFire) the entry waits at the opening - corner fire through the gap, a frag and
         /// smoke volley through it every 600 ticks (Grenades.OrderAtOpening) - until the fire there drops, or at most
-        /// breachHoldTicks, then they go. A command that knows FunnelCaution only (human waves and dull ones go straight in).
+        /// breachHoldTicks, then they go. Not human waves, not the dullest commands (competence below 0.3).
         /// </summary>
         private static bool Killzone(AssaultPlan plan, IntVec3 entry, Pawn p)
         {
             var s = TacticalAIMod.Settings;
-            if (s == null || s.breachHoldTicks <= 0 || !Competence.Knows(plan, Doctrine.FunnelCaution)) return false;
+            if (s == null || s.breachHoldTicks <= 0 || plan.wave || Competence.Of(plan) < 0.3f) return false;   // basic sense: all but human waves and the dullest (Lab kz_on_s1: FunnelCaution kept an ordinary 0.51 command from it)
             Map map = p.Map;
             var tm = MapComponent_TacticalAI.For(map)?.Threat;
             if (tm == null || tm.CompletedCycles == 0) return false;
