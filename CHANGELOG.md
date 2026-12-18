@@ -109,6 +109,43 @@ power and roles".
   - solar and wind generators;
   - HSK turret mixes (early, industrial, spacer, fallout) and 2x2 / 3x3 turrets;
   - `raidRecord`, for the same raid in every variant of an A/B test.
+**Third part (2026-12-18, from playtest feedback).** Every item is a setting in the mod settings.
+
+- **Against turrets, smarter:**
+  - Grenade launchers fire smoke and EMP rounds at turrets from range.
+  - Smoke carriers smoke the turret itself.
+  - EMP carriers close in and stun it, and nearby raiders then rush a stunned turret and break it or its power cable.
+  - The anti-turret kit (EMP, smoke/EMP rounds, an HE crew gun such as the AGS-30) only comes once a faction has
+    learned of your turrets: survivors of an earlier raid, or its scouts, reported them.
+- **Raids keep a base of power:** turret-aware strength check; raids hold out of your fire until the way in is open;
+  breach teams of up to 3 launcher men, replaced from the raid if they fall; the raid goes in at once if it bleeds
+  while waiting; a breach whose inside is a killing ground is held at the opening with grenade volleys.
+- **Assessment before giving up:** a raid that is getting somewhere (breach open or 60 % through, a quarter of your
+  defenders down, odds at 80 %) pushes on instead of falling back. One with no way in falls back to a siege (factions
+  that can besiege).
+- **Sieges:**
+  - They dig in while they have rations and their guns stand; no more assault on the first wounded besieger.
+  - After about two hours of shelling they weigh the odds again and breach once your defence is softened.
+  - Mortars fire the right shell for the target: HE at walls, EMP at turrets, incendiary at wood, gas only at
+    people.
+  - More siege guns for bigger sieges, mortars and direct-fire guns mixed, the most modern of each kind for the
+    faction's tech level (no catapults once mortars exist).
+  - Mortar-only sieges camp further back.
+  - Leaving sieges wreck their guns, and crew guns are packed up or wrecked by any raider within 40 cells.
+- **Tech level and temperament:**
+  - Every tech level has a least competence (drill and doctrine), so a Spacer raid no longer acts like a tribe under
+    a dull leader.
+  - Savage tribes, ferals and the Horax cult are human waves: they attack whatever the odds and charge on when their
+    way in fails.
+- **Reinforcements and scouts:**
+  - While its commander lives and sees a chance, a raid calls in up to 3 reinforcement waves: drop pods for Spacer
+    factions, from the edge for Industrial ones.
+  - Scouts who watch your base unhurt call in a full raid sized 3:1 (5:1 against a fortified base) with the kit for
+    what they saw. Drive them off and no raid comes.
+- **Fixes:** per-game state is cleared when a new game or a save is loaded in the same session; a crash placing crew
+  guns at the map edge; drop-pod reinforcements joining before they landed.
+- **AI Lab** (testing only): raid record/replay, batches of runs in one game launch, a minimal mod list, and new
+  measures (blind / stunned turret seconds, casualty records).
 ## 1.10.1 (2026-12-17): HSK Tactical AI 0.4.1
 
 **HSK Tactical AI 0.4.1** (bug-fix release): raids that left too early or stood still. No balance values changed.
