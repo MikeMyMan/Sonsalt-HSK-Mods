@@ -80,6 +80,7 @@ namespace HSKTacticalAI
             int stripped = 0;
             if (bare) stripped = Strip(map, rect, f);
             else traps = PlaceTraps(map, rect, f, Mathf.Clamp(Mathf.RoundToInt(s.fortifyScale * n * s.fortifyTrapsPerPawn * Mathf.Min(1f, worth)), major ? 4 : 0, Mathf.RoundToInt(30 * s.fortifyScale)));
+            if (!bare) EdgeTurretsInside(map, rect, f);
             // CE guns are generated empty: the base's guns start loaded, and every crew gun and mortar has a stack of its own
             // ammo beside it (vanilla's manned mortar shells are often missing under CE: Martin's screenshot, mortars idle)
             foreach (Building b in map.listerBuildings.allBuildingsNonColonist.ToList())
@@ -105,7 +106,38 @@ namespace HSKTacticalAI
             if (TaiLog.Summary) TaiLog.Msg("base fortified: " + LastWhy);
         }
 
-        public static int Bare;
+        public static int Bare, EdgeTurretsMoved;
+
+        /// <summary>
+        /// Vanilla's edge defence sets its turrets out by the walls; some end up outside the base's sandbag ring, in the open
+        /// (Martin's screenshot: a row of turrets beyond the sandbags). An automatic turret with no sandbag of its own faction
+        /// within 2 cells is moved to the nearest free spot just inside one of the sandbags on its side of the base.
+        /// </summary>
+        private static void EdgeTurretsInside(Map map, CellRect rect, Faction f)
+        {
+            var bags = map.listerThings.ThingsOfDef(ThingDefOf.Sandbags).Where(b => b.Faction == f && rect.ExpandedBy(10).Contains(b.Position)).ToList();
+            if (bags.Count == 0) return;
+            IntVec3 center = rect.CenterCell;
+            foreach (Building b in map.listerBuildings.allBuildingsNonColonist.ToList())
+            {
+                if (b.Faction != f || !(b is Building_Turret t) || t.TryGetComp<CompMannable>() != null || b.def.building?.IsMortar == true) continue;
+                if (bags.Any(x => x.Position.DistanceTo(b.Position) <= 2.2f)) continue;
+                IntVec3 d = b.Position - center;
+                IntVec3 outward = Math.Abs(d.x) >= Math.Abs(d.z) ? new IntVec3(Math.Sign(d.x), 0, 0) : new IntVec3(0, 0, Math.Sign(d.z));
+                Rot4 rot = b.Rotation;
+                IntVec3 spot = IntVec3.Invalid;
+                foreach (Thing bag in bags.Where(x => (outward.x != 0 ? Math.Sign(x.Position.x - center.x) == outward.x : Math.Sign(x.Position.z - center.z) == outward.z))
+                                          .OrderBy(x => x.Position.DistanceToSquared(b.Position)))
+                {
+                    IntVec3 c = bag.Position - outward;
+                    if (c.GetFirstItem(map) == null && FootprintFree(map, b.def, c, rot)) { spot = c; break; }
+                }
+                if (!spot.IsValid) continue;
+                b.DeSpawn();
+                GenSpawn.Spawn(b, spot, map, rot);
+                EdgeTurretsMoved++;
+            }
+        }
 
         /// <summary>A bare outpost: the turrets, mortars and their shells vanilla's edge defence put there are removed.</summary>
         private static int Strip(Map map, CellRect rect, Faction f)

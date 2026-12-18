@@ -29,8 +29,11 @@ namespace HSKTacticalAI
         public static int KeepFalls, ReinforceCalls, ReinforcePawns, Evacuations;
         public static string LastWhy = "";
 
-        private class BaseState
+        /// <summary>One base's defence state; saved with the game (GameComponent_DefenceState), so a reload in the middle of
+        /// a base fight keeps its starting strength, leader, reinforcement calls and keep/evacuation decisions.</summary>
+        public class BaseState : IExposable
         {
+            public int lordId;
             public IntVec3 center;
             public int startCount;
             public float startScore;
@@ -40,9 +43,26 @@ namespace HSKTacticalAI
             public int calls;
             public int lastCall = -99999;
             public bool keep, evacuated;
-            public readonly List<Pawn> pending = new List<Pawn>();
+            public List<Pawn> pending = new List<Pawn>();
+
+            public void ExposeData()
+            {
+                Scribe_Values.Look(ref lordId, "lordId", 0);
+                Scribe_Values.Look(ref center, "center");
+                Scribe_Values.Look(ref startCount, "startCount", 0);
+                Scribe_Values.Look(ref startScore, "startScore", 0f);
+                Scribe_Values.Look(ref ringRadius, "ringRadius", 22f);
+                Scribe_References.Look(ref leader, "leader");
+                Scribe_Values.Look(ref contactTick, "contactTick", -1);
+                Scribe_Values.Look(ref calls, "calls", 0);
+                Scribe_Values.Look(ref lastCall, "lastCall", -99999);
+                Scribe_Values.Look(ref keep, "keep", false);
+                Scribe_Values.Look(ref evacuated, "evacuated", false);
+                Scribe_Collections.Look(ref pending, "pending", LookMode.Reference);
+                if (Scribe.mode == LoadSaveMode.PostLoadInit) { if (pending == null) pending = new List<Pawn>(); pending.RemoveAll(p => p == null); }
+            }
         }
-        private static readonly Dictionary<int, BaseState> states = new Dictionary<int, BaseState>();
+        internal static readonly Dictionary<int, BaseState> states = new Dictionary<int, BaseState>();
         public static void ResetForGame() => states.Clear();
 
         public static bool InKeep(Lord lord) => states.TryGetValue(lord.loadID, out var st) && st.keep;
@@ -70,7 +90,7 @@ namespace HSKTacticalAI
                 if (b.Faction == lord.faction && b.Position.DistanceTo(c) <= 45f) ring = Mathf.Max(ring, b.Position.DistanceTo(c));
             if (ring <= 0f) ring = 22f;
             Pawn leader = able.FirstOrDefault(p => p == lord.faction.leader) ?? able.OrderByDescending(ForceEstimate.PawnScore).FirstOrDefault();
-            st = new BaseState { center = c, startCount = able.Count, startScore = able.Sum(ForceEstimate.PawnScore), ringRadius = ring, leader = leader };
+            st = new BaseState { lordId = lord.loadID, center = c, startCount = able.Count, startScore = able.Sum(ForceEstimate.PawnScore), ringRadius = ring, leader = leader };
             states[lord.loadID] = st;
             return st;
         }
