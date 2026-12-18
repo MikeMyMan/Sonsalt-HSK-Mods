@@ -84,10 +84,16 @@ namespace HSKTacticalAI
             if (bare) stripped = Strip(map, rect, f);
             else
             {
+                // vanilla's own edge defence (mini turrets, manned mortars) is cut down to the kind of place first: an
+                // outpost keeps at most 2 turrets and no mortar, a town at most 4 turrets and 1 mortar; a city keeps all
+                if (kind == Kind.Outpost) stripped = LimitVanilla(map, rect, f, 2, 0);
+                else if (kind == Kind.Town) stripped = LimitVanilla(map, rect, f, 4, 1);
                 if (gunCap > 0 && tech >= TechLevel.Medieval && n >= Math.Min(s.fortifyMinDefendersForGuns, kind == Kind.Outpost ? 4 : s.fortifyMinDefendersForGuns))
                     guns = PlaceGuns(map, rect, f, defenders, Mathf.Clamp(Mathf.CeilToInt(s.fortifyScale * n / Mathf.Max(1f, s.fortifyPawnsPerGun)), 1, gunCap));
-                if (mortarCap > 0 && tech >= TechLevel.Medieval)
-                    mortars = PlaceMortars(map, rect, f, Mathf.Clamp(Mathf.FloorToInt(s.fortifyScale * n / Mathf.Max(1f, s.fortifyPawnsPerMortar)), 0, mortarCap));
+                // a town's mortar cap counts vanilla's mortar too
+                int haveMortars = kind == Kind.Town ? map.listerBuildings.allBuildingsNonColonist.Count(b => b.Faction == f && b.def.building?.IsMortar == true && rect.ExpandedBy(10).Contains(b.Position)) : 0;
+                if (mortarCap - haveMortars > 0 && tech >= TechLevel.Medieval)
+                    mortars = PlaceMortars(map, rect, f, Mathf.Clamp(Mathf.FloorToInt(s.fortifyScale * n / Mathf.Max(1f, s.fortifyPawnsPerMortar)), 0, mortarCap - haveMortars));
                 float trapShare = kind == Kind.City ? 1f : kind == Kind.Town ? 0.75f : 0.5f;
                 traps = PlaceTraps(map, rect, f, Mathf.Clamp(Mathf.RoundToInt(s.fortifyScale * n * s.fortifyTrapsPerPawn * trapShare * Mathf.Min(1f, worth)), kind == Kind.City ? 4 : 0, trapCap));
             }
@@ -114,7 +120,7 @@ namespace HSKTacticalAI
             }
             Fortified++;
             LastWhy = f.def.defName + " " + kind + " (" + tech + ", " + n + " defenders, worth " + worth.ToString("0.00") + ", wealth " + wealth.ToString("0") + "): "
-                      + (bare ? "no static defences (" + stripped + " removed)" : guns + " crew guns, " + mortars + " mortars, " + traps + " traps");
+                      + (bare ? "no static defences (" + stripped + " removed)" : guns + " crew guns, " + mortars + " mortars, " + traps + " traps" + (stripped > 0 ? ", " + stripped + " of vanilla's guns removed" : ""));
             if (TaiLog.Summary) TaiLog.Msg("base fortified: " + LastWhy);
         }
 
@@ -188,6 +194,26 @@ namespace HSKTacticalAI
                 }
             Bare++;
             return n;
+        }
+
+        /// <summary>Remove the base's turrets beyond maxTurrets and mortars beyond maxMortars (the ones farthest out first).</summary>
+        private static int LimitVanilla(Map map, CellRect rect, Faction f, int maxTurrets, int maxMortars)
+        {
+            int removed = 0;
+            IntVec3 c = rect.CenterCell;
+            var mine = map.listerBuildings.allBuildingsNonColonist.Where(b => b.Faction == f && b is Building_Turret && rect.ExpandedBy(10).Contains(b.Position)).ToList();
+            foreach (var group in new[] { (mine.Where(b => b.def.building?.IsMortar == true).ToList(), maxMortars), (mine.Where(b => b.def.building?.IsMortar != true).ToList(), maxTurrets) })
+            {
+                foreach (Building b in group.Item1.OrderBy(b => b.Position.DistanceToSquared(c)).Skip(group.Item2).ToList()) { b.Destroy(DestroyMode.Vanish); removed++; }
+            }
+            if (removed > 0)
+                foreach (Lord l in map.lordManager.lords.ToList())   // gunners of removed guns rejoin the defence
+                    if (l.faction == f && l.LordJob is LordJob_ManTurrets)
+                    {
+                        Lord defend = map.lordManager.lords.FirstOrDefault(x => x.faction == f && x.LordJob is LordJob_DefendBase);
+                        foreach (Pawn p in l.ownedPawns.ToList()) { l.RemovePawn(p); defend?.AddPawn(p); }
+                    }
+            return removed;
         }
 
         // ---------------- crew guns ----------------
