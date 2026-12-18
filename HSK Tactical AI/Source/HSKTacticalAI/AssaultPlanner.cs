@@ -245,7 +245,8 @@ namespace HSKTacticalAI
         {
             var s = TacticalAIMod.Settings;
             return s != null && s.enabled && s.assaultPlanner && lord?.faction != null && lord.faction != Faction.OfPlayer
-                   && lord.faction.HostileTo(Faction.OfPlayer) && lord.Map != null && lord.Map.IsPlayerHome;
+                   && lord.faction.HostileTo(Faction.OfPlayer) && lord.Map != null && lord.Map.IsPlayerHome
+                   && !(lord.LordJob is LordJob_DefendBase);   // a base defending itself is DefenceHold/Posts/Layers' business, not a raid (the Lab builds one on a home map)
         }
 
         /// <summary>Forget every plan and hand the raids back to vanilla duties (planner or the whole mod switched off).</summary>
