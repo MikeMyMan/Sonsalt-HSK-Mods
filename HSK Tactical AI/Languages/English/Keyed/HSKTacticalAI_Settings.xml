@@ -315,6 +315,8 @@
   <HSKTAI_S_siegeMaxDays_Tip>After this many days the siege's own clock counts again (vanilla: an assault after 1.5 to 3 days).</HSKTAI_S_siegeMaxDays_Tip>
   <HSKTAI_S_breachHoldTicks>Breach into a killing ground: wait at the opening up to</HSKTAI_S_breachHoldTicks>
   <HSKTAI_S_breachHoldTicks_Tip>If the inside of a breach lies under heavy fire from your defenders, the raiders hold at the opening instead of running in: they shoot through the gap and throw a frag and smoke volley through it every 10 seconds. They go in when the fire there drops, or after this long. Human waves and dull commanders go straight in. 0: never wait.</HSKTAI_S_breachHoldTicks_Tip>
+  <HSKTAI_S_holdBackOutOfFire>Wait out of fire until the way in is open</HSKTAI_S_holdBackOutOfFire>
+  <HSKTAI_S_holdBackOutOfFire_Tip>Before the breach opens, raiders whose waiting position lies in your defenders' or turrets' fire wait out of it instead, and move up when the way in opens. The breach team, the support gunners and gun crews go forward as before. Not human waves or the dullest commanders.</HSKTAI_S_holdBackOutOfFire_Tip>
   <HSKTAI_S_pushOnProgress>Push on when the attack is getting somewhere</HSKTAI_S_pushOnProgress>
   <HSKTAI_S_pushOnProgress_Tip>A raid that loses its breach team or runs out of plan does not fall back to a siege or withdraw while it is getting somewhere: a breach open or 60% through, a quarter of your defenders down, or the odds at 80% of what it needs. It carries on breaching with whoever is left.</HSKTAI_S_pushOnProgress_Tip>
   <HSKTAI_S_siegeAssaultRatio>Sieges: assault once the odds reach (x required)</HSKTAI_S_siegeAssaultRatio>

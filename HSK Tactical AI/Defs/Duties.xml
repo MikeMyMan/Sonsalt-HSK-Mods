@@ -24,6 +24,7 @@
         <li Class="JobGiver_TakeCombatEnhancingDrug">
           <onlyIfInDanger>true</onlyIfInDanger>
         </li>
+        <li Class="HSKTacticalAI.JobGiver_HSKTAI_HoldBack" />
         <li Class="HSKTacticalAI.JobGiver_HSKTAI_Approach" />
       </subNodes>
     </thinkNode>
