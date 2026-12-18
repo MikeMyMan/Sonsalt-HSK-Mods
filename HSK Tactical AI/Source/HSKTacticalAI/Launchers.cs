@@ -339,6 +339,49 @@ namespace HSKTacticalAI
             return ammo != null ? SwitchJob(comp, ammo) : null;
         }
 
+        // ---------------- turret guns' ammo (MortarAmmo) ----------------
+
+        private static ThingComp TurretAmmoUser(Building_Turret t) => AmmoUser(t?.AttackVerb?.EquipmentSource);
+
+        /// <summary>(ammo, projectile) pairs of a turret's gun (CE); empty without CE ammo.</summary>
+        public static List<(ThingDef ammo, ThingDef proj)> GunAmmoLinks(Building_Turret t)
+        {
+            ThingComp c = TurretAmmoUser(t);
+            return c != null ? AmmoLinks(c) : new List<(ThingDef, ThingDef)>();
+        }
+
+        /// <summary>(ammo, projectile) pairs of a turret gun def's ammo set (CE CompProperties_AmmoUser).</summary>
+        public static List<(ThingDef ammo, ThingDef proj)> GunDefAmmoLinks(ThingDef gunDef)
+        {
+            var list = new List<(ThingDef, ThingDef)>();
+            ResolveAmmo();
+            if (gunDef?.comps == null || fAmmoTypes == null) return list;
+            foreach (var cp in gunDef.comps)
+            {
+                if (cp.GetType().Name != "CompProperties_AmmoUser") continue;
+                try
+                {
+                    object set = fAmmoSet.GetValue(cp);
+                    if (set == null || !(fAmmoTypes.GetValue(set) is System.Collections.IEnumerable links)) return list;
+                    foreach (object l in links) list.Add((fLinkAmmo.GetValue(l) as ThingDef, fLinkProj.GetValue(l) as ThingDef));
+                }
+                catch (System.Exception caughtEx) { TaiLog.Caught("Launchers.GunDefAmmoLinks (CE ammo set)", caughtEx); }
+            }
+            return list;
+        }
+
+        public static ThingDef SelectedAmmo(Building_Turret t)
+        {
+            ThingComp c = TurretAmmoUser(t);
+            try { return c != null ? pSelectedAmmo.GetValue(c) as ThingDef : null; } catch (System.Exception caughtEx) { TaiLog.Caught("Launchers.SelectedAmmo", caughtEx); return null; }
+        }
+
+        public static void SetSelectedAmmo(Building_Turret t, ThingDef ammo)
+        {
+            ThingComp c = TurretAmmoUser(t);
+            try { if (c != null) pSelectedAmmo.SetValue(c, ammo); } catch (System.Exception caughtEx) { TaiLog.Caught("Launchers.SetSelectedAmmo", caughtEx); }
+        }
+
         // ---------------- smoke / EMP rounds against turrets (Martin 2026-12-18) ----------------
 
         public static bool IsSmokeRound(ThingDef proj)
