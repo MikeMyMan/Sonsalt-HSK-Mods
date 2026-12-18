@@ -129,6 +129,9 @@ namespace HSKTacticalAI
             baseCenter = map.Center;
             int size = Mathf.Clamp(cfg.baseSize, 24, 60);
             var rect = CellRect.CenteredOn(baseCenter, size / 2).ClipInsideMap(map);
+            // the squad first, out at the edge, before the base is built: the quicktest colonists start near the centre, and
+            // one left there ended up inside the enemy camp (Martin 2026-12-18)
+            BuildSquad(cfg);
             foreach (IntVec3 c in rect.ExpandedBy(4).ClipInsideMap(map))
                 foreach (Thing t in c.GetThingList(map).ToList())
                     if (!(t is Pawn) && t.def.destroyable && !t.Destroyed) t.Destroy(DestroyMode.Vanish);
@@ -162,7 +165,8 @@ namespace HSKTacticalAI
                     if (x.InBounds(map) && x.GetEdifice(map) is Building e && e != b && e.def != ThingDefOf.Sandbags && e.def.passability == Traversability.Impassable) { hugging++; notes += "hug:" + b.def.defName + "@" + b.Position + " "; break; }
             gunsHugging = hugging;
             notes += "defenders=" + defenders.Count + " turrets=" + turrets + " mortars=" + mortars + " rect=" + rect + " ";
-            BuildSquad(cfg);
+            int inside = squad.Count(p => p.Spawned && rect.ExpandedBy(10).Contains(p.Position));
+            if (inside > 0) notes += "SQUAD-IN-BASE=" + inside + " ";
         }
 
         private Faction PickFaction(string name)
@@ -183,11 +187,14 @@ namespace HSKTacticalAI
             // only colonists who can fight: one who cannot do violence drops his gun (readout: 3 of 12 with "no gun")
             var existing = map.mapPawns.FreeColonistsSpawned.Where(c => !c.WorkTagIsDisabled(WorkTags.Violent)).ToList();
             foreach (Pawn idle in map.mapPawns.FreeColonistsSpawned.Where(c => c.WorkTagIsDisabled(WorkTags.Violent)).ToList()) idle.DeSpawn();
+            // colonists beyond the squad size and the colony's animals leave the map: nobody of ours stays near the centre
+            foreach (Pawn extra in existing.Skip(n).ToList()) extra.DeSpawn();
+            foreach (Pawn pet in map.mapPawns.SpawnedPawnsInFaction(Faction.OfPlayer).Where(x => !x.RaceProps.Humanlike).ToList()) pet.DeSpawn();
             for (int i = 0; i < n; i++)
             {
                 Pawn p = i < existing.Count ? existing[i] : PawnGenerator.GeneratePawn(new PawnGenerationRequest(PawnKindDefOf.Colonist, Faction.OfPlayer, mustBeCapableOfViolence: true));
-                if (!p.Spawned) GenSpawn.Spawn(p, CellFinder.RandomClosewalkCellNear(edge, map, 6), map);
-                else p.Position = CellFinder.RandomClosewalkCellNear(edge, map, 6);
+                if (p.Spawned) { p.jobs?.StopAll(); p.DeSpawn(); }   // moved, not teleported mid-path
+                GenSpawn.Spawn(p, CellFinder.RandomClosewalkCellNear(edge, map, 6), map);
                 Arm(p, cfg.defenderTier, i);
                 squad.Add(p);
             }
