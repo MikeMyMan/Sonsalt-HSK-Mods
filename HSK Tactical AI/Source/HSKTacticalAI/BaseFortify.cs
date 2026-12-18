@@ -89,7 +89,10 @@ namespace HSKTacticalAI
             foreach (var side in sides.OrderBy(x => Rand.Value))
             {
                 if (placed >= want) break;
-                IntVec3 c = CellFinder.StandableCellNear(side.c, map, 4f, x => x.InBounds(map) && x.GetEdifice(map) == null && !x.Roofed(map) && !rect.Contains(x));
+                // behind the base's own sandbag line on this side if it has one (Martin's screenshot: posts stood in the open
+                // outside the sandbags), else just outside the walls with an arc of our own
+                bool behindLine = TryBehindSandbags(map, rect, f, side.c, side.outward, out IntVec3 c);
+                if (!behindLine) c = CellFinder.StandableCellNear(side.c, map, 4f, x => x.InBounds(map) && x.GetEdifice(map) == null && !x.Roofed(map) && !rect.Contains(x));
                 if (!c.IsValid) continue;
                 ThingDef def = candidates.RandomElement();
                 Thing gun = ThingMaker.MakeThing(def, def.MadeFromStuff ? GenStuff.DefaultStuffFor(def) : null);
@@ -97,8 +100,9 @@ namespace HSKTacticalAI
                 GenSpawn.Spawn(gun, c, map, side.rot);
                 Guns++;
                 placed++;
+                if (TaiLog.Summary) TaiLog.Msg("crew-gun post: " + def.defName + " at " + c + " facing " + side.rot.ToStringHuman() + (behindLine ? " behind the sandbag line" : " outside the walls, own sandbags"));
                 // sandbags in an arc in front
-                foreach (IntVec3 sb in SandbagArc(c, side.outward))
+                if (!behindLine) foreach (IntVec3 sb in SandbagArc(c, side.outward))
                     if (sb.InBounds(map) && sb.Standable(map) && sb.GetEdifice(map) == null && sb.GetFirstPawn(map) == null)
                     {
                         Thing bag = ThingMaker.MakeThing(ThingDefOf.Sandbags, ThingDefOf.Cloth);
@@ -129,6 +133,28 @@ namespace HSKTacticalAI
                 Crews++;
             }
             return placed;
+        }
+
+        /// <summary>A free cell just inside one of the faction's sandbags on this side (the base's edge line), nearest the
+        /// side's middle: sandbag at c + outward, the gun on c, the gunner's side open.</summary>
+        private static bool TryBehindSandbags(Map map, CellRect rect, Faction f, IntVec3 mid, IntVec3 outward, out IntVec3 cell)
+        {
+            cell = IntVec3.Invalid;
+            CellRect band = rect.ExpandedBy(8).ClipInsideMap(map);
+            var bags = map.listerThings.ThingsOfDef(ThingDefOf.Sandbags).Where(b => b.Faction == f && band.Contains(b.Position)
+                           && (outward.x != 0 ? Math.Sign(b.Position.x - rect.CenterCell.x) == outward.x && Math.Abs(b.Position.x - rect.CenterCell.x) >= rect.Width / 2 - 2
+                                              : Math.Sign(b.Position.z - rect.CenterCell.z) == outward.z && Math.Abs(b.Position.z - rect.CenterCell.z) >= rect.Height / 2 - 2))
+                           .OrderBy(b => b.Position.DistanceToSquared(mid)).ToList();
+            foreach (Thing b in bags)
+            {
+                IntVec3 c = b.Position - outward;
+                if (!c.InBounds(map) || !c.Standable(map) || c.GetEdifice(map) != null || c.Roofed(map) || c.GetFirstItem(map) != null) continue;
+                IntVec3 back = c - outward;
+                if (!back.InBounds(map) || !back.Standable(map)) continue;   // the gunner stands behind it
+                cell = c;
+                return true;
+            }
+            return false;
         }
 
         private static IEnumerable<IntVec3> SandbagArc(IntVec3 c, IntVec3 outward)
