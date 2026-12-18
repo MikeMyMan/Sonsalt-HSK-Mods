@@ -95,7 +95,7 @@ namespace HSKTacticalAI
             float lost = 1f - (float)able.Count / st.startCount;
 
             // ---- keep ----
-            if (!st.keep && (lost >= s.defenceKeepLoss || attackers.Any(a => a.Position.DistanceTo(st.center) < st.ringRadius - 1f)))
+            if (!st.keep && (lost >= s.defenceKeepLoss || attackers.Count(a => a.Position.DistanceTo(st.center) < st.ringRadius - 1f) >= Math.Min(s.defenceKeepAttackers, attackers.Count)))
             {
                 st.keep = true;
                 KeepFalls++;
@@ -110,6 +110,7 @@ namespace HSKTacticalAI
             {
                 st.evacuated = true;
                 Evacuations++;
+                if (s.defenceScorch && Rand.Chance(s.defenceScorchChance)) Scorch(map, lord.faction, st.center, able.FirstOrDefault());
                 var go = able.Where(p => !p.InMentalState).OrderBy(p => p == st.leader ? 0 : 1).ToList();
                 foreach (Pawn p in go) lord.RemovePawn(p);
                 if (go.Count > 0) LordMaker.MakeNewLord(lord.faction, new LordJob_ExitMapBest(LocomotionUrgency.Sprint, canDig: false, canDefendSelf: true), map, go);
@@ -165,6 +166,45 @@ namespace HSKTacticalAI
             ReinforceCalls++;
             ReinforcePawns += pawns.Count;
             LastWhy = lord.faction.Name + ": reinforcements called (" + st.calls + "/" + s.defenceReinforceWaves + "): " + pawns.Count + (lord.faction.def.techLevel >= TechLevel.Spacer ? " by drop pod" : " from the edge");
+            if (TaiLog.Summary) TaiLog.Msg(LastWhy);
+        }
+
+        public static int Scorched, ScorchFires, ScorchWrecked;
+
+        /// <summary>
+        /// Scorched earth (Martin 2026-12-18: "destroy their own base before fleeing, so set everything on fire and then
+        /// retreating, so to not leave anything to the enemy"): the base's guns, turrets and mortars are wrecked, and fires
+        /// are started in its buildings and stores - one per roofed room and stockpile area, up to 20.
+        /// </summary>
+        private static void Scorch(Map map, Faction f, IntVec3 center, Pawn instigator)
+        {
+            int wrecked = 0, fires = 0;
+            foreach (Building b in map.listerBuildings.allBuildingsNonColonist.ToList())
+            {
+                if (b.Faction != f || b.Destroyed || b.Position.DistanceTo(center) > 45f) continue;
+                if (b is Building_Turret || b.def.building?.IsMortar == true) { b.Destroy(DestroyMode.KillFinalize); wrecked++; }
+            }
+            var rooms = new HashSet<Room>();
+            var lit = new List<IntVec3>();
+            foreach (Building b in map.listerBuildings.allBuildingsNonColonist.ToList())
+            {
+                if (fires >= 20) break;
+                if (b.Faction != f || b.Destroyed || b.Position.DistanceTo(center) > 45f || !b.def.useHitPoints || b.GetStatValue(StatDefOf.Flammability) <= 0f) continue;
+                IntVec3 c = b.InteractionCell.IsValid && b.def.hasInteractionCell ? b.InteractionCell : b.Position;
+                Room r = c.GetRoom(map);
+                if (r != null && !r.PsychologicallyOutdoors && !rooms.Add(r)) continue;   // one fire per room is enough
+                if (lit.Any(x => x.DistanceToSquared(c) < 25)) continue;
+                if (FireUtility.TryStartFireIn(c, map, 1f, instigator)) { fires++; lit.Add(c); }
+            }
+            // their stores: stacks of items lying in the base
+            foreach (Thing t in map.listerThings.AllThings.Where(t => t.def.category == ThingCategory.Item && t.Spawned && t.Position.DistanceTo(center) <= 30f && t.GetStatValue(StatDefOf.Flammability) > 0f).InRandomOrder().ToList())
+            {
+                if (fires >= 20) break;
+                if (lit.Any(x => x.DistanceToSquared(t.Position) < 25)) continue;
+                if (FireUtility.TryStartFireIn(t.Position, map, 1f, instigator)) { fires++; lit.Add(t.Position); }
+            }
+            Scorched++; ScorchFires += fires; ScorchWrecked += wrecked;
+            LastWhy = f.Name + ": scorched earth - " + wrecked + " guns wrecked, " + fires + " fires set";
             if (TaiLog.Summary) TaiLog.Msg(LastWhy);
         }
 

@@ -361,6 +361,14 @@
   <HSKTAI_S_defenceReinforceShare_Tip>The size of each reinforcement group, as a share of the base's starting defenders.</HSKTAI_S_defenceReinforceShare_Tip>
   <HSKTAI_S_defenceEvacuateLoss>Faction bases: evacuate at (defenders down)</HSKTAI_S_defenceEvacuateLoss>
   <HSKTAI_S_defenceEvacuateLoss_Tip>When this share of the defenders is down and the rest are badly outmatched, the survivors leave the map.</HSKTAI_S_defenceEvacuateLoss_Tip>
+  <HSKTAI_S_fortifyMinDefendersForGuns>Faction bases: crew guns from (defenders)</HSKTAI_S_fortifyMinDefendersForGuns>
+  <HSKTAI_S_fortifyMinDefendersForGuns_Tip>Crew-served guns and extra mortars go only into proper settlements with at least this many defenders, so they cannot simply be stolen. Outposts, camps and small bases get traps only.</HSKTAI_S_fortifyMinDefendersForGuns_Tip>
+  <HSKTAI_S_defenceKeepAttackers>Faction bases: fall back when (attackers inside)</HSKTAI_S_defenceKeepAttackers>
+  <HSKTAI_S_defenceKeepAttackers_Tip>How many of your fighters must be inside the base's sandbag ring before its defenders fall back to the doors.</HSKTAI_S_defenceKeepAttackers_Tip>
+  <HSKTAI_S_defenceScorch>Faction bases: scorched earth when evacuating</HSKTAI_S_defenceScorch>
+  <HSKTAI_S_defenceScorch_Tip>A base that gives up may first wreck its guns and turrets and set its buildings and stores on fire, so nothing is left for you.</HSKTAI_S_defenceScorch_Tip>
+  <HSKTAI_S_defenceScorchChance>Faction bases: scorched earth chance</HSKTAI_S_defenceScorchChance>
+  <HSKTAI_S_defenceScorchChance_Tip>The chance an evacuating base burns itself. Human-wave factions fight to the end instead.</HSKTAI_S_defenceScorchChance_Tip>
   <HSKTAI_S_defenceHold>Faction bases: defenders hold instead of charging out</HSKTAI_S_defenceHold>
   <HSKTAI_S_defenceHold_Tip>When you attack a faction's settlement or outpost, its defenders no longer all charge out at the first casualty. They weigh the odds like raiders do (their fighters and ready turrets against your attackers near the base) and hold the base until they are strong enough to counterattack. Human-wave factions and dull commanders still charge.</HSKTAI_S_defenceHold_Tip>
   <HSKTAI_S_defenceCounterRatio>Faction bases: counterattack from (x your strength)</HSKTAI_S_defenceCounterRatio>

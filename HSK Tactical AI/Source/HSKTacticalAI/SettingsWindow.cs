@@ -228,6 +228,7 @@ namespace HSKTacticalAI
             Num("siegeMaxGuns", 1f, 8f, 0, "", 1f, "siegeGuards");
             Check("siegeDigIn", "siegeGuards");
             Check("baseFortify");
+            Num("fortifyMinDefendersForGuns", 0f, 30f, 0, "", 1f, "baseFortify");
             Num("fortifyPawnsPerGun", 2f, 15f, 0, "", 1f, "baseFortify");
             Num("fortifyPawnsPerMortar", 3f, 20f, 0, "", 1f, "baseFortify");
             Num("fortifyTrapsPerPawn", 0f, 3f, 1, "", 0.1f, "baseFortify");
@@ -239,6 +240,9 @@ namespace HSKTacticalAI
             Num("defenceReinforceWaves", 0f, 4f, 0, "", 1f, "defenceLayers");
             Num("defenceReinforceShare", 0.1f, 1f, 0, "%", 100f, "defenceLayers");
             Num("defenceEvacuateLoss", 0.4f, 1f, 0, "%", 100f, "defenceLayers");
+            Num("defenceKeepAttackers", 1f, 10f, 0, "", 1f, "defenceLayers");
+            Check("defenceScorch", "defenceLayers");
+            Num("defenceScorchChance", 0f, 1f, 0, "%", 100f, "defenceLayers", "defenceScorch");
             Num("defenceCounterRatio", 0.5f, 4f, 2, "x", 1f, "defenceHold");
             Num("siegeMaxDays", 0f, 15f, 1, " d", 1f, "siegeGuards", "siegeDigIn");
             Num("breachHoldTicks", 0f, 60f, 0, " s", 60f, "assaultPlanner");

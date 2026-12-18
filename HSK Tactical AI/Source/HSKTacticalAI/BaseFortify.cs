@@ -62,8 +62,11 @@ namespace HSKTacticalAI
             int n = defenders.Count;
             if (n == 0) return;
             int guns = 0, mortars = 0, traps = 0;
-            if (tech >= TechLevel.Medieval) guns = PlaceGuns(map, rect, f, defenders, Mathf.Clamp(Mathf.CeilToInt(n / Mathf.Max(1f, s.fortifyPawnsPerGun)), 1, 4));
-            if (tech >= TechLevel.Medieval) mortars = PlaceMortars(map, rect, f, Mathf.Clamp(Mathf.FloorToInt(n / Mathf.Max(1f, s.fortifyPawnsPerMortar)), 0, 3));
+            // crew-served guns and extra mortars only in a proper settlement with enough defenders to hold them (Martin:
+            // "otherwise they're going to be stolen too easily") - outposts, camps and small sites get traps only
+            bool major = (map.Parent is RimWorld.Planet.Settlement || AILab.Active) && n >= s.fortifyMinDefendersForGuns;
+            if (major && tech >= TechLevel.Medieval) guns = PlaceGuns(map, rect, f, defenders, Mathf.Clamp(Mathf.CeilToInt(n / Mathf.Max(1f, s.fortifyPawnsPerGun)), 1, 4));
+            if (major && tech >= TechLevel.Medieval) mortars = PlaceMortars(map, rect, f, Mathf.Clamp(Mathf.FloorToInt(n / Mathf.Max(1f, s.fortifyPawnsPerMortar)), 0, 3));
             traps = PlaceTraps(map, rect, f, Mathf.Clamp(Mathf.RoundToInt(n * s.fortifyTrapsPerPawn), 4, 30));
             Fortified++;
             LastWhy = f.def.defName + " (" + tech + ", " + n + " defenders): " + guns + " crew guns, " + mortars + " mortars, " + traps + " traps";
