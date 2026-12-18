@@ -39,7 +39,7 @@ namespace HSKTacticalAI
         private readonly List<Pawn> defenders = new List<Pawn>();
         private int startTick, chargeTick = -1, firstDefenderDown = -1, firstSquadDown = -1, doneFrames;
         private string outcome = "", notes = "";
-        private int turrets, mortars, stalled, powered, unpowered;
+        private int turrets, mortars, stalled, powered, unpowered, shot;
 
         public GameComponent_LabBaseAssault(Game game) { }
 
@@ -48,6 +48,18 @@ namespace HSKTacticalAI
             if (!Active || Current.ProgramState != ProgramState.Playing) return;
             var ws = Find.WindowStack;
             if (ws != null) foreach (Window w in ws.Windows.ToList()) if (w.forcePause || w.absorbInputAroundWindow) ws.TryRemove(w, false);
+            // one picture of the base (the game window only) once it stands: <runId>.png beside the result
+            if (state == State.Running && shot >= 0 && Find.TickManager.TicksGame - startTick >= 120)
+            {
+                if (shot == 0) { Find.CameraDriver.SetRootPosAndSize(baseCenter.ToVector3Shifted(), 38f); Find.TickManager.CurTimeSpeed = TimeSpeed.Paused; }
+                if (++shot == 20)
+                {
+                    try { Directory.CreateDirectory(AILab.Config.outDir); ScreenCapture.CaptureScreenshot(Path.Combine(AILab.Config.outDir, AILab.Config.runId + ".png")); }
+                    catch (Exception e) { TaiLog.Error("AI Lab (assaultbase) screenshot: " + e.Message); }
+                }
+                if (shot >= 40) shot = -1;
+                return;
+            }
             if (state == State.Running && Find.TickManager.CurTimeSpeed != TimeSpeed.Ultrafast) Find.TickManager.CurTimeSpeed = TimeSpeed.Ultrafast;
             if (state == State.Waiting && Find.TickManager.Paused) Find.TickManager.CurTimeSpeed = TimeSpeed.Normal;
             if (state == State.Done && AILab.Config.quitWhenDone && ++doneFrames > 30)
