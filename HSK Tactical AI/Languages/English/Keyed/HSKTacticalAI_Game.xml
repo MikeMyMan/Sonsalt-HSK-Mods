@@ -70,7 +70,7 @@ This person is gone once you choose, as if kidnapped, and may join them in time.
   <HSKTAI_CheckpointFight>Refuse and fight your way through</HSKTAI_CheckpointFight>
   <HSKTAI_CheckpointBack>Back</HSKTAI_CheckpointBack>
   <HSKTAI_CheckpointPassed>{0} open the barrier and let your caravan through. Paid: {1}.</HSKTAI_CheckpointPassed>
-  <HSKTAI_CheckpointTurned>Your caravan turned round before the checkpoint.</HSKTAI_CheckpointTurned>
+  <HSKTAI_CheckpointTurned>Your caravan turned round before the checkpoint. It waits for your orders: the road ahead is still blocked.</HSKTAI_CheckpointTurned>
   <HSKTAI_CheckpointLost>{0} give up the checkpoint.</HSKTAI_CheckpointLost>
   <HSKTAI_TollTitle>Roadblock</HSKTAI_TollTitle>
   <HSKTAI_TollDemand>{0} block the road. Their guns are on you. They want {1} silver to let the caravan pass (you carry {2}).</HSKTAI_TollDemand>

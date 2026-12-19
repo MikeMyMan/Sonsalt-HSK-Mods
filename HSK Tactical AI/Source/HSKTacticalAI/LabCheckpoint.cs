@@ -31,6 +31,7 @@ namespace HSKTacticalAI
         private PlanetTile dest;
         private Faction enemy;
         private Map map;
+        private Window window;
 
         public GameComponent_LabCheckpoint(Game game) { }
 
@@ -40,7 +41,7 @@ namespace HSKTacticalAI
         public override void GameComponentUpdate()
         {
             if (!Active || Current.ProgramState != ProgramState.Playing) return;
-            foreach (Window w in Find.WindowStack.Windows.ToList()) if (w.forcePause || w.absorbInputAroundWindow) Find.WindowStack.TryRemove(w, false);
+            foreach (Window w in Find.WindowStack.Windows.ToList()) if (w != window && (w.forcePause || w.absorbInputAroundWindow)) Find.WindowStack.TryRemove(w, false);
             if (step == Step.Done) { if (++frames > 30) { step = Step.Quitting; Root.Shutdown(); } return; }
             if (step == Step.Quitting) return;
             if (shot >= 0 && map != null)
@@ -61,7 +62,9 @@ namespace HSKTacticalAI
                     try { Directory.CreateDirectory(AILab.Config.outDir); ScreenCapture.CaptureScreenshot(Path.Combine(AILab.Config.outDir, AILab.Config.runId + ".png")); }
                     catch (Exception e) { TaiLog.Error("AI Lab (checkpoint) screenshot: " + e.Message); }
                 }
-                if (shot >= 45) shot = -1;
+                if (shot == 45) { window = CheckpointToll.Window(map, enemy, true, dest); Find.WindowStack.Add(window); }   // what the player sees
+                if (shot == 90) ScreenCapture.CaptureScreenshot(Path.Combine(AILab.Config.outDir, AILab.Config.runId + "_window.png"));
+                if (shot >= 110) { Find.WindowStack.TryRemove(window, false); window = null; shot = -1; }
                 return;
             }
             if (Find.TickManager.CurTimeSpeed != TimeSpeed.Superfast) Find.TickManager.CurTimeSpeed = TimeSpeed.Superfast;
@@ -141,6 +144,7 @@ namespace HSKTacticalAI
             for (int i = 0; i < 2 && muffalo != null; i++) animals.Add(PawnGenerator.GeneratePawn(muffalo, Faction.OfPlayer));
             if (c == "pay") Give(people[0], ThingDefOf.Silver, 3000);
             if (c == "goods") { Give(people[0], ThingDefOf.Silver, 40); Give(animals.FirstOrDefault() ?? people[1], ThingDefOf.ComponentIndustrial, 60); }
+            if (c == "refuse") { Give(people[0], ThingDefOf.Silver, 150); Give(people[1], ThingDefOf.ComponentIndustrial, 40); }   // all options in the picture
             PlanetTile tile = roads[caseIndex * roads.Count / cases.Length];
             dest = roads.Where(t => t != tile).OrderBy(t => Find.WorldGrid.ApproxDistanceInTiles(tile, t)).Skip(8).First();
             Caravan caravan = CaravanMaker.MakeCaravan(people.Concat(animals), Faction.OfPlayer, tile, true);
@@ -185,7 +189,7 @@ namespace HSKTacticalAI
                     : c == "animal" ? missPeople == 0 && missAnimals >= 1
                     : c == "person" ? missPeople == 1 && missAnimals == 0 && enemy.kidnapped.KidnappedPawnsListForReading.Any(p => people.Contains(p))
                     : missPeople == 0 && missAnimals == 0 && silver == silverBefore;
-            Check(c, ok && (c == "turn" || goes), "paid: " + Checkpoint.LastPaid + " | silver " + silverBefore + " -> " + silver + ", components " + goodsBefore + " -> " + goods + ", people missing " + missPeople + ", animals missing " + missAnimals + ", going on to where it was going " + goes + " | " + Checkpoint.LastWhy);
+            Check(c, ok && (c == "turn" ? !now.pather.Moving : goes), "paid: " + Checkpoint.LastPaid + " | silver " + silverBefore + " -> " + silver + ", components " + goodsBefore + " -> " + goods + ", people missing " + missPeople + ", animals missing " + missAnimals + ", going on to where it was going " + goes + " | " + Checkpoint.LastWhy);
             now.pather.StopDead();
             Next();
         }

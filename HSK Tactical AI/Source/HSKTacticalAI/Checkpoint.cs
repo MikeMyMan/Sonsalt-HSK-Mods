@@ -302,9 +302,17 @@ namespace HSKTacticalAI
 
         public static void Ask(Map map, Faction f, bool seen, PlanetTile dest)
         {
-            int demand = Demand(map), have = Silver(map).Sum(t => t.stackCount);
-            if (AILab.Active) { Lab(map, f, demand, have, dest); return; }
+            if (AILab.Active) { Lab(map, f, seen, dest); return; }
             CameraJumper.TryJump(Checkpoint.Ours(map).First());
+            Find.WindowStack.Add(Window(map, f, seen, dest));
+        }
+
+        internal static Dialog_NodeTree Window(Map map, Faction f, bool seen, PlanetTile dest) =>
+            new Dialog_NodeTreeWithFactionInfo(Tree(map, f, seen, dest), f, delayInteractivity: true, radioMode: false, title: "HSKTAI_CheckpointTitle".Translate(f.Name));
+
+        private static DiaNode Tree(Map map, Faction f, bool seen, PlanetTile dest)
+        {
+            int demand = Demand(map), have = Silver(map).Sum(t => t.stackCount);
             var root = new DiaNode("HSKTAI_CheckpointText".Translate(f.NameColored, demand, have));
             void Option(DiaNode node, string label, Action act, string disabled = null)
             {
@@ -351,9 +359,9 @@ namespace HSKTacticalAI
                 node.options.Add(Back());
                 root.options.Add(new DiaOption("HSKTAI_CheckpointPerson".Translate()) { link = node });
             }
-            if (seen) Option(root, "HSKTAI_CheckpointTurn".Translate(), () => { Checkpoint.TurnedRound++; LetGo(map, PlanetTile.Invalid, "HSKTAI_CheckpointTurned".Translate()); });
+            if (seen) Option(root, "HSKTAI_CheckpointTurn".Translate(), () => { Checkpoint.TurnedRound++; Checkpoint.LastPaid = "turned round"; LetGo(map, PlanetTile.Invalid, "HSKTAI_CheckpointTurned".Translate(), stop: true); });
             Option(root, "HSKTAI_CheckpointFight".Translate(), () => Refuse(map));
-            Find.WindowStack.Add(new Dialog_NodeTreeWithFactionInfo(root, f, delayInteractivity: true, radioMode: false, title: "HSKTAI_CheckpointTitle".Translate(f.Name)));
+            return root;
         }
 
         private static void Refuse(Map map) { Checkpoint.Refused++; Checkpoint.LastPaid = "refused"; }
@@ -371,7 +379,7 @@ namespace HSKTacticalAI
 
         private static void PayGoods(Map map, Faction f, List<ThingCount> goods, PlanetTile dest)
         {
-            string what = GenLabel.ThingsLabel(goods, "").Replace("\n", ", ");
+            string what = goods.Select(x => x.Thing.LabelCapNoCount + " x" + x.Count).ToCommaList();
             foreach (ThingCount x in goods) x.Thing.SplitOff(x.Count).Destroy();
             Done(map, f, what, dest);
         }
@@ -404,31 +412,35 @@ namespace HSKTacticalAI
         }
 
         /// <summary>Through the barrier (or back the way it came): the caravan is on the world map again and goes on to where it was going.</summary>
-        private static void LetGo(Map map, PlanetTile dest, TaggedString message)
+        private static void LetGo(Map map, PlanetTile dest, TaggedString message, bool stop = false)
         {
             var go = Checkpoint.Ours(map);
             PlanetTile tile = map.Tile;
             Caravan c = CaravanExitMapUtility.ExitMapAndCreateCaravan(go, Faction.OfPlayer, tile, tile, PlanetTile.Invalid, sendMessage: false);
-            if (c != null && dest.Valid && dest != c.Tile) c.pather.StartPath(dest, null, repathImmediately: true);
+            if (c != null && stop) c.pather.StopDead();   // the game remembers where it was going and sends it on, past the checkpoint
+            else if (c != null && dest.Valid && dest != c.Tile) c.pather.StartPath(dest, null, repathImmediately: true);
             Messages.Message(message.Resolve(), c == null ? LookTargets.Invalid : new LookTargets(c), MessageTypeDefOf.NeutralEvent);
             if (c != null && !AILab.Active) CameraJumper.TryJumpAndSelect(c);
         }
 
-        /// <summary>The Lab answers by its setting ambushToll: pay, goods, animal, person, turn; anything else fights.</summary>
-        private static void Lab(Map map, Faction f, int demand, int have, PlanetTile dest)
+        /// <summary>The Lab presses the options of the window itself, by its setting ambushToll: pay, goods, animal, person, turn; anything else fights.</summary>
+        private static void Lab(Map map, Faction f, bool seen, PlanetTile dest)
         {
             string a = AILab.Config.ambushToll ?? "";
-            TaiLog.Lab("checkpoint: they ask " + demand + " silver, the caravan has " + have + "; answer: " + a);
-            var goods = GoodsFor(map, demand); var animals = AnimalsFor(map, demand); var people = People(map);
-            if (a == "pay" && have >= demand) PaySilver(map, f, demand, dest);
-            else if (a == "goods" && goods != null) PayGoods(map, f, goods, dest);
-            else if (a == "animal" && animals.Count > 0) PayPawns(map, f, animals[0], dest);
-            else if (a == "person" && people.Count > 0) PayPawns(map, f, new List<Pawn> { people.Last() }, dest);
-            else if (a == "turn") LetGo(map, PlanetTile.Invalid, "HSKTAI_CheckpointTurned".Translate());
-            else Refuse(map);
+            DiaNode root = Tree(map, f, seen || a == "turn", dest);
+            string key = a == "pay" ? "HSKTAI_TollPay" : a == "goods" ? "HSKTAI_CheckpointGoods" : a == "animal" ? "HSKTAI_CheckpointAnimal" : a == "person" ? "HSKTAI_CheckpointPerson" : a == "turn" ? "HSKTAI_CheckpointTurn" : "HSKTAI_CheckpointFight";
+            var text = AccessTools.Field(typeof(DiaOption), "text");
+            TaiLog.Lab("checkpoint window: " + root.text.Resolve().Replace("\n", " ") + " | " + string.Join(" / ", root.options.Select(o => (string)text.GetValue(o) + (o.disabled ? " [" + o.disabledReason + "]" : ""))) + " | answer: " + a);
+            DiaOption pick = root.options.FirstOrDefault(o => (string)text.GetValue(o) == key.Translate(Demand(map)).Resolve());
+            if (pick?.link != null)
+            {
+                TaiLog.Lab("checkpoint window, next page: " + pick.link.text.Resolve().Replace("\n", " ") + " | " + string.Join(" / ", pick.link.options.Select(o => (string)text.GetValue(o))));
+                pick = a == "person" ? pick.link.options[pick.link.options.Count - 2] : pick.link.options[0];   // the last but one: the last is Back
+            }
+            if (pick?.action == null || pick.disabled) { TaiLog.Error("AI Lab (checkpoint): the window has no usable option for " + a); Refuse(map); return; }
+            pick.action();
         }
     }
-
     /// <summary>
     /// The people at the barrier: each holds his post and fires from it. They do not chase: only when half of the caravan is
     /// down do they come out for the rest. They leave the checkpoint when 45-70% of them are down (by the commander).
@@ -479,6 +491,7 @@ namespace HSKTacticalAI
             Scribe_References.Look(ref faction, "faction");
             Scribe_Values.Look(ref at, "at");
             Scribe_Values.Look(ref competence, "competence", 0.5f);
+            if (Scribe.mode == LoadSaveMode.Saving) posts.RemoveAll(x => x.Key == null || x.Key.Dead || x.Key.Destroyed);
             Scribe_Collections.Look(ref posts, "posts", LookMode.Reference, LookMode.Value, ref postPawns, ref postCells);
             if (Scribe.mode == LoadSaveMode.PostLoadInit && posts == null) posts = new Dictionary<Pawn, IntVec3>();
         }
