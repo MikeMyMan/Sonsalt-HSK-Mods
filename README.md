@@ -40,7 +40,7 @@ the game's auto-sort). Put the compatibility fixes near the end.
 
 ## HSK Tactical AI
 
-A custom raid AI for HSK (0.5 is a test release for the dev team; see the [changelog](CHANGELOG.md) for the full list).
+A custom raid AI for HSK (0.6 is a test release for the dev team; see the [changelog](CHANGELOG.md) for the full list).
 Raiders plan their attack instead of walking into your guns:
 - they read where your guns can shoot (threat map) and avoid killboxes and funnels;
 - they breach several walls at once with what they carry (launchers, explosives, tools, fire, tunnels), and a raid
@@ -74,7 +74,7 @@ Raiders plan their attack instead of walking into your guns:
   sharp spacer commander uses every tactic and walks around your traps, a dull tribal chief walks into your killbox;
   losing the leader costs the raid its edge.
 
-New in 0.5 (see the [changelog](CHANGELOG.md) for details):
+New since 0.5 (see the [changelog](CHANGELOG.md) for details):
 - **Scouts:** scout parties can call in the main raid. They size it to what they saw (3:1, or 5:1 against a fortified
   base) and cap it at 1.5x the storyteller's raid points. Driven-off scouts call nobody.
 - **Sieges:**
@@ -91,7 +91,7 @@ New in 0.5 (see the [changelog](CHANGELOG.md) for details):
 - **Faction bases defend themselves** when you attack them:
   - Defenders hold instead of charging out, and counterattack only when they are clearly stronger. They don't chase you
     across the map.
-  - Defences depend on the kind of place: camps have no emplacements but a quick kit (mines, sandbags, guard animals), outposts a few, towns a reduced set, and only
+  - Defences depend on the kind of place: camps have no emplacements but a quick kit (mines, sandbags, guard animals), outposts a few guns, towns a reduced set, and only
     cities with 15+ defenders the full set.
   - Settlements are fortified by their size and tech level: crew-served guns behind their sandbags (ballistas and
     culverins for Medieval bases, MGs and AGS from Industrial), extra mortars, traps on the approaches. Small outposts are
@@ -101,7 +101,10 @@ New in 0.5 (see the [changelog](CHANGELOG.md) for details):
   - A lost base evacuates, and may burn itself and wreck its guns first.
   - The defence state is saved with the game.
 - **Hidden traps:** enemy mines, IEDs and traps are not shown until one of your colonists spots one.
-- **Caravan ambushes:** the enemy is in position before you arrive, in eleven types from L-shaped to roadblocks with a toll.
+- **Quest and event sites:** their guards fight from cover behind mines and sandbags, and a hidden ambush there is laid out
+  around you.
+- **Caravan ambushes:** the enemy is in position before you arrive, in thirteen types from L-shaped to decoys, night
+  ambushes and roadblocks with a toll.
   A good scout can spot the ambush first. Raid a faction's place and it may come after your caravan on the way out.
 
 Every behaviour has a switch in the mod settings (grouped in sections, with search, per-section reset and a master
@@ -140,7 +143,7 @@ Extended.
 ## HSK Chemical Warfare
 
 Chemical warfare on PalverZ's [Custom Gas Framework](https://steamcommunity.com/sharedfiles/filedetails/?id=3784051935)
-(0.1 is a test release; balance will change). Nine weaponized gases plus a herbicide and a pesticide. Each does one
+(0.2 is a test release; balance will change). Nine weaponized gases plus a herbicide and a pesticide. Each does one
 clear job, needs the right protective gear, has its own coloured cloud, and sits on a research tier that matches how
 deadly and how advanced it is. RimWorld 1.7 only.
 

@@ -32,7 +32,19 @@ namespace HSKTacticalAI
         private static FieldInfo fAim, fSights, fCaster;
         private static StatDef aimStat;
         private static readonly Dictionary<int, int> lastMarkBy = new Dictionary<int, int>();   // spotter thingID -> tick
-        public static void ResetForGame() => lastMarkBy.Clear();
+        private static readonly Dictionary<int, (int first, int last)> watched = new Dictionary<int, (int, int)>();   // target thingID -> since when, and last marked
+        public static void ResetForGame() { lastMarkBy.Clear(); watched.Clear(); }
+
+        /// <summary>
+        /// Zeroing in (balance, 2026-12-19): the first correction is rough (40% of the spotter's aim), the full one comes after
+        /// 25 s on the same target. Who moves on or breaks the spotter's sight for 40 s starts the count again.
+        /// </summary>
+        private static float Zeroed(Thing target, int now)
+        {
+            if (!watched.TryGetValue(target.thingIDNumber, out var w) || now - w.last > 2400) w = (now, now);
+            watched[target.thingIDNumber] = (w.first, now);
+            return Mathf.Lerp(0.4f, 1f, (now - w.first) / 1500f);
+        }
 
         internal static bool Resolve()
         {
@@ -97,7 +109,7 @@ namespace HSKTacticalAI
             {
                 Thing m = ThingMaker.MakeThing(markerDef);
                 // a Medieval spotter (no optics, flags and shouting) gives half the aim of an Industrial or Spacer one
-                fAim.SetValue(m, (aimStat != null ? spotter.GetStatValue(aimStat) : 1f) * (tech <= TechLevel.Medieval ? 0.5f : 1f));
+                fAim.SetValue(m, (aimStat != null ? spotter.GetStatValue(aimStat) : 1f) * (tech <= TechLevel.Medieval ? 0.5f : 1f) * Zeroed(target, now));
                 fSights?.SetValue(m, 1f);
                 fCaster?.SetValue(m, spotter);
                 GenSpawn.Spawn(m, target.Position, target.Map);

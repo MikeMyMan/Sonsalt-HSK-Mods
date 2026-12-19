@@ -1,5 +1,39 @@
 # Changelog
 
+## Unreleased: HSK Tactical AI 0.6.0
+
+- **Nearly empty enemy groups are filled.** Pirates and wasters sometimes sent one person or nobody although they had
+  the strength for a whole group. HSK marks the cheapest pirate as a leader, a group may have only one leader, and the
+  price limit for the group shut out everybody else. Such a group is now picked again so that it uses its points. This
+  applies to raids, bases, sites and ambushes, so some of them are now bigger than before. (Setting)
+- **Quest and event sites defend themselves.** Guards placed by quests, events and other mods now fight from cover, fall
+  back when they are losing, and have a camp's mines, sandbags and guard animals. (Setting)
+- **Ambushes at quest and event sites** are laid out like caravan ambushes: the enemy waits in cover around you instead
+  of appearing and charging. Your best scout may spot it first. Ambushes by animals or mechanoids, and groups that come
+  from the map edge, are unchanged. (Setting)
+- **New ambush types:**
+  - **Decoy:** a few of them stand in the open ahead as bait. The others come out of cover on your flank and behind you
+    when you take the bait, shoot it down, or wait too long.
+  - **Night:** only in the dark. They creep up on three sides, rush you early and leave at dawn.
+- **Ambushers with hand weapons rush you.** They used to wait at their posts while they were shot.
+- **Gas sieges (with HSK Chemical Warfare):** some sieges bring one kind of gas shell, mostly wasters. Usually it is
+  barbsmoke, slumbercloud or dreadspore, rarely deathbreath. A third of their HE shells is replaced, they fire gas only
+  at people and not near their own, and a letter warns you. (Settings)
+- **Balance of faction bases:**
+  - Towns keep at most 2 of the game's turrets (3 with 12 or more defenders) and 1 crew gun (2 with 12 or more).
+  - Cities keep 4 to 8 turrets by their number of defenders, with at most 3 crew guns.
+  - Spacer factions such as the Brotherhood get fewer guns than others.
+  - Bases use ordinary 81 mm mortars. Brotherhood bases had 155 mm howitzers and 130 mm missile launchers, which killed
+    a squad on its way in. One howitzer is left for cities with 20 or more defenders. Anti-tank launchers are gone from
+    the gun posts.
+- **Enemy spotters zero in.** The first mark on a target gives 40% of the spotter's aim and the full aim comes after 25
+  seconds. Moving out of sight for 40 seconds starts it again.
+- **Bases built by other mods:** settlements built with the layout tool of Vanilla Expanded Framework (KCSG) get the
+  defences of their size without anything in the layout being moved or removed. Bases of Realistic Bases (HSK 1.7) run
+  their own garrison and are left alone.
+- **AI Lab:** checks for site guards, site ambushes and Raid Extension's surprise attacks; timers for base defence,
+  traps, spotting and ambushes.
+
 ## 1.11.1 (2026-12-19): HSK Chemical Warfare 0.2.1
 
 - **HSK Chemical Warfare 0.2.1 (fix):** version 0.2.0 could stop the game from loading, after which RimWorld reset the

@@ -89,8 +89,14 @@ namespace HSKTacticalAI
             float worth = n / 8f + wealth / 10000f + rect.Area / 3200f;
             bool bare = kind == Kind.Outpost && worth < 1f && Rand.Chance(1f - worth);
             int stripped = 0;
-            int gunCap = kind == Kind.City ? Mathf.RoundToInt(4 * s.fortifyScale) : kind == Kind.Town ? 2 : (kind == Kind.Outpost && n >= 4 ? 1 : 0);
-            int mortarCap = kind == Kind.City ? Mathf.FloorToInt(3 * s.fortifyScale) : kind == Kind.Town ? 1 : 0;
+            // Lab, 2026-12-19: towns of 6-9 defenders beat ten well-armed colonists every time, nearly all of it by their turrets.
+            // A second crew gun and more turrets only with the people to go with them; Spacer bases (Brotherhood), whose
+            // people and guns are better one for one, get fewer guns
+            bool spacer = tech >= TechLevel.Spacer;
+            int turretCap = kind == Kind.City ? Mathf.Clamp(Mathf.RoundToInt(n / 3f * s.fortifyScale), 4, 8) : n >= 12 ? 3 : 2;
+            if (spacer) turretCap = kind == Kind.City ? Math.Max(3, turretCap - 2) : Math.Max(1, turretCap - 1);
+            int gunCap = kind == Kind.City ? Mathf.RoundToInt((spacer ? 2 : 3) * s.fortifyScale) : kind == Kind.Town ? (n >= 12 && !spacer ? 2 : 1) : (kind == Kind.Outpost && n >= 4 ? 1 : 0);
+            int mortarCap = kind == Kind.City ? Mathf.FloorToInt((spacer ? 1 : 2) * s.fortifyScale) : kind == Kind.Town ? 1 : 0;
             int trapCap = kind == Kind.City ? Mathf.RoundToInt(30 * s.fortifyScale) : kind == Kind.Town ? 15 : 8;
             int campKit = 0;
             if (foreign)
@@ -119,7 +125,8 @@ namespace HSKTacticalAI
                 // vanilla's own edge defence (mini turrets, manned mortars) is cut down to the kind of place first: an
                 // outpost keeps at most 2 turrets and no mortar, a town at most 4 turrets and 1 mortar; a city keeps all
                 if (kind == Kind.Outpost) stripped = LimitVanilla(map, rect, f, 2, 0);
-                else if (kind == Kind.Town) stripped = LimitVanilla(map, rect, f, 4, 1);
+                else if (kind == Kind.Town) stripped = LimitVanilla(map, rect, f, turretCap, 1);
+                else stripped = LimitVanilla(map, rect, f, turretCap, spacer ? 1 : 2);
                 if (gunCap > 0 && tech >= TechLevel.Medieval && n >= Math.Min(s.fortifyMinDefendersForGuns, kind == Kind.Outpost ? 4 : s.fortifyMinDefendersForGuns))
                     guns = PlaceGuns(map, rect, f, defenders, Mathf.Clamp(Mathf.CeilToInt(s.fortifyScale * n / Mathf.Max(1f, s.fortifyPawnsPerGun)), 1, gunCap));
                 // a town's mortar cap counts vanilla's mortar too
@@ -312,7 +319,8 @@ namespace HSKTacticalAI
 
         private static int PlaceGuns(Map map, CellRect rect, Faction f, List<Pawn> defenders, int want)
         {
-            var candidates = CrewWeapons.BaseCandidatesFor(f.def.techLevel);
+            // no anti-tank launchers (TOW and the like): their HEAT rounds take a man out of the approach with every shot
+            var candidates = CrewWeapons.BaseCandidatesFor(f.def.techLevel).Where(d => d.defName.IndexOf("TOW", StringComparison.Ordinal) < 0 && d.defName.IndexOf("SPG", StringComparison.Ordinal) < 0 && d.defName.IndexOf("Missile", StringComparison.OrdinalIgnoreCase) < 0).ToList();
             if (candidates.Count == 0) return 0;
             // the middles of the four sides, just outside the walls, facing out
             var sides = new List<(IntVec3 c, Rot4 rot, IntVec3 outward)>
@@ -447,7 +455,7 @@ namespace HSKTacticalAI
             {
                 CellRect inner = rect.ContractedBy(3);
                 if (inner.Width < 6 || inner.Height < 6) break;
-                ThingDef mdef = Patch_BaseMortarTech.MortarFor(f);
+                ThingDef mdef = Patch_BaseMortarTech.MortarFor(f, heavy: i == 0 && f.def.techLevel >= TechLevel.Spacer && map.mapPawns.SpawnedPawnsInFaction(f).Count(p => p.RaceProps.Humanlike) >= 20);
                 if (mdef == null) break;
                 Rot4 rot = Rot4.North;
                 IntVec3 c = inner.Cells.InRandomOrder().FirstOrDefault(x => FootprintFree(map, mdef, x, rot));
@@ -635,10 +643,15 @@ namespace HSKTacticalAI
     public static class Patch_BaseMortarTech
     {
         /// <summary>A base mortar of the faction's top tech level it has any of (at most its own).</summary>
-        public static ThingDef MortarFor(Faction f)
+        /// <remarks>Lab, 2026-12-19: a Brotherhood town of 8 killed ten colonists before one of them had a target, with a 130 mm
+        /// missile system; others had 155 mm howitzers. A base's artillery is the ordinary mortar now; heavy: one howitzer, for a
+        /// city with 20+ defenders. Missile and rocket systems are nobody's base mortar.</remarks>
+        public static ThingDef MortarFor(Faction f, bool heavy = false)
         {
+            TechLevel limit = heavy || f.def.techLevel < TechLevel.Industrial ? f.def.techLevel : TechLevel.Industrial;
             var all = DefDatabase<ThingDef>.AllDefsListForReading.Where(d => d.category == ThingCategory.Building && d.building != null && d.building.IsMortar
-                          && d.building.buildingTags.Contains("Artillery_MannedMortar") && d.techLevel != TechLevel.Undefined && d.techLevel <= f.def.techLevel).ToList();
+                          && d.building.buildingTags.Contains("Artillery_MannedMortar") && d.techLevel != TechLevel.Undefined && d.techLevel <= limit
+                          && (d.techLevel <= TechLevel.Industrial || d.defName.IndexOf("Howitzer", StringComparison.OrdinalIgnoreCase) >= 0)).ToList();
             if (all.Count == 0) return null;
             TechLevel top = all.Max(d => d.techLevel);
             return all.Where(d => d.techLevel == top).RandomElement();

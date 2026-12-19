@@ -99,7 +99,7 @@ namespace HSKTacticalAI
             try
             {
                 var guns = __instance.lord.ownedBuildings.Select(b => b.def.building?.turretGunDef).Where(g => g != null).ToList();
-                if (guns.Count == 0 || !guns.SelectMany(g => Launchers.GunDefAmmoLinks(g)).Any(l => l.ammo == thingDef && MortarAmmo.KindOf(l.proj) == MortarAmmo.Kind.HE)) return;
+                if (guns.Count == 0 || !guns.SelectMany(g => Launchers.GunDefAmmoLinks(g)).Any(l => l.ammo == thingDef && MortarAmmo.KindOf(l.proj) != MortarAmmo.Kind.Gas)) return;
                 ThingDef shell = SiegeGas.ShellFor(__instance.lord, guns);
                 if (shell == null) return;
                 int n = count / 3;

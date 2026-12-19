@@ -103,7 +103,7 @@ namespace HSKTacticalAI
                 int bait = Mathf.Clamp(enemies.Count / 4, 1, 3);
                 hidden = enemies.OrderByDescending(p => p.equipment?.Primary?.def.Verbs?.FirstOrDefault()?.range ?? 0f).Skip(bait).ToList();   // the long guns are the bait: they shoot first
             }
-            siteFrom = site ? zone : IntVec3.Invalid;
+            siteFrom = zone; siteSky = site;
             Dictionary<Pawn, IntVec3> posts;
             try { posts = Positions(map, zone, dir, side, type, enemies); }
             finally { siteFrom = IntVec3.Invalid; }
@@ -122,7 +122,7 @@ namespace HSKTacticalAI
             int press = detected ? s.ambushPressTicks : Mathf.RoundToInt(s.ambushPressTicks * 0.5f);
             if (type == Type.Kidnap) press = Mathf.RoundToInt(press * 0.4f);
             if (blades) press = Math.Min(press, 120);
-            if (type == Type.Night) press = Mathf.RoundToInt(press * 0.35f);   // close in before they can see
+            if (type == Type.Night) press = Mathf.RoundToInt(press * 0.6f);   // close in before they can see (softened from 0.35 and 13 cells: Lab, 6 of 6 colonists down for one ambusher)
             var job = new LordJob_HSKTAI_Ambush(f, posts, competence, press, type, dir, side);
             if (hidden.Count > 0) job.Hide(hidden, (zone.ToVector3() + dir * 14f).ToIntVec3().ClampInsideMap(map));
             LordMaker.MakeNewLord(f, job, map, placed);
@@ -271,9 +271,10 @@ namespace HSKTacticalAI
             return best.normalized;
         }
 
-        // set while a site ambush is laid out: every position must be open sky and within walking reach of this cell
+        // set while an ambush is laid out: every position must be within walking reach of this cell (at a site also open sky)
         private static IntVec3 siteFrom = IntVec3.Invalid;
-        private static bool SiteOk(Map map, IntVec3 c) => !siteFrom.IsValid || (!c.Roofed(map) && !c.Fogged(map) && map.reachability.CanReach(c, siteFrom, PathEndMode.Touch, TraverseParms.For(TraverseMode.PassDoors)));
+        private static bool siteSky;
+        private static bool SiteOk(Map map, IntVec3 c) => !siteFrom.IsValid || ((!siteSky || (!c.Roofed(map) && !c.Fogged(map))) && map.reachability.CanReach(c, siteFrom, PathEndMode.Touch, TraverseParms.For(TraverseMode.PassDoors)));
 
         /// <summary>For the hidden part of a decoy: a covered free cell near its place, at least 10 cells from any of yours.</summary>
         internal static IntVec3 ComeOut(Map map, IntVec3 post, IntVec3 lookAt, HashSet<IntVec3> taken, List<Pawn> ours)
@@ -396,7 +397,7 @@ namespace HSKTacticalAI
                         else
                         {
                             float a = Mathf.Lerp(-110f, 110f, (i - n / 4 + 0.5f) / Mathf.Max(1, n - n / 4));
-                            lines.Add(z + Quaternion.AngleAxis(a, Vector3.up) * side * 13f);
+                            lines.Add(z + Quaternion.AngleAxis(a, Vector3.up) * side * 17f);
                         }
                     }
                     break;
@@ -531,7 +532,12 @@ namespace HSKTacticalAI
             if (!rushed && type != Ambush.Type.Sniper && hidden.Count == 0 && now % 30 == 0 && !paid && now - Math.Max(startTick, sprungTick) >= (Ambush.MostlyBlades(lord.ownedPawns) ? 60 : 300))
             {
                 rushed = true;
-                if (lord.CurLordToil is LordToil_HSKTAI_AmbushHold) lord.CurLordToil.UpdateAllDuties();
+                if (lord.CurLordToil is LordToil_HSKTAI_AmbushHold)
+                {
+                    lord.CurLordToil.UpdateAllDuties();
+                    // at once: a duty alone lets them finish their wandering or their meal first (Lab, night ambush)
+                    foreach (Pawn p in lord.ownedPawns.ToList()) if (p.Spawned && !p.Downed && Ambush.Blade(p)) p.jobs?.EndCurrentJob(JobCondition.InterruptForced);
+                }
             }
             if (type != Ambush.Type.Decoy || hidden.Count == 0) return;
             if (now % 30 != 0) return;
@@ -619,6 +625,7 @@ namespace HSKTacticalAI
                     if (type == Ambush.Type.Decoy) toPress.AddTrigger(new Trigger_TickCondition(() => hidden.Count == 0 && Find.TickManager.TicksGame - sprungTick >= pressTicks, 60));   // the clock runs from the trap closing
                     else toPress.AddTrigger(new Trigger_TicksPassed(pressTicks));
                     toPress.AddTrigger(new Trigger_TickCondition(() => hidden.Count == 0 && CaravanBroken(), 120));
+                    toPress.AddPostAction(new TransitionAction_EndAllJobs());
                     g.AddTransition(toPress);
                 }
                 else

@@ -387,7 +387,8 @@ namespace HSKTacticalAI
         public static bool IsSmokeRound(ThingDef proj)
         {
             var pp = proj?.projectile;
-            return pp != null && (pp.damageDef?.defName == "Smoke" || pp.postExplosionGasType == GasType.BlindSmoke);
+            // HSK Chemical Warfare's shells do Smoke damage and then vent gas: gas, not smoke (2026-12-19: no siege ever picked them)
+            return pp != null && (pp.damageDef?.defName == "Smoke" || pp.postExplosionGasType == GasType.BlindSmoke) && !IsGasProjectile(proj);
         }
 
         public static bool IsEmpRound(ThingDef proj) => proj?.projectile?.damageDef == DamageDefOf.EMP;
