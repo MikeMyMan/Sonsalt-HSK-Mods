@@ -149,16 +149,20 @@ namespace HSKTacticalAI
         private static void Reinforce(Map map, Lord lord, BaseState st, List<Pawn> attackers)
         {
             var s = TacticalAIMod.Settings;
-            st.calls++;
-            st.lastCall = Find.TickManager.TicksGame;
+            st.lastCall = Find.TickManager.TicksGame;   // the call itself is counted when they arrive
             float points = Mathf.Max(250f, st.startScore * s.defenceReinforceShare * 10f);
             var parms = new PawnGroupMakerParms { groupKind = PawnGroupKindDefOf.Combat, faction = lord.faction, points = points, tile = map.Tile, inhabitants = true };
-            List<Pawn> pawns;
-            try { pawns = PawnGroupMakerUtility.GeneratePawns(parms).ToList(); }
-            catch (Exception e) { TaiLog.Caught("DefenceLayers.Reinforce (generate)", e); return; }
             int cap = Mathf.Max(2, Mathf.RoundToInt(st.startCount * s.defenceReinforceShare));
-            foreach (Pawn extra in pawns.Skip(cap).ToList()) { pawns.Remove(extra); Find.WorldPawns.PassToWorld(extra, RimWorld.Planet.PawnDiscardDecideMode.Discard); }
-            if (pawns.Count == 0) return;
+            GroupTrickle.Begin(map, parms, cap, () => !st.evacuated && map.lordManager.lords.Contains(lord), pawns => Arrive(map, lord, st, pawns), "base reinforcements");
+        }
+
+        private static void Arrive(Map map, Lord lord, BaseState st, List<Pawn> pawns)
+        {
+            var s = TacticalAIMod.Settings;
+            st.calls++;
+            var attackers = map.mapPawns.SpawnedPawnsInFaction(Faction.OfPlayer).Where(p => !p.Downed && !p.Dead).ToList();
+            if (attackers.Count == 0) attackers = map.mapPawns.SpawnedPawnsInFaction(Faction.OfPlayer).ToList();
+            if (attackers.Count == 0) { foreach (Pawn p in pawns) Find.WorldPawns.PassToWorld(p, RimWorld.Planet.PawnDiscardDecideMode.Discard); return; }
             Vector3 threat = Vector3.zero;
             foreach (Pawn a in attackers) threat += a.Position.ToVector3();
             threat /= attackers.Count;

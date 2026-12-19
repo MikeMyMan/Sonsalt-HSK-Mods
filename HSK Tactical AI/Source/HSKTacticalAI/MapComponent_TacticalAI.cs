@@ -22,6 +22,7 @@ namespace HSKTacticalAI
         {
             if (!TacticalAIMod.Settings.enabled) return;   // master switch: nothing of ours runs
             Adaptive.Tick();
+            GroupTrickle.Tick(map);
             long t = Perf.Start();
             Threat.Tick();
             Perf.Stop("tick.threatMap", t);

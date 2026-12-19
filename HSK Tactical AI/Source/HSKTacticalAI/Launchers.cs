@@ -89,7 +89,7 @@ namespace HSKTacticalAI
         /// <summary>The raider's plan wants no gas from this verb: no enclosed, roofed room to gas (gas in the open drifts off).</summary>
         public static bool HoldGas(Pawn p, Verb v)
         {
-            if (p?.Faction == null || !p.Spawned || p.Map == null || !p.Map.IsPlayerHome || !p.Faction.HostileTo(Faction.OfPlayer)) return false;
+            if (p?.Faction == null || p.Faction.IsPlayer || !p.Spawned || p.Map == null || !p.Map.IsPlayerHome || !p.Faction.HostileTo(Faction.OfPlayer)) return false;
             // every hostile raider on the colony map, also sieges and other lords without a plan of ours: gas only for a gas
             // raid against an enclosed room
             AssaultPlan plan = AssaultPlanner.PlanOf(p);

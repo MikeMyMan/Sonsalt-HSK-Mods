@@ -34,6 +34,7 @@ namespace HSKTacticalAI
 
         private static bool Applies(Lord lord)
         {
+            if (lord == null || !DefenceLords.MayCharge(lord)) return false;   // every lord of the map asks, several times a tick
             var s = TacticalAIMod.Settings;
             return s != null && s.defenceHold && lord?.faction != null && DefenceLords.MayCharge(lord) && lord.CurLordToil is LordToil_DefendBase
                    && lord.Map != null && lord.faction.HostileTo(Faction.OfPlayer)   // DefendBase is only a base or site defending its own ground (the Lab builds one on its home map)

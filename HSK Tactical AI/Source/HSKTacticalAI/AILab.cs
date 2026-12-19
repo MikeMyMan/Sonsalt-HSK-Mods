@@ -96,6 +96,7 @@ namespace HSKTacticalAI
         public float attackRatio = 3f;   // raiders per defender (playtest: "the attack ratio should be about 3 to 1"); 0 = keep `defenders`
         public string defenderSizing = "attackRatio";   // attackRatio: defenders = raid / attackRatio (as before) | colony: colonyDefenders colonists and turrets, whatever the raid
         public int colonyDefenders = 8;   // colony sizing: this many colonists
+        public bool profileHooks;            // performance review: time every patch of the mod (PerfHooks)
         public string ambushType = "";     // caravanambush: LShaped, Linear, IED, Minefield (empty: the faction picks)
         public string ambushDetected = "";
         public string ambushToll = "";     // caravanambush, toll type: pay / refuse (empty: refuse) // caravanambush: yes / no (empty: the scout rolls)
@@ -423,12 +424,13 @@ namespace HSKTacticalAI
                         // arrival tests: the threat map must have read the defence before the raid is sent (max 50 s)
                         if (!string.IsNullOrEmpty(TacticalAIMod.Settings.arrivalOverride) && now - stateTick < 3000
                             && (MapComponent_TacticalAI.For(map)?.Threat?.CompletedCycles ?? 0) == 0) return;
+                        Perf.On = true; if (AILab.Config.profileHooks) PerfHooks.Attach();   // before the raid: its planning is the longest single step
                         SpawnRaid();
                         state = raiders.Count > 0 ? State.Running : State.Done;
                         if (raiders.Count == 0) { outcome = "noRaid"; WriteResults(); }
                         raidStartTick = now;
                         LabDefenders.Init(map, center, defenders);
-                        realTime.Restart(); Perf.On = true;
+                        realTime.Restart();
                         break;
                     case State.Running:
                         RunTick(now);
@@ -954,7 +956,7 @@ namespace HSKTacticalAI
         }
 
         /// <summary>AI variant for A/B tests: overrides TacticalAISettings fields by name for this run (not saved).</summary>
-        internal static void ApplyVariantStatic(LabConfig cfg) { new GameComponent_AILab(Current.Game).ApplyVariant(cfg); Perf.On = true; }
+        internal static void ApplyVariantStatic(LabConfig cfg) { new GameComponent_AILab(Current.Game).ApplyVariant(cfg); Perf.On = true; if (cfg.profileHooks) PerfHooks.Attach(); }
         private void ApplyVariant(LabConfig cfg)
         {
             AILab.SnapshotOrRestoreSettings();   // a batch: each run starts from the settings the first one found
@@ -2479,6 +2481,7 @@ namespace HSKTacticalAI
                 ["meanExposurePerRaiderTick"] = raiderTicksAlive > 0 ? Math.Round(exposureSum / raiderTicksAlive, 3) : 0,
                 ["aiMsPerTick"] = ticksRun > 0 ? Math.Round(Perf.TotalMs / ticksRun, 4) : 0,
                 ["perfBreakdown"] = Perf.Report(ticksRun),
+                ["gameMsPerTick"] = Perf.PerCall(Perf.GameTick), ["gameMaxTickMs"] = Perf.Max(Perf.GameTick), ["slowTicks"] = Perf.Slow, ["shotChecks"] = Targeting.ShotChecks, ["shotChecksSkipped"] = Targeting.ShotSkips, ["quickSuppression"] = Patch_RealSuppression.QuickAdds, ["routesReused"] = ThreatPathing.OnceHits, ["groupsTrickled"] = GroupTrickle.Groups, ["groupsDropped"] = GroupTrickle.Dropped, ["drawBench"] = PerfHooks.DrawBench(map), ["pawnsOnMap"] = map?.mapPawns.AllPawnsSpawnedCount ?? 0,
                 ["threatMsPerTickMean"] = ticksRun > 0 ? Math.Round(threatMsSum / ticksRun, 4) : 0,
                 ["threatMsPerTickMax"] = Math.Round(threatMsMax, 3),
                 ["threatCycles"] = tm?.CompletedCycles ?? 0,

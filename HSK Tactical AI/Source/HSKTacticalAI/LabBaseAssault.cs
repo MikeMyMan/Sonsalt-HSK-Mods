@@ -438,6 +438,7 @@ namespace HSKTacticalAI
             foreach (var kv in LabMortarAim.Result()) r[kv.Key] = kv.Value;
             r["groupsFilled"] = Patch_GroupFill.Refilled; r["groupFillWhy"] = Patch_GroupFill.LastWhy;
             Perf.AddTo(r, Find.TickManager.TicksGame - startTick);
+            r["drawBench"] = PerfHooks.DrawBench(map); r["quickSuppression"] = Patch_RealSuppression.QuickAdds; r["groupsTrickled"] = GroupTrickle.Groups; r["groupsDropped"] = GroupTrickle.Dropped; r["pawnsOnMap"] = map.mapPawns.AllPawnsSpawnedCount;
             Directory.CreateDirectory(cfg.outDir);
             string path = Path.Combine(cfg.outDir, cfg.runId + ".json");
 #if RW16

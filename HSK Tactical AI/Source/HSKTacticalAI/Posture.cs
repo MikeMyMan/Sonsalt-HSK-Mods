@@ -57,6 +57,7 @@ namespace HSKTacticalAI
                     int state = Suppression.State(p);
                     bool suppressed = state >= 1;
                     if (suppressed) lastSuppressed[p] = now;
+                    if (!isProne && state < 2 && Suppression.Level(p) < s.proneSuppressionLevel) continue;   // neither down nor about to drop: the enemy search below is for nothing
                     Pawn enemy = ShieldWall.NearestEnemy(p, 60f);
                     bool exempt = plan.phase == PlanPhase.Withdraw || ShieldWall.IsBearer(plan, p)
                                   || p.CurJobDef == TAI_DefOf.HSKTAI_PlantBreachCharge
@@ -88,6 +89,7 @@ namespace HSKTacticalAI
                     if (p.Downed || !s.posture) { if (isProne) Stand(p); continue; }
                     int state = Suppression.State(p);
                     if (state >= 1) lastSuppressed[p] = now;
+                    if (!isProne && state < 2 && Suppression.Level(p) < s.proneSuppressionLevel) continue;   // neither down nor about to drop: the enemy search below is for nothing
                     Pawn enemy = ShieldWall.NearestEnemy(p, 60f);
                     bool exempt = enemy != null && enemy.Position.DistanceTo(p.Position) <= 6f;
                     if (isProne)

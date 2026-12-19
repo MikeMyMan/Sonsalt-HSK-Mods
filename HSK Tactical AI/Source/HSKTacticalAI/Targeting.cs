@@ -26,16 +26,66 @@ namespace HSKTacticalAI
             if (!s.focusFire || !Competence.Knows(plan, Doctrine.FocusFire)) return score + Suppression.State(d) * 15f;   // concentrated fire takes a command that directs it
             score -= (1f - (d.health?.summaryHealth?.SummaryHealthPercent ?? 1f)) * 30f;
             if (Dangerous(d)) score -= 25f;
-            int focus = 0;
-            foreach (var m in plan.members)
-            {
-                if (m == shooter || !m.Spawned || m.Downed) continue;
-                if (m.CurJob != null && m.CurJob.targetA.Thing == d && (m.CurJobDef == JobDefOf.AttackStatic || m.CurJobDef == JobDefOf.AttackMelee)) focus++;
-                if (focus >= 3) break;
-            }
-            score -= focus * 8f;
+            int focus = FocusOn(plan, d);
+            if (focus > 0 && Attacks(shooter, d)) focus--;   // his own order does not count
+            score -= Mathf.Min(3, focus) * 8f;
             score += Suppression.State(d) * 15f;
             return score;
+        }
+
+        private static bool Attacks(Pawn m, Pawn d) => m.CurJob != null && m.CurJob.targetA.Thing == d && (m.CurJobDef == JobDefOf.AttackStatic || m.CurJobDef == JobDefOf.AttackMelee);
+
+        // how many of the raid are shooting at each defender, counted once per tick and plan (was: every member, for every
+        // defender, for every shooter)
+        private static readonly Dictionary<Thing, int> focusOn = new Dictionary<Thing, int>();
+        private static int focusTick = -1, focusPlan = -1;
+        private static int FocusOn(AssaultPlan plan, Pawn d)
+        {
+            int now = Find.TickManager.TicksGame;
+            if (now != focusTick || plan.lordId != focusPlan)
+            {
+                focusTick = now; focusPlan = plan.lordId;
+                focusOn.Clear();
+                foreach (var m in plan.members)
+                {
+                    if (!m.Spawned || m.Downed || m.CurJob == null || !(m.CurJob.targetA.Thing is Pawn t) || !Attacks(m, t)) continue;
+                    focusOn.TryGetValue(t, out int n);
+                    focusOn[t] = n + 1;
+                }
+            }
+            return focusOn.TryGetValue(d, out int c) ? c : 0;
+        }
+
+        /// <summary>
+        /// The defender with the lowest score that the shot check passes. The scores are cheap and the shot check is not (CE:
+        /// up to 0.1 ms each), so it runs in the order of the scores and stops at the first that passes: same choice, fewer checks.
+        /// </summary>
+        public static Pawn FirstHit(List<Pawn> defs, System.Func<Pawn, bool> inReach, System.Func<Pawn, float> score, System.Func<Pawn, bool> canHit)
+        {
+            var c = new List<(Pawn d, float s, int i)>(defs.Count);
+            for (int i = 0; i < defs.Count; i++) if (inReach(defs[i])) c.Add((defs[i], score(defs[i]), i));
+            c.Sort((a, b) => a.s != b.s ? a.s.CompareTo(b.s) : a.i.CompareTo(b.i));
+            foreach (var x in c) if (canHit(x.d)) return x.d;
+            return null;
+        }
+
+        // "no shot from this cell at that cell with this gun", kept for a second: raiders who hold a position ask again and again.
+        // Only the misses are kept - a shot that was clear is always checked again before it is ordered
+        private static readonly Dictionary<(int map, int from, int to, int gun), int> noShot = new Dictionary<(int, int, int, int), int>();
+        public static int ShotChecks, ShotSkips;
+        internal static void ResetForGame() { noShot.Clear(); focusOn.Clear(); focusTick = focusPlan = -1; }
+
+        public static bool CanHit(Pawn shooter, Pawn d, Verb v)
+        {
+            Map map = shooter.Map;
+            int now = Find.TickManager.TicksGame;
+            var key = (map.uniqueID, map.cellIndices.CellToIndex(shooter.Position), map.cellIndices.CellToIndex(d.Position), v.EquipmentSource?.def.shortHash ?? 0);
+            if (noShot.TryGetValue(key, out int t) && now - t >= 0 && now - t < 60) { ShotSkips++; return false; }
+            ShotChecks++;
+            if (v.CanHitTargetFrom(shooter.Position, d)) return true;
+            if (noShot.Count > 4000) noShot.Clear();
+            noShot[key] = now;
+            return false;
         }
 
         public static bool Dangerous(Pawn d)
@@ -50,16 +100,7 @@ namespace HSKTacticalAI
         /// <summary>The best defender this pawn can hit from where it stands (null if none).</summary>
         public static Pawn Best(Pawn shooter, AssaultPlan plan, Verb v, float radius = 60f)
         {
-            Pawn best = null;
-            float bs = float.MaxValue;
-            foreach (var d in Suppression.Defenders(shooter.Map, plan.objective, radius))
-            {
-                float dist = d.Position.DistanceTo(shooter.Position);
-                if (dist > v.verbProps.range || !v.CanHitTarget(d)) continue;
-                float sc = Score(shooter, d, plan);
-                if (sc < bs) { bs = sc; best = d; }
-            }
-            return best;
+            return FirstHit(Suppression.Defenders(shooter.Map, plan.objective, radius), d => d.Position.DistanceTo(shooter.Position) <= v.verbProps.range, d => Score(shooter, d, plan), d => CanHit(shooter, d, v));
         }
     }
 
