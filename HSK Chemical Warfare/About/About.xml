@@ -3,7 +3,7 @@
   <name>HSK Chemical Warfare</name>
   <author>Sonsalt</author>
   <packageId>sonsalt.hsk.chemicalwarfare</packageId>
-  <modVersion>0.1.0</modVersion>
+  <modVersion>0.2.0</modVersion>
   <supportedVersions>
     <li>1.7</li>
   </supportedVersions>
@@ -38,7 +38,7 @@
     <li>CETeam.CombatExtended</li>
     <li>PalverZ.CustomGasFramework</li>
   </loadAfter>
-  <description>HSK Chemical Warfare (0.1, test release): chemical warfare for RimWorld 1.7, built on PalverZ's Custom Gas Framework: nine weaponized gases and two farm chemicals, built around RimWorld's own systems: capacities, mental states, apparel, factions and the map grid. Standalone; replaces PalverZ's Gas Pack.
+  <description>HSK Chemical Warfare (0.2, test release): chemical warfare for RimWorld 1.7, built on PalverZ's Custom Gas Framework: nine weaponized gases and two farm chemicals, built around RimWorld's own systems: capacities, mental states, apparel, factions and the map grid. Standalone; replaces PalverZ's Gas Pack.
 
 - Deathbreath Fog: downs in about 2 seconds, kills in about 5. Survivors keep brain or heart scarring, and past 3 seconds the poison keeps killing for hours unless a doctor treats it.
 - Hexvein Mist: nerve collapse for every living creature, mechanoids excepted. Soaks through skin, so a mask alone only slows it. Survivors of convulsions keep nerve damage.
@@ -57,6 +57,8 @@ New farm chemicals:
 Protection follows how a gas gets in: a gas mask stops anything breathed, a chemical suit stops skin agents, and acid needs both.
 
 Every gas comes as a canister, gas trap, vent and mortar shell. With Combat Extended you also get hand grenades, 40x46mm grenades and 81mm mortar shells. Each gas sits on a research tier that matches its lethality and complexity.
+
+Ingredients follow the same ladder: the deadlier a gas, the more expensive and rarer its precursors. Farm chemicals and the mild gases use chemfuel and HSK's basic chemistry (chlorine, sulfur, lye, isopropyl alcohol); slumbercloud needs industrial medicine; hexvein and deathbreath need white phosphorus and venom glands from venomous animals, deathbreath also ammonia and advanced medicine; the nanite swarms need spacer components, and cypherphage a mechanoid signal chip.
 
 Switching from PalverZ's Gas Pack: remove the Gas Pack and add this mod. It uses the Gas Pack's item names, so canisters, traps, vents, shells and implants already in your colony carry over as the new gases. Don't run both.</description>
 </ModMetaData>

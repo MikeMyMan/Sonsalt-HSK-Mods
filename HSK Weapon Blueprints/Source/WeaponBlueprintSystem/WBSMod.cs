@@ -6,7 +6,7 @@ namespace WeaponBlueprints
 {
     public class WBSMod : Mod
     {
-        public const string Version = "0.1.0";
+        public const string Version = "0.1.2";
         public const string HarmonyId = "sonsalt.hsk.weaponblueprints";
         public static WBSSettings Settings;
         public static Harmony Harmony;

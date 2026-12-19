@@ -42,9 +42,15 @@ def color(c):
     return f"({c[0]:.2f}, {c[1]:.2f}, {c[2]:.2f})"
 
 
+# Ingredients that come from a DLC: MayRequire drops them from the cost list when that DLC is off.
+MAY_REQUIRE = {"SignalChip": "Ludeon.RimWorld.Biotech", "PowerfocusChip": "Ludeon.RimWorld.Biotech",
+               "NanostructuringChip": "Ludeon.RimWorld.Biotech"}
+
+
 def costs(d, indent):
     pad = " " * indent
-    return "\n".join(f"{pad}<{k}>{v}</{k}>" for k, v in d.items())
+    return "\n".join(f"{pad}<{k}" + (f' MayRequire="{MAY_REQUIRE[k]}"' if k in MAY_REQUIRE else "") + f">{v}</{k}>"
+                     for k, v in d.items())
 
 
 def ingredients(d, indent):

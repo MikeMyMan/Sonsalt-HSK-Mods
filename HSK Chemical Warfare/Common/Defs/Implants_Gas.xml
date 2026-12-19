@@ -38,7 +38,7 @@
       <color>(0.82, 0.42, 0.12)</color>
     </graphicData>
     <statBases>
-      <MarketValue>650</MarketValue>
+      <MarketValue>940</MarketValue>
       <WorkToMake>8000</WorkToMake>
     </statBases>
     <costList>
@@ -129,7 +129,7 @@
       <color>(0.92, 0.84, 0.12)</color>
     </graphicData>
     <statBases>
-      <MarketValue>700</MarketValue>
+      <MarketValue>910</MarketValue>
       <WorkToMake>8000</WorkToMake>
     </statBases>
     <costList>
@@ -220,7 +220,7 @@
       <color>(0.50, 0.85, 0.15)</color>
     </graphicData>
     <statBases>
-      <MarketValue>1200</MarketValue>
+      <MarketValue>2510</MarketValue>
       <WorkToMake>8000</WorkToMake>
     </statBases>
     <costList>
