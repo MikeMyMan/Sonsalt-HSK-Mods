@@ -230,6 +230,7 @@ namespace HSKTacticalAI
                     Pawn p = PawnGenerator.GeneratePawn(new PawnGenerationRequest(PawnKindDefOf.Colonist, Faction.OfPlayer, mustBeCapableOfViolence: true));
                     GenSpawn.Spawn(p, CellFinder.RandomClosewalkCellNear((at.ToVector3() + Vector3.right * 45f).ToIntVec3().ClampInsideMap(m), m, 6), m);
                 }
+                decoyMap = m;
                 int posts = DefencePosts.Assigned;
                 DefencePosts.Tick(m);
                 Check(what + ": posts", DefencePosts.Assigned > posts, (DefencePosts.Assigned - posts) + " sent to posts | " + DefencePosts.LastWhy);
@@ -237,8 +238,23 @@ namespace HSKTacticalAI
             }
         }
 
+        private static Map decoyMap;
+        /// <summary>A decoy still waiting when the game is saved: the men behind the bait are only in its lord then.</summary>
+        private static void WaitingDecoy()
+        {
+            Map m = decoyMap;
+            Pawn near = Ours(m).First();
+            var pawns = PawnGroupMakerUtility.GeneratePawns(new PawnGroupMakerParms { groupKind = PawnGroupKindDefOf.Combat, faction = Enemy, points = 2000f, tile = m.Tile, generateFightersOnly = true }).ToList();
+            Ambush.Setup(m, pawns, Enemy, near.Position, Ambush.Type.Decoy, false);
+            int hidden = m.lordManager.lords.Select(l => l.LordJob).OfType<LordJob_HSKTAI_Ambush>().Sum(j => j.HiddenCount);
+            Check("decoy waiting", hidden > 0, hidden + " of " + pawns.Count + " hidden | " + Ambush.LastWhy);
+        }
+
+        private static string Hidden() => string.Join("; ", Find.Maps.SelectMany(m => m.lordManager.lords).Select(l => l.LordJob).OfType<LordJob_HSKTAI_Ambush>().Where(j => j.HiddenCount > 0).Select(j => j.HiddenState));
+
         private static void Attack()
         {
+            if (decoyMap != null) WaitingDecoy();
             var settlement = (Settlement)WorldObjectMaker.MakeWorldObject(WorldObjectDefOf.Settlement);
             settlement.SetFaction(Enemy);
             settlement.Tile = NearTile();
@@ -263,7 +279,7 @@ namespace HSKTacticalAI
                
                 + " calls " + s.calls + " contact " + s.contactTick + " keep " + s.keep + " evac " + s.evacuated);
             var gr = GameComponent_Revenge.Instance.grudges.Select(g => g.faction?.loadID + " tile " + g.tile + " kills " + g.kills + " " + g.kind);
-            return "defence [" + string.Join("; ", st) + "] grudges [" + string.Join("; ", gr) + "] traps found " + TrapConcealment.revealed.Count(t => t != null && !t.Destroyed);
+            return "defence [" + string.Join("; ", st) + "] grudges [" + string.Join("; ", gr) + "] traps found " + TrapConcealment.revealed.Count(t => t != null && !t.Destroyed) + " decoy [" + Hidden() + "]";
         }
 
         private static void KillAndSave()
@@ -280,6 +296,7 @@ namespace HSKTacticalAI
             if (trap != null) TrapConcealment.Reveal(trap, shooter);
             var g = GameComponent_Revenge.Instance.grudges.FirstOrDefault(x => x.faction == Enemy && x.tile == settlementTile);
             Check("grudge noted", g != null && g.kills >= 2, g == null ? "none" : g.kills + " kills at a " + g.kind);
+            Check("decoy still hidden when saving", Hidden().Length > 0, Hidden().Length > 0 ? Hidden() : "sprung already, " + Ambush.DecoysSprung);
             Check("defence state kept for the base", DefenceLayers.states.Count > 0, DefenceLayers.states.Count + " bases");
             before = State();
             result["stateBefore"] = before;

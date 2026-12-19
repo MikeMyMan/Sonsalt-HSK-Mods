@@ -519,6 +519,7 @@ namespace HSKTacticalAI
         public bool rushed;
         private const int DecoyWait = 1800;   // 30 s: by then the caravan has not taken the bait, they come anyway
         public int HiddenCount => hidden.Count;
+        internal string HiddenState => string.Join(",", hidden.Select(p => p.ThingID + " " + (p.equipment?.Primary?.def.defName ?? "-") + " post " + (posts.TryGetValue(p, out IntVec3 c) ? c.ToString() : "none")));
         public override bool ShouldExistWithoutPawns => hidden.Count > 0;
         public override bool AddFleeToil => type != Ambush.Type.Decoy;   // vanilla's panic counts the bait alone; the withdrawal below counts everyone
 
