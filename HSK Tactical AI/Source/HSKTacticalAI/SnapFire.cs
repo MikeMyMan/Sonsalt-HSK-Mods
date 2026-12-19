@@ -6,7 +6,7 @@ using Verse.AI;
 namespace HSKTacticalAI
 {
     /// <summary>
-    /// Fire on the move (Martin 2026-12-18: "the attackers ... are not really shooting"). Lab shot counter: a pirate raid's
+    /// Fire on the move (playtest 2026-12-18: "the attackers ... are not really shooting"). Lab shot counter: a pirate raid's
     /// approach fired 5 shots in 6,000 ticks - its raiders walked, waited for H-hour (HoldBack, staggered starts) or stacked
     /// for the breach with full magazines, because only the assault phase and enemies within 10 cells made them fight.
     /// Now, high in the approach duty, a raider with a defender in range (85%) and sight stops for one short burst every

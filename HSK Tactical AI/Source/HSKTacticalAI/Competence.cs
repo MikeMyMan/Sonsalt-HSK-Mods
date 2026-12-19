@@ -137,7 +137,7 @@ namespace HSKTacticalAI
         }
 
         /// <summary>
-        /// The least a faction of this tech level knows, whoever leads (Martin 2026-12-18: "different tech levels also have
+        /// The least a faction of this tech level knows, whoever leads (playtest 2026-12-18: "different tech levels also have
         /// different tactical understanding ... the spacer level should be especially advanced"; Lab tech matrix: a
         /// Brotherhood raid under an Intellectual-0 leader fell to 0.37 and walked in like a tribe). Drill and doctrine of
         /// the faction: Neolithic 0.10, Medieval 0.25, Industrial 0.40, Spacer 0.70, Ultra and up 0.80 (by the tech ceiling).

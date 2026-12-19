@@ -11,7 +11,7 @@ using Verse.AI.Group;
 namespace HSKTacticalAI
 {
     /// <summary>
-    /// NPC base defence, step 2: posts and cover (Martin 2026-12-18, his screenshots: defenders standing in the open,
+    /// NPC base defence, step 2: posts and cover (playtest 2026-12-18, his screenshots: defenders standing in the open,
     /// some outside their own sandbag line).
     ///
     /// Every 250 ticks, for a hostile faction holding its base (LordToil_DefendBase) while player fighters are within 70
@@ -47,7 +47,7 @@ namespace HSKTacticalAI
         public static void ResetForGame() => baseOf.Clear();
 
         /// <summary>
-        /// A counterattack from a base stays near it (Martin's screenshot: the defenders of a base chased a squad across
+        /// A counterattack from a base stays near it (the player's screenshot: the defenders of a base chased a squad across
         /// the river, half the map away). A defender beyond defenceLeash (40) cells of his base with no enemy within 15
         /// cells is sent back to hold near it (vanilla Defend duty) - a sortie, not a hunt across the map.
         /// </summary>

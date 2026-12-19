@@ -11,7 +11,7 @@ using Verse.AI.Group;
 namespace HSKTacticalAI
 {
     /// <summary>
-    /// Enemy mortars that hit (Martin 2026-12-18: "why specifically with the mortar, the enemy is very, very inaccurate").
+    /// Enemy mortars that hit (playtest 2026-12-18: "why specifically with the mortar, the enemy is very, very inaccurate").
     ///
     /// Lab readout of CE's aim report for enemy mortars in a siege: scatter radius = distance (86-139 cells), almost all of it
     /// the indirect-fire penalty CE adds when the gun has no artillery marker on its target and the target is over 75 cells

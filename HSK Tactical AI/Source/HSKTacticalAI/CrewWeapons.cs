@@ -349,7 +349,7 @@ namespace HSKTacticalAI
                                  && plan.members.Contains(p) && p.CanReach(t.gun, PathEndMode.Touch, Danger.Deadly);
             IntVec3 at = t.gun.Position;
             Pawn who = t.Crew.Where(Able).OrderBy(p => p == t.gunner ? 0 : 1).ThenBy(p => p.Position.DistanceToSquared(at)).FirstOrDefault()
-                       ?? plan.members.Where(p => Able(p) && p.Position.DistanceTo(at) <= 40f).OrderBy(p => p.Position.DistanceToSquared(at)).FirstOrDefault();   // 15 -> 40 (Martin 2026-12-18: "they leave all of the weapons intact")
+                       ?? plan.members.Where(p => Able(p) && p.Position.DistanceTo(at) <= 40f).OrderBy(p => p.Position.DistanceToSquared(at)).FirstOrDefault();   // 15 -> 40 (playtest 2026-12-18: "they leave all of the weapons intact")
             if (who == null) { Abandon(t); return; }
             // the gun is still held (a crew member manning it): he packs it himself, or lets go first (s1_comp_off:
             // "could not reserve" when another raider was sent while the gunner still manned it)

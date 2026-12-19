@@ -16,10 +16,10 @@ RimWorld 1.7 (`1.7-super-unstable` branch). Each mod is one folder; copy the fol
 | [HSK 1.7 Compatibility Fixes](#hsk-17-compatibility-fixes) | `sonsalt.hsk.compatfixes` | 1.6, 1.7 | HSK (each fix only acts if its target mod is active) |
 
 **Status:**
-- RimWorld 1.7.4985 (Steam unstable) with HSK `1.7-super-unstable` and ~200 mods: every mod loads with zero errors.
+- RimWorld 1.7.5041 (stable) with HSK `1.7-super-unstable` and 225 mods: every mod loads with zero errors from our mods.
 - RimWorld 1.6.4871 with HSK `alpha` (1.6) and its full 163-mod list: every mod loads with zero errors from our mods.
   Tactical AI was run through the AI Lab scenarios, and Weapon Blueprints and Relation Based Trading through their test
-  harnesses.
+  harnesses. That was in October; the 1.6 build of Tactical AI 0.4.1 and later compiles but has not been started in game.
 
 - HSK Chemical Warfare: its in-game test (every gas on protected and unprotected pawns, animals, insects, mechs,
   buildings, plants and loot, every delivery method, pawns watched 24 hours after rescue) passes 288 of 288 checks on
@@ -74,7 +74,7 @@ Raiders plan their attack instead of walking into your guns:
   sharp spacer commander uses every tactic and walks around your traps, a dull tribal chief walks into your killbox;
   losing the leader costs the raid its edge.
 
-New since 0.5 (see the [changelog](CHANGELOG.md) for details):
+New in 0.5 and 0.6 (see the [changelog](CHANGELOG.md) for details):
 - **Scouts:** scout parties can call in the main raid. They size it to what they saw (3:1, or 5:1 against a fortified
   base) and cap it at 1.5x the storyteller's raid points. Driven-off scouts call nobody.
 - **Sieges:**
@@ -168,7 +168,9 @@ deadly and how advanced it is. RimWorld 1.7 only.
   and the canisters, traps, vents, shells, implants and gas clouds in your colony carry over. The two are marked
   incompatible; don't run both.
 
-Load after Custom Gas Framework, HSK and Combat Extended. Tested: see Status above.
+Load after Custom Gas Framework, HSK and Combat Extended. Vile's Materials Science and New 130mm Rocket Missiles are
+optional: with them the gases use chlorine, lye, isopropyl alcohol and white phosphorus, without them sulfur, chemfuel and
+nitre from HSK. Tested: see Status above.
 
 ## Relation Based Trading
 
@@ -289,7 +291,6 @@ the upstream mod is fixed.
 | Fix | Problem |
 |---|---|
 | ModularWeapons 2 + CE patch | hunting rifle's .338 Lapua magazine uses an ammo set HSK's CE doesn't have → 7.62x51 mm NATO |
-| HSK Watcher Content 2.5 | the two claymore mines use classes missing from the DLL (one also needs an undefined item) → removed |
 | Elldar's Patches + Vile's Biomes | smoother terraforming adds 5 terraform options Vile's Biomes removes (570 errors) → dropped with Vile's Biomes |
 
 ---

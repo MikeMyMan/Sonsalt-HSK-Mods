@@ -265,7 +265,7 @@ namespace HSKTacticalAI
         public static FactionRaidMemory Read(Faction f) => GameComponent_RaidMemory.Instance?.For(f, false);
 
         /// <summary>
-        /// Has this faction learned of the colony's turrets (Martin 2026-12-18: "the Faction AI needs to learn from previous
+        /// Has this faction learned of the colony's turrets (playtest 2026-12-18: "the Faction AI needs to learn from previous
         /// attempts. For this some units need to make it off the map")? Survivors told it (intel from escapees only), the
         /// turrets downed raiders (hitTurret, half for explosions), and the command listens (Doctrine.Memory). Without it a raid
         /// brings no anti-turret kit: no EMP grenades, no smoke/EMP launcher rounds, no HE crew gun, no breacher smoke.

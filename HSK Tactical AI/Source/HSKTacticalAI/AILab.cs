@@ -58,7 +58,7 @@ namespace HSKTacticalAI
     /// "opportunityJobs", "captureJobs", "doorJobs", "pressOnChases", "pressOnHotWays", "siegeAssaults", and
     /// "defendersCollapsed" (how many the Lab downed).
     ///
-    /// Realistic bases (Martin's colony screenshots, 2026-12-17: real bases are large, double-walled, with outworks, and
+    /// Realistic bases (the player's colony screenshots, 2026-12-17: real bases are large, double-walled, with outworks, and
     /// their colonists are at work when the raid comes):
     ///   "scenario": "castle"       a 45x45 compound: outer wall with a door in each side, inner wall 4 cells in with its
     ///                              doors offset by 8 cells (the ring corridor between the walls is a second killing ground),
@@ -116,7 +116,7 @@ namespace HSKTacticalAI
         public bool stripBreachMeans = false;  // take away the raid's own wall-breaking means before planning (breach kit tests)
         public int defenderCollapseTick = -1;  // this many ticks into the raid the defence collapses: all but defenderCollapseKeep are downed (Momentum tests)
         public int defenderCollapseKeep = 1;   // ... how many stay standing
-        // realistic bases (0.5.0, Martin's colony screenshots 2026-12-17)
+        // realistic bases (0.5.0, the player's colony screenshots 2026-12-17)
         public string defenderStart = "posts"; // posts: drafted at their firing positions from the start (as before) | work: undrafted at
                                                // work spots inside the base, drafted alertDelayTicks into the raid, then they run to their posts
         public int alertDelayTicks = 600;      // work start: ticks from the raid's arrival to the draft
@@ -144,7 +144,7 @@ namespace HSKTacticalAI
         public static bool Active => Config != null;
         public static string ConfigPath => Path.Combine(GenFilePaths.ConfigFolderPath, "HSKTacticalAI_Lab.json");
 
-        // ---------------- batches: several runs in one game launch (Martin 2026-12-18) ----------------
+        // ---------------- batches: several runs in one game launch (playtest 2026-12-18) ----------------
         // A Lab run took ~2 min, ~1.5 of it RimWorld start-up and map generation. Settings and Lab config need no restart
         // (the mod reads its settings live), only code and defs do. With HSKTacticalAI_LabBatch.json (a JSON array of Lab
         // configs) the runs follow one another in the same launch: after a run's result is written the counters are reset,
@@ -1197,7 +1197,7 @@ namespace HSKTacticalAI
             return powered;
         }
 
-        // ---------------- power room (Martin, 2026-12-17: batteries belong in buildings - rain short-circuits them in the open,
+        // ---------------- power room (playtest, 2026-12-17: batteries belong in buildings - rain short-circuits them in the open,
         // SteadyEnvironmentEffects.RollForRainFire, and flame makes a charged battery explode - and a raid should be able to cut
         // the line) ----------------
 
@@ -1352,7 +1352,7 @@ namespace HSKTacticalAI
         private int outworks;
 
         /// <summary>
-        /// Martin's castle-type colonies: a 45x45 compound, outer wall (doors in the middle of each side), inner wall 4 cells
+        /// the player's castle-type colonies: a 45x45 compound, outer wall (doors in the middle of each side), inner wall 4 cells
         /// in (doors offset 8 cells along the side, so the ring corridor between the walls has to be crossed under the inner
         /// wall's fire), a roofed house, stockpile and workshops inside, four outworks on the diagonals 28 cells out (turret
         /// behind sandbags with its battery). Posts: 2 cells inside each inner door behind sandbags, then the inner corners
@@ -1764,7 +1764,7 @@ namespace HSKTacticalAI
                 try { comp.GetType().GetMethod("ResetAmmoCount")?.Invoke(comp, new object[] { ammo }); }
                 catch (Exception e) { TaiLog.Caught("AILab.GiveCEAmmo (fill magazine)", e); }
                 // CE finds reload ammo in its inventory comp's cached ammo list, refreshed on its own schedule: ammo put
-                // straight into the pack was invisible to it, so the pawn tried to reload over and over (Martin's
+                // straight into the pack was invisible to it, so the pawn tried to reload over and over (the player's
                 // screenshot: "Reloading R3 Menstruum!" with 180 cartridges in the pack, never used)
                 try
                 {

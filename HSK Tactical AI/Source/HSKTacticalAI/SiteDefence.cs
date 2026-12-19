@@ -12,7 +12,7 @@ using Verse.AI.Group;
 namespace HSKTacticalAI
 {
     /// <summary>
-    /// Which lords count as "defending a place" (Martin 2026-12-19: quest and event sites too). Until now only
+    /// Which lords count as "defending a place" (playtest 2026-12-19: quest and event sites too). Until now only
     /// LordJob_DefendBase did - settlements, outposts, bandit and work camps. Other sites use:
     /// - LordJob_SitePawns (bandit gangs and the like): the same holding toil, then they hunt the visitors down;
     /// - LordJob_DefendPoint (guards set by quests and other mods' sites): they stand round a point and never charge.

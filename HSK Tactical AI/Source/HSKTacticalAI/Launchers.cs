@@ -382,7 +382,7 @@ namespace HSKTacticalAI
             try { if (c != null) pSelectedAmmo.SetValue(c, ammo); } catch (System.Exception caughtEx) { TaiLog.Caught("Launchers.SetSelectedAmmo", caughtEx); }
         }
 
-        // ---------------- smoke / EMP rounds against turrets (Martin 2026-12-18) ----------------
+        // ---------------- smoke / EMP rounds against turrets (playtest 2026-12-18) ----------------
 
         public static bool IsSmokeRound(ThingDef proj)
         {

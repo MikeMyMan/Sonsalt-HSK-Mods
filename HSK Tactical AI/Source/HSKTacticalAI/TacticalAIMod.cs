@@ -366,7 +366,7 @@ namespace HSKTacticalAI
         public float fortifyPawnsPerGun = 5f;
         public float fortifyPawnsPerMortar = 6f;
         public float fortifyTrapsPerPawn = 1f;
-        public float fortifyScale = 1f;            // ... everything above times this (Martin's 1.5x was meant for the scout-called raid cap)
+        public float fortifyScale = 1f;            // ... everything above times this (the player's 1.5x was meant for the scout-called raid cap)
         public int fortifyMinDefendersForGuns = 8;
         public int fortifyCityDefenders = 15;        // ... a settlement with this many defenders is a city (full defences); fewer: a town   // ... crew guns and extra mortars only in settlements with at least this many defenders
         public bool defenceScorch = true;            // ... an evacuating base may wreck its guns and set itself on fire

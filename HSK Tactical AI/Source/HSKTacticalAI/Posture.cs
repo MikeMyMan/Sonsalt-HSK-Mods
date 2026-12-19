@@ -70,7 +70,7 @@ namespace HSKTacticalAI
                     }
                     // heavy suppression: CE only hunkers at 10x a pawn's threshold, which a raider under fire almost never reaches
                     // (Lab: 7,473 suppressed ticks, 0 hunkering) - so prone from proneSuppressionLevel (3x) or hunkering
-                    // (Martin 2026-12-18: "the prone when suppressed seems to be not working")
+                    // (playtest 2026-12-18: "the prone when suppressed seems to be not working")
                     if ((state < 2 && Suppression.Level(p) < s.proneSuppressionLevel) || exempt || enemy == null) continue;
                     if (JobGiver_HSKTAI_Support.HasCover(p.Position, enemy.Position, map)) continue;   // CE crouch does it
                     p.health.AddHediff(Prone);

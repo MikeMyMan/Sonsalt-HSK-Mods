@@ -7,7 +7,7 @@ using Verse.AI;
 namespace HSKTacticalAI
 {
     /// <summary>
-    /// Hold back out of fire until the way in is open (Martin 2026-12-18: the raid bleeds at the wall; Lab cas_pirate: 13 of
+    /// Hold back out of fire until the way in is open (playtest 2026-12-18: the raid bleeds at the wall; Lab cas_pirate: 13 of
     /// 15 and 22 of 25 casualties were not the breach team but the rest of the raid, walking to or waiting at their
     /// positions 20-48 cells from the base, inside the turrets' fire, before H-hour).
     ///

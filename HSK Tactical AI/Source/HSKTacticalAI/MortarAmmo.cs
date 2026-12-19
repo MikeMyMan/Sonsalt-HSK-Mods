@@ -10,7 +10,7 @@ using Verse.AI.Group;
 namespace HSKTacticalAI
 {
     /// <summary>
-    /// The right shell for the target (Martin 2026-12-18: "it fires toxic shells for mortar - choose right ammunition for
+    /// The right shell for the target (playtest 2026-12-18: "it fires toxic shells for mortar - choose right ammunition for
     /// right target"). CE's siege supply picks shells at random from the mortar's ammo set (TurretGunUtility.TryFindRandomShellDef;
     /// Waster pirates are allowed tox), and the mortar then fires whatever lies in the camp at whatever it aims at - tox gas
     /// at a stone wall or a turret does nothing.

@@ -9,7 +9,7 @@ using Verse.AI.Group;
 namespace HSKTacticalAI
 {
     /// <summary>
-    /// Scouts call in the raid (Martin 2026-12-18: "a scout appears on a map or a small group of scouts, and when they are
+    /// Scouts call in the raid (playtest 2026-12-18: "a scout appears on a map or a small group of scouts, and when they are
     /// satisfied ... they then call in the reinforcements, which also means that if the scouts are being driven off the
     /// map quickly, the reinforcements will not come ... it will be a full raid, either a siege raid or an attack raid ...
     /// sized ... a 3-to-1 or 5-to-1 advantage").
@@ -60,7 +60,7 @@ namespace HSKTacticalAI
             bool fortified = turrets >= 2 || walled;
             float want = fortified ? s.scoutCallFortifiedRatio : s.scoutCallRatio;
             float scoutPts = Mathf.Max(60f, alive.Sum(p => p.kindDef?.combatPower ?? 50f));
-            // capped at scoutCallPointsFactor (1.5) x the storyteller's raid points for this map now (Martin 2026-12-18: "1.5x
+            // capped at scoutCallPointsFactor (1.5) x the storyteller's raid points for this map now (playtest 2026-12-18: "1.5x
             // storyteller points instead of 10,000") - the called raid can be heavier than a normal one, not unbounded
             float cap = Mathf.Max(scoutPts, StorytellerUtility.DefaultThreatPointsNow(map) * s.scoutCallPointsFactor);
             float pts = Mathf.Clamp(scoutPts * want / ratio, scoutPts, cap);

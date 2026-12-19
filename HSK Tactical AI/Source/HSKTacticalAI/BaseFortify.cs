@@ -12,7 +12,7 @@ using Verse.AI.Group;
 namespace HSKTacticalAI
 {
     /// <summary>
-    /// Fortified faction bases (Martin 2026-12-18: "use CSW weapons and keep them manned ... making the bases even more
+    /// Fortified faction bases (playtest 2026-12-18: "use CSW weapons and keep them manned ... making the bases even more
     /// elaborate and the defensive structures better, including potential uses of mines and defensive mortars, etc.
     /// Depending on the amount of defenders").
     ///
@@ -73,7 +73,7 @@ namespace HSKTacticalAI
             int n = defenders.Count;
             if (n == 0) return;
             int guns = 0, mortars = 0, traps = 0;
-            // what kind of place it is decides its defences (Martin 2026-12-18: "camps shouldn't have any emplacements.
+            // what kind of place it is decides its defences (playtest 2026-12-18: "camps shouldn't have any emplacements.
             // Outposts should have some emplacements, and only cities and large areas should have full type of defenses
             // and a lot of defenders"):
             // - camp (lumber, mining, farming, hunting work sites, bandit and other camps): none at all - vanilla's turrets go too;
@@ -119,7 +119,7 @@ namespace HSKTacticalAI
             else if (kind == Kind.Camp)
             {
                 // a camp: no emplacements (turrets, mortars go), but what a mobile camp sets up quickly - mines around it,
-                // a few sandbag arcs, guard animals - and its people (Martin 2026-12-18)
+                // a few sandbag arcs, guard animals - and its people (playtest 2026-12-18)
                 stripped = Strip(map, rect, f);
                 campKit = CampKit(map, rect.CenterCell, Mathf.Max(rect.Width, rect.Height) / 2, f, n);
             }
@@ -144,7 +144,7 @@ namespace HSKTacticalAI
             LastKind = kind.ToString();
             if (!bare && !foreign) EdgeTurretsInside(map, rect, f);
             // CE guns are generated empty: the base's guns start loaded, and every crew gun and mortar has a stack of its own
-            // ammo beside it (vanilla's manned mortar shells are often missing under CE: Martin's screenshot, mortars idle)
+            // ammo beside it (vanilla's manned mortar shells are often missing under CE: the player's screenshot, mortars idle)
             foreach (Building b in map.listerBuildings.allBuildingsNonColonist.ToList())
             {
                 if (b.Faction != f || !(b is Building_Turret tt) || !rect.ExpandedBy(10).Contains(b.Position)) continue;
@@ -251,7 +251,7 @@ namespace HSKTacticalAI
 
         /// <summary>
         /// Vanilla's edge defence sets its turrets out by the walls; some end up outside the base's sandbag ring, in the open
-        /// (Martin's screenshot: a row of turrets beyond the sandbags). An automatic turret with no sandbag of its own faction
+        /// (the player's screenshot: a row of turrets beyond the sandbags). An automatic turret with no sandbag of its own faction
         /// within 2 cells is moved to the nearest free spot just inside one of the sandbags on its side of the base.
         /// </summary>
         private static void EdgeTurretsInside(Map map, CellRect rect, Faction f)
@@ -348,7 +348,7 @@ namespace HSKTacticalAI
             foreach (var side in order)
             {
                 if (placed >= want) break;
-                // behind the base's own sandbag line on this side if it has one (Martin's screenshot: posts stood in the open
+                // behind the base's own sandbag line on this side if it has one (the player's screenshot: posts stood in the open
                 // outside the sandbags), else just outside the walls with an arc of our own
                 ThingDef def = candidates.RandomElement();
                 bool behindLine = TryBehindSandbags(map, rect, f, side.c, side.outward, def, side.rot, out IntVec3 c);
@@ -419,7 +419,7 @@ namespace HSKTacticalAI
 
         /// <summary>
         /// The whole footprint of a gun or mortar free (standable, no building, open sky) and a one-cell margin around it
-        /// with no wall or other building but sandbags, and its gunner's cell standable (Martin's screenshot: a 2x2 mortar
+        /// with no wall or other building but sandbags, and its gunner's cell standable (the player's screenshot: a 2x2 mortar
         /// placed by one cell overlapped a wall corner).
         /// </summary>
         internal static bool FootprintFree(Map map, ThingDef def, IntVec3 c, Rot4 rot)
@@ -606,7 +606,7 @@ namespace HSKTacticalAI
                     if (g != null) crewed.Add(g);
                 }
             }
-            // keep them loaded: CE guns start empty and a base's gunners do not reliably reload (Martin's screenshot: several
+            // keep them loaded: CE guns start empty and a base's gunners do not reliably reload (the player's screenshot: several
             // mortars, none firing) - a manned gun with an empty magazine is filled from its gunner's pack or a stack of its
             // ammo within 8 cells, using that ammo up
             foreach (Thing g in guns) if (crewed.Contains(g)) { if (Reload((Building_Turret)g, map)) Reloads++; }

@@ -176,7 +176,7 @@ namespace HSKTacticalAI
         internal static readonly Dictionary<(int lord, IntVec3 entry), (int start, int lastVolley)> holdAt = new Dictionary<(int, IntVec3), (int, int)>();
 
         /// <summary>
-        /// Into a killing ground? (Martin 2026-12-18: "they're making a breach and then they go inside and get slaughtered by
+        /// Into a killing ground? (playtest 2026-12-18: "they're making a breach and then they go inside and get slaughtered by
         /// the defending enemy who is well prepared"). If the cells just inside the opening lie under heavy defender fire
         /// (threat map > breachHoldFire x safeFire) the entry waits at the opening - corner fire through the gap, a frag and
         /// smoke volley through it every 600 ticks (Grenades.OrderAtOpening) - until the fire there drops, or at most

@@ -9,7 +9,7 @@ using Verse.AI.Group;
 namespace HSKTacticalAI
 {
     /// <summary>
-    /// Reinforcement waves (Martin 2026-12-18: "an initial unit attacks and if they think there is a chance reinforce their
+    /// Reinforcement waves (playtest 2026-12-18: "an initial unit attacks and if they think there is a chance reinforce their
     /// own attack with more and more units. As long as their local commander is alive. This is especially important for
     /// spacer level where they drop in").
     ///

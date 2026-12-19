@@ -11,7 +11,7 @@ using Verse.AI.Group;
 namespace HSKTacticalAI
 {
     /// <summary>
-    /// Medieval towns and cities (Martin 2026-12-19: "Look at the medieval towns and how to better defend them? In this
+    /// Medieval towns and cities (playtest 2026-12-19: "Look at the medieval towns and how to better defend them? In this
     /// case, probably walls and other things might be able to help"). In the Lab ten riflemen took them without a loss: two
     /// thirds of the defenders carry hand weapons, stood at the front sandbags and then charged across open ground.
     ///

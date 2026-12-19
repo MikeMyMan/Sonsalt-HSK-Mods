@@ -11,7 +11,7 @@ using Verse.AI.Group;
 namespace HSKTacticalAI
 {
     /// <summary>
-    /// A siege digs in while it is supplied (Martin 2026-12-18: "Once there's a good siege position established, the
+    /// A siege digs in while it is supplied (playtest 2026-12-18: "Once there's a good siege position established, the
     /// attackers should dig in as long as they have rations and means to continue fighting").
     ///
     /// Vanilla's siege (LordJob_Siege) turns into its assault on the first of: no builders, no artillery, an 8% chance each

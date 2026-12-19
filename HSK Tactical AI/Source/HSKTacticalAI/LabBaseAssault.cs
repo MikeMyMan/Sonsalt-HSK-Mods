@@ -12,7 +12,7 @@ using Verse.AI.Group;
 namespace HSKTacticalAI
 {
     /// <summary>
-    /// AI Lab scenario "assaultbase" (NPC base defence, Martin 2026-12-18: "the AI defenses when the player attacks their
+    /// AI Lab scenario "assaultbase" (NPC base defence, playtest 2026-12-18: "the AI defenses when the player attacks their
     /// bases and other outposts ... the way they react, their defense weapons and everything else"). The other way round
     /// from every other Lab scenario: a faction settlement is generated in the middle of the test map by vanilla's own base
     /// generator ("settlement" symbol - walls, rooms, edge defences with turrets and manned mortars, its defenders under
@@ -134,7 +134,7 @@ namespace HSKTacticalAI
             int size = Mathf.Clamp(cfg.baseSize, 24, 60);
             var rect = CellRect.CenteredOn(baseCenter, size / 2).ClipInsideMap(map);
             // the squad first, out at the edge, before the base is built: the quicktest colonists start near the centre, and
-            // one left there ended up inside the enemy camp (Martin 2026-12-18)
+            // one left there ended up inside the enemy camp (playtest 2026-12-18)
             // same seed, same side of the base and same squad: runs with and without a setting can be compared fight by fight
             Rand.PushState(cfg.seed * 6151 + 7);
             try { BuildSquad(cfg); } finally { Rand.PopState(); }
@@ -151,7 +151,7 @@ namespace HSKTacticalAI
                 BaseGen.symbolStack.Push("settlement", rp);
                 BaseGen.Generate();
                 // a real base map runs GenStep_Power (SettlementPower) after the settlement: generators, batteries and
-                // conduits to every power user. The Lab builds the base itself, so it runs it too (Martin: "the base
+                // conduits to every power user. The Lab builds the base itself, so it runs it too (playtest: "the base
                 // has batteries but many items no electricity").
                 new GenStep_Power().Generate(map, default(GenStepParams));
             }
@@ -223,7 +223,7 @@ namespace HSKTacticalAI
         private static void Arm(Pawn p, string tier, int index)
         {
             if (!Kit.TryGetValue(string.IsNullOrEmpty(tier) ? "industrial" : tier, out var kit)) kit = Kit["industrial"];
-            // a mixed squad of the tier's own guns (Martin: "they all have the exact same weapon ... different units should have
+            // a mixed squad of the tier's own guns (playtest: "they all have the exact same weapon ... different units should have
             // different weapons"): riflemen, a machine gunner, a marksman, a close-quarters man, in turn; the kit list is the fallback
             ThingDef gun = PickGun(tier, index) ?? kit.guns.Select(n => DefDatabase<ThingDef>.GetNamedSilentFail(n)).FirstOrDefault(d => d != null);
             if (gun != null)

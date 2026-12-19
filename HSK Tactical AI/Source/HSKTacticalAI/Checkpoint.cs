@@ -12,7 +12,7 @@ using Verse.AI.Group;
 namespace HSKTacticalAI
 {
     /// <summary>
-    /// A toll checkpoint on a road (Martin 2026-12-19: "the caravan will be on a map with a road ... in front of it is a
+    /// A toll checkpoint on a road (playtest 2026-12-19: "the caravan will be on a map with a road ... in front of it is a
     /// checkpoint with weapons and defenders that are all in defensive positions ... a prompt ... pay the toll or fight
     /// through. If they don't have enough money, they have to give up something else of value ... a pawn or something they
     /// have with them").
@@ -450,6 +450,7 @@ namespace HSKTacticalAI
         public LordJob_HSKTAI_Checkpoint() { }
         public LordJob_HSKTAI_Checkpoint(Faction f, Dictionary<Pawn, IntVec3> posts, IntVec3 at, float competence) { faction = f; this.posts = posts; this.at = at; this.competence = competence; }
         public override bool AddFleeToil => false;   // the withdrawal below
+        internal string PostState => string.Join(",", posts.Where(x => x.Key != null && !x.Key.Dead).Select(x => x.Key.ThingID + x.Value).OrderBy(x => x)) + " at " + at + " " + competence.ToString("0.00");
         public IntVec3 PostOf(Pawn p) => posts.TryGetValue(p, out IntVec3 c) ? c : at;
 
         public override StateGraph CreateGraph()

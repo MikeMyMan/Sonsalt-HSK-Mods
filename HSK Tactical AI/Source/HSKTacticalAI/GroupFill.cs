@@ -9,7 +9,7 @@ using Verse;
 namespace HSKTacticalAI
 {
     /// <summary>
-    /// Groups of nobody (Martin 2026-12-19: "find why Waster groups spawn with 0 or 1 people").
+    /// Groups of nobody (playtest 2026-12-19: "find why Waster groups spawn with 0 or 1 people").
     ///
     /// The group maker only takes pawn kinds up to a price limit that grows with the points (maxPawnCostPerTotalPointsCurve).
     /// HSK's pawns cost more than vanilla's, its pirate curves stay low (about 170 at 1500 points; they are also out of

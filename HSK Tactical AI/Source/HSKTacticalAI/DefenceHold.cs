@@ -10,7 +10,7 @@ using Verse.AI.Group;
 namespace HSKTacticalAI
 {
     /// <summary>
-    /// NPC base defence, step 1: hold instead of charging out blindly (Martin 2026-12-18, plan_defence.md).
+    /// NPC base defence, step 1: hold instead of charging out blindly (playtest 2026-12-18, plan_defence.md).
     ///
     /// Vanilla's LordJob_DefendBase sends every defender out at the attackers (LordToil_AssaultColony) on the first of:
     /// 20% of them lost, a 40% chance each time one is hurt, 3% every 2500 ticks, a timer, the player harming one of their

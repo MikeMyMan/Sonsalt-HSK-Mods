@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased: HSK Tactical AI 0.6.0
+## 1.12.0 (2026-12-19): HSK Tactical AI 0.6.0
 
 - **Nearly empty enemy groups are filled.** Pirates and wasters sometimes sent one person or nobody although they had
   the strength for a whole group. HSK marks the cheapest pirate as a leader, a group may have only one leader, and the

@@ -11,7 +11,7 @@ using Verse.AI.Group;
 namespace HSKTacticalAI
 {
     /// <summary>
-    /// HSK Chemical Warfare's 81 mm shells in enemy sieges (Martin 2026-12-19). That mod keeps them out of the game's own
+    /// HSK Chemical Warfare's 81 mm shells in enemy sieges (playtest 2026-12-19). That mod keeps them out of the game's own
     /// siege supply (spawnAsSiegeAmmo false), so no siege ever had any.
     ///
     /// Some sieges are gas sieges - wasters and other tox factions mostly (siegeGasChanceTox), others seldom

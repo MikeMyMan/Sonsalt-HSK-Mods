@@ -10,7 +10,7 @@ using Verse.AI.Group;
 namespace HSKTacticalAI
 {
     /// <summary>
-    /// NPC base defence, steps 4-6 (plan_defence.md; Martin 2026-12-18 "go"): the inner keep, alarm and reinforcements,
+    /// NPC base defence, steps 4-6 (plan_defence.md; playtest 2026-12-18 "go"): the inner keep, alarm and reinforcements,
     /// evacuation. Per hostile base lord (LordJob_DefendBase), checked every 250 ticks with DefencePosts:
     ///
     /// - Keep: once the outer line is breached (an attacker within the base's sandbag ring) or defenceKeepLoss (40%) of
@@ -196,7 +196,7 @@ namespace HSKTacticalAI
         public static int Scorched, ScorchFires, ScorchWrecked;
 
         /// <summary>
-        /// Scorched earth (Martin 2026-12-18: "destroy their own base before fleeing, so set everything on fire and then
+        /// Scorched earth (playtest 2026-12-18: "destroy their own base before fleeing, so set everything on fire and then
         /// retreating, so to not leave anything to the enemy"): the base's guns, turrets and mortars are wrecked, and fires
         /// are started in its buildings and stores - one per roofed room and stockpile area, up to 20.
         /// </summary>

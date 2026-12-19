@@ -9,7 +9,7 @@ using Verse.AI;
 namespace HSKTacticalAI
 {
     /// <summary>
-    /// AI Lab only (Martin 2026-12-18: "the attackers ... are not really shooting"): counts every burst shot per side and
+    /// AI Lab only (playtest 2026-12-18: "the attackers ... are not really shooting"): counts every burst shot per side and
     /// gives a per-pawn ammo readout (CE magazine, spare ammo in the pack, current job), so a silent fight can be traced
     /// to its cause - no ammo, our job orders, or the weapon.
     /// </summary>

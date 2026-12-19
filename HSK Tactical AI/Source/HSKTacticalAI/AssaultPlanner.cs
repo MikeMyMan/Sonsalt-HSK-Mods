@@ -607,7 +607,7 @@ namespace HSKTacticalAI
         public static int SiegesInstead, PushedOn;
 
         /// <summary>
-        /// Is the attack getting somewhere? (Martin 2026-12-18: "they are making good progress and are actually already almost
+        /// Is the attack getting somewhere? (playtest 2026-12-18: "they are making good progress and are actually already almost
         /// inside when they are pulling back and then creating the siege instead"). Any of: a breach open, a breach
         /// pushOnBreachDone (60%) of the way through its walls, pushOnDefendersDown (25%) of the defenders down, or the odds
         /// at pushOnOddsShare (0.8) of what is required. Then the raid does not fall back to a siege or withdraw because a
@@ -645,7 +645,7 @@ namespace HSKTacticalAI
         }
 
         /// <summary>
-        /// No way in (Martin 2026-12-18: "If the defenses are too strong and the raid has no means to break them or go around
+        /// No way in (playtest 2026-12-18: "If the defenses are too strong and the raid has no means to break them or go around
         /// it, they should retreat and trigger a siege instead"): every breach team lost, or no way in / beaten at the
         /// defences - a faction that can besiege falls back to a siege camp out of reach (vanilla siege: guards, artillery,
         /// then the assault) instead of leaving. Not human-wave factions, not dull commands (Doctrine.BreachFallback), not with

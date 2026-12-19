@@ -10,7 +10,7 @@ using Verse;
 namespace HSKTacticalAI
 {
     /// <summary>
-    /// AI Lab only, switched on with -Extra profileHooks (performance review, Martin 2026-12-19): times every Prefix and
+    /// AI Lab only, switched on with -Extra profileHooks (performance review, playtest 2026-12-19): times every Prefix and
     /// Postfix of the mod's own patches, so that a hook on something the game does thousands of times a tick cannot hide
     /// between the sections of Perf. The timer itself costs about a tenth of a microsecond per call: read the calls and the
     /// order, not the last digit, and compare the totals only between runs that both have it on. Hooks that run on the

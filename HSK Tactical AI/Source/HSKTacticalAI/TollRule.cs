@@ -7,7 +7,7 @@ using Verse;
 namespace HSKTacticalAI
 {
     /// <summary>
-    /// What a checkpoint or a roadblock asks for (Martin 2026-12-19: "depends on various factors, like the size of the group,
+    /// What a checkpoint or a roadblock asks for (playtest 2026-12-19: "depends on various factors, like the size of the group,
     /// the level of hostility, the wealth of the base ... and of course, the attackers themselves").
     /// A sum: what the caravan carries, its people and animals, what the colony at home is worth, and a share for each of
     /// them. Times: how hostile they are, the people of theirs you killed, how strong they are against the caravan, what they

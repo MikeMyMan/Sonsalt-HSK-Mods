@@ -13,7 +13,7 @@ using Verse.AI.Group;
 namespace HSKTacticalAI
 {
     /// <summary>
-    /// Real ambushes on caravans (Martin 2026-12-18, ailab/plan_ambush.md). Vanilla's caravan ambush makes a small map,
+    /// Real ambushes on caravans (playtest 2026-12-18, ailab/plan_ambush.md). Vanilla's caravan ambush makes a small map,
     /// puts the caravan at one spot and the enemy group at another and sends it in as a raid. Now the enemy is already in
     /// position when the map opens: a kill zone along a route through the caravan, attackers in cover by type, prepared
     /// devices, and the ambush is sprung at once.
@@ -32,7 +32,7 @@ namespace HSKTacticalAI
     /// </summary>
     public static class Ambush
     {
-        // saved by name in the ambushers' lord; Decoy and Night since 0.6.0 (Martin 2026-12-19: "as their own types")
+        // saved by name in the ambushers' lord; Decoy and Night since 0.6.0 (playtest 2026-12-19: "as their own types")
         public enum Type { LShaped, Linear, IED, Minefield, HitAndRun, Sniper, Toll, Stampede, Area, Ford, Kidnap, Decoy, Night }
         public static int Made, Detected, IedsFired, DecoysSprung;
         public static string LastWhy = "";
@@ -428,7 +428,7 @@ namespace HSKTacticalAI
                 // command charges on the route at the head of the caravan (the lead element), not on all of it - the blast breaks
                 // the caravan, it does not wipe it (Lab: 5 charges along the whole kill zone downed all 6 colonists in 16 s);
                 // a pressure field on the far side, where the cover is
-                // softened (Martin 2026-12-18): 2 charges, smaller blasts, 6 in the pressure field (Lab: 3 charges still broke a
+                // softened (playtest 2026-12-18): 2 charges, smaller blasts, 6 in the pressure field (Lab: 3 charges still broke a
                 // 6-man caravan against Waster pirates)
                 for (int k = 9; k <= 13; k += 4) { IntVec3 c = (z + dir * k + side * Rand.Range(-1f, 1f)).ToIntVec3(); if (Place(map, f, ied, c)) command.Add(c); }
                 for (int i = 0; i < 6; i++) Place(map, f, ied, (z - side * Rand.Range(5f, 12f) + dir * Rand.Range(-15f, 15f)).ToIntVec3());
