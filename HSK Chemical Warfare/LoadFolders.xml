@@ -4,5 +4,7 @@
     <li>Common</li>
     <li IfModActive="CETeam.CombatExtended">CE</li>
     <li IfModNotActive="CETeam.CombatExtended">NoCE</li>
+    <li IfModNotActive="vitech.materialsscience">NoMaterialsScience</li>
+    <li IfModNotActive="hsk.watcher.content.new130mmrocketmissiles">NoWhitePhosphorus</li>
   </v1.7>
 </loadFolders>

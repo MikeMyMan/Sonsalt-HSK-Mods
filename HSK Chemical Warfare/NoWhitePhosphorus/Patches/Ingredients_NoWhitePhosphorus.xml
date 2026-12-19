@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Loaded only without New 130mm Rocket Missiles (LoadFolders.xml): white phosphorus is replaced by nitre from Hardcore SK, same amount, same value. Keep in step with tools/ChemicalWarfare/gen_defs.py. -->
+<Patch>
+  <Operation Class="PatchOperationReplace">
+    <xpath>Defs/ThingDef[defName="PGP_Canister_AntibugGas"]/costList/WhitePhosphorus</xpath>
+    <value><Nitre>10</Nitre></value>
+  </Operation>
+  <Operation Class="PatchOperationReplace">
+    <xpath>Defs/ThingDef[defName="PGP_Canister_ToxicGas"]/costList/WhitePhosphorus</xpath>
+    <value><Nitre>8</Nitre></value>
+  </Operation>
+</Patch>
