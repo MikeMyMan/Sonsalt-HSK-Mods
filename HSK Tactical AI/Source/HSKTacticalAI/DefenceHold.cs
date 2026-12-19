@@ -44,6 +44,9 @@ namespace HSKTacticalAI
         /// <summary>Should this defence hold (the charge trigger does nothing)? Re-weighed every 250 ticks per lord.</summary>
         public static bool Hold(Lord lord)
         {
+            // a walled town: nobody runs out into the open while the wall stands
+            if (lord?.faction != null && lord.Map != null && TacticalAIMod.Settings?.defenceHold == true && lord.CurLordToil is LordToil_DefendBase && DefenceLords.MayCharge(lord)
+                && lord.faction.HostileTo(Faction.OfPlayer) && !Temperament.IsWave(lord.faction) && TownWall.Walled(lord.Map, lord.faction)) return true;
             if (!Applies(lord)) return false;
             int now = Find.TickManager.TicksGame;
             if (cache.TryGetValue(lord.loadID, out var c) && now - c.tick < 250) return c.hold;

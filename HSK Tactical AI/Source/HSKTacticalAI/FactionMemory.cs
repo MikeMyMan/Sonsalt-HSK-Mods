@@ -162,7 +162,7 @@ namespace HSKTacticalAI
             Competence.ResetForNewGame();
             BreachKit.equippedLords.Clear(); BreachKit.meansChecked.Clear(); BreachKit.gearOf.Clear();
             Grenades.equippedLords.Clear(); Grenades.shieldKitted.Clear(); Grenades.lastThrow.Clear(); Grenades.breacherSmokedLords.Clear();
-            AntiTurret.ResetForGame(); Outworks.seenTurrets.Clear(); SiegeDigIn.ResetForGame(); DefenceHold.ResetForGame(); DefencePosts.ResetForGame(); /* DefenceLayers: saved state, reset by GameComponent_DefenceState */ JobGiver_HSKTAI_Approach.ResetSnaps(); ArtillerySpotting.ResetForGame(); ScoutCall.calledUntil.Clear();
+            AntiTurret.ResetForGame(); Outworks.seenTurrets.Clear(); SiegeDigIn.ResetForGame(); DefenceHold.ResetForGame(); DefencePosts.ResetForGame(); TownWall.ResetForGame(); /* DefenceLayers: saved state, reset by GameComponent_DefenceState */ JobGiver_HSKTAI_Approach.ResetSnaps(); ArtillerySpotting.ResetForGame(); ScoutCall.calledUntil.Clear();
             GasRaid.kitted.Clear(); GroupTrickle.ResetForGame();
             RaidIntel.pending.Clear(); RaidIntel.scaled.Clear(); RaidIntel.byLord.Clear(); RaidIntel.noDefendersSince.Clear();
             Operations.chosen.Clear(); Operations.split.Clear();

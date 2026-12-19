@@ -385,6 +385,10 @@
   <HSKTAI_S_defenceEvacuateLoss_Tip>When this share of the defenders is down and the rest are badly outmatched, the survivors leave the map.</HSKTAI_S_defenceEvacuateLoss_Tip>
   <HSKTAI_S_fortifyScale>Faction bases: fortification scale</HSKTAI_S_fortifyScale>
   <HSKTAI_S_fortifyScale_Tip>Multiplies the crew guns, extra mortars and traps a base gets per defender, and their caps (1 = up to 4 crew guns, 3 extra mortars, 30 traps).</HSKTAI_S_fortifyScale_Tip>
+  <HSKTAI_S_standAtPosts>Faction bases: all defenders stand at their posts (harder)</HSKTAI_S_standAtPosts>
+  <HSKTAI_S_standAtPosts_Tip>Every defender, ambusher and checkpoint guard with a post stands there ready to fire. Pirate towns get much harder with this. Off: only the archers of walled medieval towns do; the others move around near their post, as in the base game.</HSKTAI_S_standAtPosts_Tip>
+  <HSKTAI_S_medievalWalls>Faction bases: walls around medieval towns</HSKTAI_S_medievalWalls>
+  <HSKTAI_S_medievalWalls_Tip>Medieval towns and cities get a stone wall with firing slits and a gate. At least half of their people are archers, who stay out of sight until you are in range; the others wait behind the gate. Only for places you visit for the first time.</HSKTAI_S_medievalWalls_Tip>
   <HSKTAI_S_fortifyCityDefenders>Faction bases: a city from (defenders)</HSKTAI_S_fortifyCityDefenders>
   <HSKTAI_S_fortifyCityDefenders_Tip>A settlement with at least this many defenders is a city and gets the full defences (crew guns all round, mortars, many traps). A smaller settlement is a town: at most 2 crew guns and 1 extra mortar. Outposts get at most 1 crew gun and a few traps, often none; camps (lumber, mining, hunting, bandit camps) get no emplacements at all.</HSKTAI_S_fortifyCityDefenders_Tip>
   <HSKTAI_S_fortifyMinDefendersForGuns>Faction bases: crew guns from (defenders)</HSKTAI_S_fortifyMinDefendersForGuns>

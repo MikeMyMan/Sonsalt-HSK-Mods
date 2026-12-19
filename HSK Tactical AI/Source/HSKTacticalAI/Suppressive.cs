@@ -72,6 +72,7 @@ namespace HSKTacticalAI
         public static MethodBase TargetMethod() => AccessTools.Method(tProj, "ApplySuppression", new[] { typeof(Pawn), typeof(float) });
 
         public static int Applied;
+        private static int sheltered;
 
         // the armour stat walks the whole body and gear (the most expensive part of a near miss): cached per pawn for 2500 ticks
         internal static readonly System.Collections.Generic.Dictionary<Pawn, (float armour, int tick)> armourCache = new System.Collections.Generic.Dictionary<Pawn, (float, int)>();
@@ -135,6 +136,7 @@ namespace HSKTacticalAI
             {
                 if (pawn == null) return false;
                 Plunder.NoteFight(pawn, default(DamageInfo));   // a near miss (turret fire too): a raid under fire is not idle (0.4.1)
+                if (pawn.Faction != Faction.OfPlayer && __instance.def.projectile?.explosionRadius <= 0f && TownWall.Sheltered(pawn) && ++sheltered % 4 != 0) return false;   // behind the stone of a town wall: one near miss in four counts
                 if (VanillaFor(pawn, s)) return true;   // raiders: CE's own calculation (0.5.0)
                 var props = __instance.def.projectile;
                 if (props == null || !tPropsCE.IsInstanceOfType(props)) return true;

@@ -37,6 +37,10 @@ namespace HSKTacticalAI
         private IntVec3 baseCenter;
         private readonly List<Pawn> squad = new List<Pawn>();
         private readonly List<Pawn> defenders = new List<Pawn>();
+        private readonly List<string> falls = new List<string>(), archerLog = new List<string>();
+        private void Fell(string s) { falls.Add(s); TaiLog.Lab("assaultbase defender " + s); }
+        private readonly HashSet<Pawn> fell = new HashSet<Pawn>();
+        private readonly Dictionary<Pawn, string> fellWith = new Dictionary<Pawn, string>();
         private int startTick, chargeTick = -1, firstDefenderDown = -1, firstSquadDown = -1, doneFrames;
         private string outcome = "", notes = "";
         private int turrets, mortars, stalled, powered, unpowered, shot, shotAt = 120, gunsHugging;
@@ -131,7 +135,9 @@ namespace HSKTacticalAI
             var rect = CellRect.CenteredOn(baseCenter, size / 2).ClipInsideMap(map);
             // the squad first, out at the edge, before the base is built: the quicktest colonists start near the centre, and
             // one left there ended up inside the enemy camp (Martin 2026-12-18)
-            BuildSquad(cfg);
+            // same seed, same side of the base and same squad: runs with and without a setting can be compared fight by fight
+            Rand.PushState(cfg.seed * 6151 + 7);
+            try { BuildSquad(cfg); } finally { Rand.PopState(); }
             foreach (IntVec3 c in rect.ExpandedBy(4).ClipInsideMap(map))
                 foreach (Thing t in c.GetThingList(map).ToList())
                     if (!(t is Pawn) && t.def.destroyable && !t.Destroyed) t.Destroy(DestroyMode.Vanish);
@@ -183,7 +189,12 @@ namespace HSKTacticalAI
         private void BuildSquad(LabConfig cfg)
         {
             int n = Math.Max(1, cfg.colonyDefenders);
-            IntVec3 edge = CellFinder.TryFindRandomEdgeCellWith(c => c.Standable(map) && !c.Fogged(map) && map.reachability.CanReach(c, baseCenter, PathEndMode.OnCell, TraverseMode.PassDoors, Danger.Deadly), map, 0f, out IntVec3 e) ? e : map.Center;
+            IntVec3 ground = CellFinder.StandableCellNear(baseCenter, map, 25f);
+            if (!ground.IsValid) ground = baseCenter;
+            IntVec3 edge = CellFinder.TryFindRandomEdgeCellWith(c => c.Standable(map) && !c.Fogged(map) && map.reachability.CanReach(c, ground, PathEndMode.OnCell, TraverseMode.PassDoors, Danger.Deadly), map, 0f, out IntVec3 e) ? e
+                         // the middle has no way to the edge (river, mountain): as far out as it goes, never in the middle of the base
+                         : map.AllCells.Where(c => c.DistanceTo(baseCenter) >= 60f && c.DistanceTo(baseCenter) <= 110f && c.Standable(map)).InRandomOrder().Take(400).FirstOrDefault(c => map.reachability.CanReach(c, ground, PathEndMode.OnCell, TraverseMode.PassDoors, Danger.Deadly));
+            if (edge == default) { notes += "NO-WAY-IN "; edge = CellFinder.RandomEdgeCell(map); }
             // only colonists who can fight: one who cannot do violence drops his gun (readout: 3 of 12 with "no gun")
             var existing = map.mapPawns.FreeColonistsSpawned.Where(c => !c.WorkTagIsDisabled(WorkTags.Violent)).ToList();
             foreach (Pawn idle in map.mapPawns.FreeColonistsSpawned.Where(c => c.WorkTagIsDisabled(WorkTags.Violent)).ToList()) idle.DeSpawn();
@@ -356,6 +367,24 @@ namespace HSKTacticalAI
 
         private void Observe(int now)
         {
+            foreach (Pawn d in defenders)
+                if (Out(d) && fell.Add(d))
+                    Fell("t=" + (now - startTick) + ": " + d.LabelShort + " (" + d.kindDef.defName + ", " + (fellWith.TryGetValue(d, out string w) ? w : "?") + ") " + (d.Dead ? "dead" : d.Downed ? "down" : "gone") + ", nearest attacker " + squad.Where(p => p.Spawned && !p.Downed && !p.Dead).Select(p => p.Position.DistanceTo(d.PositionHeld)).DefaultIfEmpty(-1f).Min().ToString("0"));
+                else if (!Out(d)) fellWith[d] = (d.equipment?.Primary?.def.defName ?? "no weapon") + ", at " + d.Position + ", " + (d.GetLord()?.LordJob is LordJob_ManTurrets ? "gunner" : d.mindState.duty == null ? "no duty" : d.mindState.duty.def.defName + " " + d.mindState.duty.focus.Cell + " r" + d.mindState.duty.radius.ToString("0.0")) + ", " + (d.CurJobDef?.defName ?? "idle");
+            // what the archers do while attackers are near (runId.json: archers)
+            if ((now - startTick) % 600 == 0)
+            {
+                var near = squad.Where(p => p.Spawned && !p.Downed && !p.Dead).ToList();
+                foreach (Pawn d in defenders.Where(x => !Out(x) && !TownWall.Melee(x)))
+                {
+                    float r = d.equipment.PrimaryEq.PrimaryVerb.verbProps.range;
+                    Pawn a = near.OrderBy(x => x.Position.DistanceToSquared(d.Position)).FirstOrDefault();
+                    if (a == null || a.Position.DistanceTo(d.Position) > 60f) continue;
+                    archerLog.Add("t" + (now - startTick) + " " + d.LabelShort + " " + d.equipment.Primary.def.defName + " r" + r.ToString("0") + " at " + d.Position + " duty " + (d.mindState.duty == null ? "none" : d.mindState.duty.focus.Cell + "/" + d.mindState.duty.radius.ToString("0.0")) + " " + (d.CurJobDef?.defName ?? "idle")
+                                  + (d.InMentalState ? " " + d.MentalStateDef.defName : "") + (d.GetLord() == null ? " no lord" : "") + " near " + a.Position.DistanceTo(d.Position).ToString("0") + (GenSight.LineOfSight(d.Position, a.Position, map, true) ? " sees" : " blind") + " inReach " + near.Count(x => x.Position.DistanceTo(d.Position) <= r) + " seen " + near.Count(x => x.Position.DistanceTo(d.Position) <= r && GenSight.LineOfSight(d.Position, x.Position, map, true))
+                                  + " supp " + Suppression.Level(d).ToString("0.0"));
+                }
+            }
             if (firstDefenderDown < 0 && defenders.Any(Out)) firstDefenderDown = now - startTick;
             if (firstSquadDown < 0 && squad.Any(p => p.Dead || p.Downed)) firstSquadDown = now - startTick;
             if (chargeTick < 0)
@@ -427,6 +456,8 @@ namespace HSKTacticalAI
                 ["scorchWrecked"] = DefenceLayers.ScorchWrecked,
                 ["layersWhy"] = DefenceLayers.LastWhy,
                 ["postsWhy"] = DefencePosts.LastWhy,
+                ["falls"] = falls, ["archers"] = archerLog,
+                ["townWall"] = TownWall.LastWhy, ["rearmed"] = TownWall.Rearmed,
                 ["defenceHeld"] = DefenceHold.Held,
                 ["defenceCounterattacks"] = DefenceHold.Counterattacks,
                 ["defenceLastWhy"] = DefenceHold.LastWhy,

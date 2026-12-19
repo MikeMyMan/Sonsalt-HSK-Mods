@@ -15,6 +15,13 @@
   - **Decoy:** a few of them stand in the open ahead as bait. The others come out of cover on your flank and behind you
     when you take the bait, shoot it down, or wait too long.
   - **Night:** only in the dark. They creep up on three sides, rush you early and leave at dawn.
+- **Walled medieval towns.** Medieval towns and cities now have a stone wall with firing bays and a gate (a city two), with
+  spikes in front of it. Three in five of their people are archers. They stay out of sight behind the wall until you are in
+  range, and stand at their posts under fire. The others wait inside by the gate and go for whoever gets in. Nobody runs out
+  into your rifles any more, and a town of 12 or more has a third cannon. Arrows do not go through a flak vest: its cannons
+  are what hurts. (Setting "Faction bases: walls around medieval towns"; needs Combat Extended for the firing slits)
+- **New setting, off by default:** "All defenders stand at their posts". In the base game they stroll around a post. With it
+  on, every faction's defenders, ambushers and checkpoint guards stand at theirs. Pirate towns get much harder.
 - **Toll checkpoints on roads.** A caravan on a road can meet a manned checkpoint instead of an ambush: a barrier across the
   road, a gun or two behind sandbags, a guard hut and mines on the shoulders, with everybody in position. The game is paused
   and you choose:
