@@ -207,7 +207,7 @@ namespace HSKTacticalAI
             Find.WindowStack.Add(new Dialog_NodeTree(root, true, false, "HSKTAI_TollTitle".Translate()));
         }
 
-        private static float ScoutSkill(Pawn p)
+        internal static float ScoutSkill(Pawn p)
         {
             float shoot = p.skills?.GetSkill(SkillDefOf.Shooting)?.Level ?? 0;
             float intel = p.skills?.GetSkill(SkillDefOf.Intellectual)?.Level ?? 0;
@@ -732,9 +732,19 @@ namespace HSKTacticalAI
                 var s = TacticalAIMod.Settings;
                 if (s == null || !s.enabled || !s.ambushes || !(__instance is IncidentWorker_Ambush_EnemyFaction) || !(parms.target is Caravan caravan) || parms.faction == null
                     || generatedEnemies.NullOrEmpty() || !generatedEnemies.Any(p => p.RaceProps.Humanlike)) return true;
+                // on a road it may be a toll checkpoint instead (Checkpoint); a revenge never asks for money
+                bool checkpoint = !GameComponent_Revenge.IsRevenge(parms) && Checkpoint.Wanted(caravan, parms.faction, generatedEnemies);
+                PlanetTile dest = caravan.pather != null && caravan.pather.Moving ? caravan.pather.Destination : PlanetTile.Invalid;
                 // the map and the caravan as vanilla makes them; the enemy group is taken off again and laid in ambush
                 map = CaravanIncidentUtility.SetupCaravanAttackMap(caravan, generatedEnemies, sendLetterIfRelatedPawns: false);
                 foreach (Pawn p in generatedEnemies) if (p.Spawned) p.DeSpawn();
+                if (checkpoint)
+                {
+                    Find.TickManager.Notify_GeneratedPotentiallyHostileMap();
+                    Checkpoint.Setup(map, generatedEnemies, parms.faction, dest);   // its window is the message: no letter
+                    __result = true;
+                    return false;
+                }
                 var mine = map.mapPawns.SpawnedPawnsInFaction(Faction.OfPlayer).ToList();
                 IntVec3 at = mine.Count > 0 ? new IntVec3((int)mine.Average(p => p.Position.x), 0, (int)mine.Average(p => p.Position.z)) : map.Center;
                 Ambush.Setup(map, generatedEnemies, parms.faction, at);

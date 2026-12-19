@@ -347,6 +347,12 @@
   <HSKTAI_S_siegeGasChance_Tip>How often a siege by any other faction, Industrial or later, brings gas shells.</HSKTAI_S_siegeGasChance_Tip>
   <HSKTAI_S_siteDefence>Quest and event sites defend themselves</HSKTAI_S_siteDefence>
   <HSKTAI_S_siteDefence_Tip>Hostile people at quest and event sites get what a camp has: mines, a few sandbags and guard animals. They fight from cover and fall back when they are losing.</HSKTAI_S_siteDefence_Tip>
+  <HSKTAI_S_checkpoints>Ambushes: toll checkpoints on roads</HSKTAI_S_checkpoints>
+  <HSKTAI_S_checkpoints_Tip>A caravan on a road can run into a manned checkpoint instead of an ambush. You choose: pay silver, hand over goods, an animal or a person, or fight your way through. Once paid, the caravan travels on.</HSKTAI_S_checkpoints_Tip>
+  <HSKTAI_S_checkpointChance>Checkpoints: chance on a road</HSKTAI_S_checkpointChance>
+  <HSKTAI_S_checkpointChance_Tip>How often an ambush on a road is a checkpoint. It does not make ambushes more frequent.</HSKTAI_S_checkpointChance_Tip>
+  <HSKTAI_S_checkpointToll>Checkpoints: size of the toll</HSKTAI_S_checkpointToll>
+  <HSKTAI_S_checkpointToll_Tip>Multiplies what they ask for. At 1.0 it is about 12% of what the caravan carries plus a fee per person and animal, at least 100 and at most 2500 silver. Your best talker brings it down by up to 30%.</HSKTAI_S_checkpointToll_Tip>
   <HSKTAI_S_siteAmbushes>Ambushes: at quest and event sites</HSKTAI_S_siteAmbushes>
   <HSKTAI_S_siteAmbushes_Tip>When your people walk into a hidden ambush at a quest or event site, the enemy lies in cover around them, as in a caravan ambush, instead of appearing and charging. Ambushes by animals or mechanoids are not changed.</HSKTAI_S_siteAmbushes_Tip>
   <HSKTAI_S_fillGroups>Fill enemy groups that come out nearly empty</HSKTAI_S_fillGroups>

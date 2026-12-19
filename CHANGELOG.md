@@ -15,6 +15,18 @@
   - **Decoy:** a few of them stand in the open ahead as bait. The others come out of cover on your flank and behind you
     when you take the bait, shoot it down, or wait too long.
   - **Night:** only in the dark. They creep up on three sides, rush you early and leave at dawn.
+- **Toll checkpoints on roads.** A caravan on a road can meet a manned checkpoint instead of an ambush: a barrier across the
+  road, a gun or two behind sandbags, a guard hut and mines on the shoulders, with everybody in position. The game is paused
+  and you choose:
+  - pay the toll in silver. Your best talker brings it down.
+  - pay with goods from your packs, at four fifths of their value.
+  - hand over an animal. What it carries stays with you.
+  - hand over a prisoner, a slave or a colonist, who is then gone as if kidnapped. Your last colonist is never asked for.
+  - refuse and fight your way through. The takings are in the hut.
+  - turn round, if your scout saw them in time.
+
+  Once paid, the caravan travels on to where it was going. Checkpoints replace some ambushes on roads and do not make
+  ambushes more frequent. (Settings: on or off, chance, size of the toll)
 - **Ambushers with hand weapons rush you.** They used to wait at their posts while they were shot.
 - **Gas sieges (with HSK Chemical Warfare):** some sieges bring one kind of gas shell, mostly wasters. Usually it is
   barbsmoke, slumbercloud or dreadspore, rarely deathbreath. A third of their HE shells is replaced, they fire gas only
@@ -31,7 +43,11 @@
 - **Bases built by other mods:** settlements built with the layout tool of Vanilla Expanded Framework (KCSG) get the
   defences of their size without anything in the layout being moved or removed. Bases of Realistic Bases (HSK 1.7) run
   their own garrison and are left alone.
-- **AI Lab:** checks for site guards, site ambushes and Raid Extension's surprise attacks; timers for base defence,
+- **Performance in big fights** (measured with 50 to 60 raiders on a 225-mod list):
+  - Reinforcements are created one by one instead of all at once. That froze the game for up to half a second.
+  - A raid no longer searches several routes to the same wall or door when it plans its way in.
+  - Raiders pick a target with fewer shot checks, and colonists pinned by heavy fire cause fewer searches for cover.
+- **AI Lab:** a checkpoint scenario; timers for every hook of the mod; checks for site guards, site ambushes and Raid Extension's surprise attacks; timers for base defence,
   traps, spotting and ambushes.
 
 ## 1.11.1 (2026-12-19): HSK Chemical Warfare 0.2.1

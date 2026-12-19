@@ -47,6 +47,31 @@
   <HSKTAI_GasSiegeText>{0} have brought gas shells for their mortars: {1}.
 
 They will fire them at your people in the open. Gas masks help, and so does staying indoors with the doors shut.</HSKTAI_GasSiegeText>
+  <HSKTAI_CheckpointTitle>Checkpoint of {0}</HSKTAI_CheckpointTitle>
+  <HSKTAI_CheckpointText>A barrier blocks the road ahead. {0} man it, with guns behind sandbags, and they are already aiming at your caravan.
+
+They want {1} silver to let you through. You carry {2}.</HSKTAI_CheckpointText>
+  <HSKTAI_CheckpointGoods>Pay with goods</HSKTAI_CheckpointGoods>
+  <HSKTAI_CheckpointGoodsNone>what you carry is not worth enough</HSKTAI_CheckpointGoodsNone>
+  <HSKTAI_CheckpointGoodsText>They go through your packs and will take this instead:
+
+{0}</HSKTAI_CheckpointGoodsText>
+  <HSKTAI_CheckpointGive>Hand it over</HSKTAI_CheckpointGive>
+  <HSKTAI_CheckpointAnimal>Hand over an animal</HSKTAI_CheckpointAnimal>
+  <HSKTAI_CheckpointAnimalText>They will take an animal instead of silver. What it carries stays with you. Which one?</HSKTAI_CheckpointAnimalText>
+  <HSKTAI_CheckpointPerson>Hand over a person</HSKTAI_CheckpointPerson>
+  <HSKTAI_CheckpointPersonText>{0} will take one of your people instead of silver.
+
+This person is gone once you choose, as if kidnapped, and may join them in time. Who stays behind?</HSKTAI_CheckpointPersonText>
+  <HSKTAI_CheckpointPrisoner>prisoner</HSKTAI_CheckpointPrisoner>
+  <HSKTAI_CheckpointSlave>slave</HSKTAI_CheckpointSlave>
+  <HSKTAI_CheckpointColonist>colonist</HSKTAI_CheckpointColonist>
+  <HSKTAI_CheckpointTurn>Turn round (your scout saw them in time)</HSKTAI_CheckpointTurn>
+  <HSKTAI_CheckpointFight>Refuse and fight your way through</HSKTAI_CheckpointFight>
+  <HSKTAI_CheckpointBack>Back</HSKTAI_CheckpointBack>
+  <HSKTAI_CheckpointPassed>{0} open the barrier and let your caravan through. Paid: {1}.</HSKTAI_CheckpointPassed>
+  <HSKTAI_CheckpointTurned>Your caravan turned round before the checkpoint.</HSKTAI_CheckpointTurned>
+  <HSKTAI_CheckpointLost>{0} give up the checkpoint.</HSKTAI_CheckpointLost>
   <HSKTAI_TollTitle>Roadblock</HSKTAI_TollTitle>
   <HSKTAI_TollDemand>{0} block the road. Their guns are on you. They want {1} silver to let the caravan pass (you carry {2}).</HSKTAI_TollDemand>
   <HSKTAI_TollPay>Pay {0} silver</HSKTAI_TollPay>

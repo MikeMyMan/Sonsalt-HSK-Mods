@@ -363,7 +363,7 @@ namespace HSKTacticalAI
 
         public override void GameComponentUpdate()
         {
-            if (!AILab.Active || Current.ProgramState != ProgramState.Playing || GameComponent_LabBaseAssault.Active || GameComponent_LabAmbush.Active || GameComponent_LabWorld.Active) return;
+            if (!AILab.Active || Current.ProgramState != ProgramState.Playing || GameComponent_LabBaseAssault.Active || GameComponent_LabAmbush.Active || GameComponent_LabWorld.Active || GameComponent_LabCheckpoint.Active) return;
             bool showcase = AILab.Config.showcase;
             // keep the run moving: no pausing dialogs (a showcase leaves windows alone once the raid runs: settings, inspect)
             var ws = Find.WindowStack;
@@ -405,7 +405,7 @@ namespace HSKTacticalAI
 
         public override void GameComponentTick()
         {
-            if (!AILab.Active || GameComponent_LabBaseAssault.Active || GameComponent_LabAmbush.Active || GameComponent_LabWorld.Active) return;   // assaultbase, caravanambush: their own components
+            if (!AILab.Active || GameComponent_LabBaseAssault.Active || GameComponent_LabAmbush.Active || GameComponent_LabWorld.Active || GameComponent_LabCheckpoint.Active) return;   // assaultbase, caravanambush: their own components
             try
             {
                 int now = Find.TickManager.TicksGame;

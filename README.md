@@ -104,7 +104,8 @@ New since 0.5 (see the [changelog](CHANGELOG.md) for details):
 - **Quest and event sites:** their guards fight from cover behind mines and sandbags, and a hidden ambush there is laid out
   around you.
 - **Caravan ambushes:** the enemy is in position before you arrive, in thirteen types from L-shaped to decoys, night
-  ambushes and roadblocks with a toll.
+  ambushes and roadblocks with a toll. On a road it can be a manned checkpoint: pay silver, goods, an animal or a person, or
+  fight your way through.
   A good scout can spot the ambush first. Raid a faction's place and it may come after your caravan on the way out.
 
 Every behaviour has a switch in the mod settings (grouped in sections, with search, per-section reset and a master

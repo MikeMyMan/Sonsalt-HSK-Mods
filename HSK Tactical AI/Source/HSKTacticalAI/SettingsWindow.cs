@@ -139,6 +139,9 @@ namespace HSKTacticalAI
             Check("ambushes");
             Num("ambushScoutBase", 0f, 0.5f, 0, "%", 100f, "ambushes");
             Num("ambushPressTicks", 600f, 10000f, 0, " ticks", 1f, "ambushes");
+            Check("checkpoints", "ambushes");
+            Num("checkpointChance", 0f, 1f, 0, "%", 100f, "ambushes", "checkpoints");
+            Num("checkpointToll", 0.2f, 3f, 1, "x", 1f, "ambushes", "checkpoints");
             Check("siteAmbushes", "ambushes");
             Check("revengeAmbushes", "ambushes");
             Num("revengeChanceScale", 0f, 2f, 1, "x", 1f, "ambushes", "revengeAmbushes");
