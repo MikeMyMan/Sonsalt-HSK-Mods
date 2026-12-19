@@ -22,4 +22,5 @@
   <HSKTAI_M_Memory>{0} remember {1}.</HSKTAI_M_Memory>
   <HSKTAI_M_MemoryBrings>{0} remember {1}: this raid brings {2}.</HSKTAI_M_MemoryBrings>
 
+  <HSKTAI_TrapSpotted>{0} spotted a hidden {1}.</HSKTAI_TrapSpotted>
 </LanguageData>

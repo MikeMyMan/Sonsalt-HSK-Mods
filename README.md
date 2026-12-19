@@ -74,6 +74,33 @@ Raiders plan their attack instead of walking into your guns:
   sharp spacer commander uses every tactic and walks around your traps, a dull tribal chief walks into your killbox;
   losing the leader costs the raid its edge.
 
+New in 0.5 (see the [changelog](CHANGELOG.md) for details):
+- **Scouts:** scout parties can call in the main raid. They size it to what they saw (3:1, or 5:1 against a fortified
+  base) and cap it at 1.5x the storyteller's raid points. Driven-off scouts call nobody.
+- **Sieges:**
+  - they dig in while they have rations and guns;
+  - their guns are matched to tech level and counted by siege size: overhead and direct-fire guns, catapults only
+    before mortars exist;
+  - they assault once the defence is softened;
+  - they wreck their guns when they leave.
+- **Human waves:** low-tech and dull factions charge as human waves.
+- **Reinforcements:** spacer raids are reinforced by drop pod while their commander lives.
+- **Firing:** raiders fire on the move while closing in, and go prone when heavily suppressed.
+- **Enemy mortars:** spotters mark what they see, and mortars fire at the marked targets. Under Combat Extended that is
+  the difference between a 100-cell scatter and a few cells.
+- **Faction bases defend themselves** when you attack them:
+  - Defenders hold instead of charging out, and counterattack only when they are clearly stronger. They don't chase you
+    across the map.
+  - Defences depend on the kind of place: camps have no emplacements but a quick kit (mines, sandbags, guard animals), outposts a few, towns a reduced set, and only
+    cities with 15+ defenders the full set.
+  - Settlements are fortified by their size and tech level: crew-served guns behind their sandbags (ballistas and
+    culverins for Medieval bases, MGs and AGS from Industrial), extra mortars, traps on the approaches. Small outposts are
+    often bare. Guns start loaded, with ammo beside them, and keep their crews.
+  - Defenders take posts behind cover facing you, and fall back to hold their doors once you break in.
+  - Industrial and later factions call reinforcements while the base's leader stands.
+  - A lost base evacuates, and may burn itself and wreck its guns first.
+  - The defence state is saved with the game.
+
 Every behaviour has a switch in the mod settings (grouped in sections, with search, per-section reset and a master
 switch that removes every patch); by default raiders only get HSK, Combat Extended or vanilla items. If an HSK or CE
 update renames something the mod hooks, only that feature switches off, with one log line saying which. The threat map

@@ -1,3 +1,4 @@
+using Verse.AI.Group;
 using System.Collections.Generic;
 using System.Linq;
 using System.Reflection;
@@ -44,7 +45,7 @@ namespace HSKTacticalAI
             // prone without a plan (plans are not saved: after a reload the raid plans anew): stand up
             if (map.IsHashIntervalTick(250))
                 foreach (Pawn p in map.mapPawns.AllPawnsSpawned.ToList())
-                    if ((IsProne(p) || p.health?.hediffSet?.HasHediff(Prone) == true) && !AssaultPlanner.Plans.Values.Any(pl => pl.members.Contains(p))) Stand(p);
+                    if ((IsProne(p) || p.health?.hediffSet?.HasHediff(Prone) == true) && !AssaultPlanner.Plans.Values.Any(pl => pl.members.Contains(p)) && !(p.GetLord()?.LordJob is LordJob_DefendBase)) Stand(p);
             foreach (var plan in AssaultPlanner.Plans.Values)
             {
                 foreach (Pawn p in plan.members)
@@ -66,14 +67,45 @@ namespace HSKTacticalAI
                         if (exempt || now - last > s.proneRecoverTicks) Stand(p);
                         continue;
                     }
-                    if (state < 2 || exempt || enemy == null) continue;   // full suppression only (playtest: "only with full suppression")
+                    // heavy suppression: CE only hunkers at 10x a pawn's threshold, which a raider under fire almost never reaches
+                    // (Lab: 7,473 suppressed ticks, 0 hunkering) - so prone from proneSuppressionLevel (3x) or hunkering
+                    // (Martin 2026-12-18: "the prone when suppressed seems to be not working")
+                    if ((state < 2 && Suppression.Level(p) < s.proneSuppressionLevel) || exempt || enemy == null) continue;
                     if (JobGiver_HSKTAI_Support.HasCover(p.Position, enemy.Position, map)) continue;   // CE crouch does it
                     p.health.AddHediff(Prone);
                     prone.Add(p);
                     ProneEvents++;
                 }
             }
+            // base defenders under fire (NPC base defence): the same rule, except in close quarters
+            foreach (Lord lord in map.lordManager.lords)
+            {
+                if (!(lord.LordJob is LordJob_DefendBase) || lord.faction == null || !lord.faction.HostileTo(Faction.OfPlayer)) continue;
+                foreach (Pawn p in lord.ownedPawns)
+                {
+                    if (!p.Spawned || p.Dead) continue;
+                    bool isProne = IsProne(p);
+                    if (p.Downed || !s.posture) { if (isProne) Stand(p); continue; }
+                    int state = Suppression.State(p);
+                    if (state >= 1) lastSuppressed[p] = now;
+                    Pawn enemy = ShieldWall.NearestEnemy(p, 60f);
+                    bool exempt = enemy != null && enemy.Position.DistanceTo(p.Position) <= 6f;
+                    if (isProne)
+                    {
+                        lastSuppressed.TryGetValue(p, out int last);
+                        if (exempt || now - last > s.proneRecoverTicks) Stand(p);
+                        continue;
+                    }
+                    if ((state < 2 && Suppression.Level(p) < s.proneSuppressionLevel) || exempt || enemy == null) continue;
+                    if (JobGiver_HSKTAI_Support.HasCover(p.Position, enemy.Position, map)) continue;
+                    p.health.AddHediff(Prone);
+                    prone.Add(p);
+                    ProneEvents++;
+                    DefenderProneEvents++;
+                }
+            }
         }
+        public static int DefenderProneEvents;
 
         /// <summary>Duck: drop flat now (no cover within reach while being aimed at); up again after proneRecoverTicks.</summary>
         public static void DropProne(Pawn p)

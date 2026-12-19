@@ -282,6 +282,13 @@ namespace HSKTacticalAI
         private static Job SpotterJob(Pawn pawn, Lord lord, IntVec3 camp)
         {
             if (!ResolveMarker()) return null;
+            // first whatever he can see of the defence: marked, the siege's mortars aim at it (ArtillerySpotting.Prefer)
+            Thing seen = TacticalAIMod.Settings.artillerySpotting ? ArtillerySpotting.PickTarget(pawn) : null;
+            if (seen != null)
+            {
+                ArtillerySpotting.Mark(pawn, seen);
+                return JobMaker.MakeJob(JobDefOf.Wait_Combat, 120, true);   // watching the fall of shot
+            }
             // CE mortars drop their target between their long reloads: the spotter keeps watching the last one for 15 s
             // (ld1 siege s3: 14 trips out to the post and back, no mark)
             LocalTargetInfo target = MortarTarget(lord);

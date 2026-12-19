@@ -245,7 +245,8 @@ namespace HSKTacticalAI
         {
             var s = TacticalAIMod.Settings;
             return s != null && s.enabled && s.assaultPlanner && lord?.faction != null && lord.faction != Faction.OfPlayer
-                   && lord.faction.HostileTo(Faction.OfPlayer) && lord.Map != null && lord.Map.IsPlayerHome;
+                   && lord.faction.HostileTo(Faction.OfPlayer) && lord.Map != null && lord.Map.IsPlayerHome
+                   && !(lord.LordJob is LordJob_DefendBase);   // a base defending itself is DefenceHold/Posts/Layers' business, not a raid (the Lab builds one on a home map)
         }
 
         /// <summary>Forget every plan and hand the raids back to vanilla duties (planner or the whole mod switched off).</summary>
@@ -2792,6 +2793,8 @@ namespace HSKTacticalAI
     public class JobGiver_HSKTAI_Approach : ThinkNode_JobGiver
     {
         public static int FireAndMovementShots;
+        public static int ApproachSnapShots => JobGiver_HSKTAI_SnapFire.Shots;
+        public static void ResetSnaps() => JobGiver_HSKTAI_SnapFire.Reset();
         private static readonly JobGiver_AIFightEnemies fight = new JobGiver_AIFightEnemies();
 
         protected override Job TryGiveJob(Pawn pawn)

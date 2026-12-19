@@ -19,7 +19,7 @@ namespace HSKTacticalAI
     /// - size: the scouts measured the defence (the planner's force estimate: colonists who can fight, their gear, the
     ///   turrets ready, cover). The raid is sized to scoutCallRatio (3:1) of it, scoutCallFortifiedRatio (5:1) against a
     ///   fortified base (2+ turrets ready, or walls around the objective), in raid points scaled from the scouts' own
-    ///   points-per-strength, between the scouts' points and scoutCallMaxPoints;
+    ///   points-per-strength, between the scouts' points and scoutCallPointsFactor (1.5) x the storyteller's raid points now;
     /// - what to bring: the faction's memory gets the scouts' report at once - intel, and the turrets seen (the learned
     ///   anti-turret kit, HE crew gun) - so the main raid plans and equips for this base;
     /// - siege or assault: the main raid's own planner decides with that strength and intel (too strong a base: siege);
@@ -60,7 +60,10 @@ namespace HSKTacticalAI
             bool fortified = turrets >= 2 || walled;
             float want = fortified ? s.scoutCallFortifiedRatio : s.scoutCallRatio;
             float scoutPts = Mathf.Max(60f, alive.Sum(p => p.kindDef?.combatPower ?? 50f));
-            float pts = Mathf.Clamp(scoutPts * want / ratio, scoutPts, s.scoutCallMaxPoints);
+            // capped at scoutCallPointsFactor (1.5) x the storyteller's raid points for this map now (Martin 2026-12-18: "1.5x
+            // storyteller points instead of 10,000") - the called raid can be heavier than a normal one, not unbounded
+            float cap = Mathf.Max(scoutPts, StorytellerUtility.DefaultThreatPointsNow(map) * s.scoutCallPointsFactor);
+            float pts = Mathf.Clamp(scoutPts * want / ratio, scoutPts, cap);
             // the report: intel and what they saw, in the faction's memory now (the main raid plans and equips with it)
             var mem = GameComponent_RaidMemory.Instance?.For(lord.faction, true);
             if (mem != null)

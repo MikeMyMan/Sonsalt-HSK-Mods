@@ -339,6 +339,58 @@
   <HSKTAI_S_scoutCallFortifiedRatio_Tip>The same against a fortified base: 2 or more ready turrets, or walls around it.</HSKTAI_S_scoutCallFortifiedRatio_Tip>
   <HSKTAI_S_waveNeolithic>Human waves: every tribal faction</HSKTAI_S_waveNeolithic>
   <HSKTAI_S_waveNeolithic_Tip>Every Neolithic faction fights as a human wave (as well as the factions named in the list). Off: only the named ones.</HSKTAI_S_waveNeolithic_Tip>
+  <HSKTAI_S_hiddenTraps>Enemy mines and traps are hidden</HSKTAI_S_hiddenTraps>
+  <HSKTAI_S_hiddenTraps_Tip>Mines, IEDs and traps of hostile factions are not shown on the map until one of your colonists spots one nearby (a chance by sight and skill, within 5 cells) or it goes off. Once spotted it is shown and your colonists path round it.</HSKTAI_S_hiddenTraps_Tip>
+  <HSKTAI_S_trapSpotChance>Hidden traps: spot chance</HSKTAI_S_trapSpotChance>
+  <HSKTAI_S_trapSpotChance_Tip>The chance every 2 seconds that a colonist with average sight and skill spots a hidden trap 2 cells away; less farther out, none beyond 5 cells, more for sharp eyes (Intellectual and Shooting).</HSKTAI_S_trapSpotChance_Tip>
+  <HSKTAI_S_baseFortify>Faction bases: fortified (crew guns, mortars, traps)</HSKTAI_S_baseFortify>
+  <HSKTAI_S_baseFortify_Tip>Hostile faction settlements are built stronger, scaled by the number of defenders: manned crew-weapon posts behind sandbags at the sides facing out (Industrial and later), extra defensive mortars inside (Industrial and later), and traps on the approaches (spike traps for low-tech factions, IEDs from Industrial). Applies to bases generated after the setting is on.</HSKTAI_S_baseFortify_Tip>
+  <HSKTAI_S_fortifyPawnsPerGun>Faction bases: one crew gun per (defenders)</HSKTAI_S_fortifyPawnsPerGun>
+  <HSKTAI_S_fortifyPawnsPerGun_Tip>One manned crew-weapon post per this many defenders, at most 4.</HSKTAI_S_fortifyPawnsPerGun_Tip>
+  <HSKTAI_S_fortifyPawnsPerMortar>Faction bases: one extra mortar per (defenders)</HSKTAI_S_fortifyPawnsPerMortar>
+  <HSKTAI_S_fortifyPawnsPerMortar_Tip>One extra manned mortar per this many defenders, at most 3.</HSKTAI_S_fortifyPawnsPerMortar_Tip>
+  <HSKTAI_S_fortifyTrapsPerPawn>Faction bases: traps per defender</HSKTAI_S_fortifyTrapsPerPawn>
+  <HSKTAI_S_fortifyTrapsPerPawn_Tip>Traps on the approaches per defender (4 to 30 in all).</HSKTAI_S_fortifyTrapsPerPawn_Tip>
+  <HSKTAI_S_defencePosts>Faction bases: defenders take posts behind cover</HSKTAI_S_defencePosts>
+  <HSKTAI_S_defencePosts_Tip>When you attack a faction base, its defenders take posts just inside their sandbags and walls on the sides facing you, spread out, instead of standing in the open. Short guns and melee fighters take the front posts, long guns the ones farther back. Gunners stay on their guns.</HSKTAI_S_defencePosts_Tip>
+  <HSKTAI_S_defenceLeash>Faction bases: counterattacks chase at most (cells)</HSKTAI_S_defenceLeash>
+  <HSKTAI_S_defenceLeash_Tip>Defenders who sortie from their base turn back once they are this far from it with none of your people close by, instead of hunting you across the map.</HSKTAI_S_defenceLeash_Tip>
+  <HSKTAI_S_defenceLayers>Faction bases: inner keep, reinforcements, evacuation</HSKTAI_S_defenceLayers>
+  <HSKTAI_S_defenceLayers_Tip>Once you break through a base's outer line (or enough defenders fall), the rest fall back inside and hold the doors of their buildings. Industrial and later factions call reinforcements from a nearby settlement while the base's leader stands (Spacer factions by drop pod). When the base is clearly lost, the survivors flee the map instead of fighting to the last.</HSKTAI_S_defenceLayers_Tip>
+  <HSKTAI_S_defenceKeepLoss>Faction bases: fall back to the keep at (defenders down)</HSKTAI_S_defenceKeepLoss>
+  <HSKTAI_S_defenceKeepLoss_Tip>Defenders also fall back to their doors once this share of them is down, even if the outer line still holds.</HSKTAI_S_defenceKeepLoss_Tip>
+  <HSKTAI_S_defenceReinforceWaves>Faction bases: reinforcement calls</HSKTAI_S_defenceReinforceWaves>
+  <HSKTAI_S_defenceReinforceWaves_Tip>How many times a base may call for help during one attack, an in-game hour apart. 0 = never.</HSKTAI_S_defenceReinforceWaves_Tip>
+  <HSKTAI_S_defenceReinforceShare>Faction bases: reinforcements per call</HSKTAI_S_defenceReinforceShare>
+  <HSKTAI_S_defenceReinforceShare_Tip>The size of each reinforcement group, as a share of the base's starting defenders.</HSKTAI_S_defenceReinforceShare_Tip>
+  <HSKTAI_S_defenceEvacuateLoss>Faction bases: evacuate at (defenders down)</HSKTAI_S_defenceEvacuateLoss>
+  <HSKTAI_S_defenceEvacuateLoss_Tip>When this share of the defenders is down and the rest are badly outmatched, the survivors leave the map.</HSKTAI_S_defenceEvacuateLoss_Tip>
+  <HSKTAI_S_fortifyScale>Faction bases: fortification scale</HSKTAI_S_fortifyScale>
+  <HSKTAI_S_fortifyScale_Tip>Multiplies the crew guns, extra mortars and traps a base gets per defender, and their caps (1 = up to 4 crew guns, 3 extra mortars, 30 traps).</HSKTAI_S_fortifyScale_Tip>
+  <HSKTAI_S_fortifyCityDefenders>Faction bases: a city from (defenders)</HSKTAI_S_fortifyCityDefenders>
+  <HSKTAI_S_fortifyCityDefenders_Tip>A settlement with at least this many defenders is a city and gets the full defences (crew guns all round, mortars, many traps). A smaller settlement is a town: at most 2 crew guns and 1 extra mortar. Outposts get at most 1 crew gun and a few traps, often none; camps (lumber, mining, hunting, bandit camps) get no emplacements at all.</HSKTAI_S_fortifyCityDefenders_Tip>
+  <HSKTAI_S_fortifyMinDefendersForGuns>Faction bases: crew guns from (defenders)</HSKTAI_S_fortifyMinDefendersForGuns>
+  <HSKTAI_S_fortifyMinDefendersForGuns_Tip>Crew-served guns and extra mortars go only into proper settlements with at least this many defenders, so they cannot simply be stolen. Outposts, camps and small bases get traps only.</HSKTAI_S_fortifyMinDefendersForGuns_Tip>
+  <HSKTAI_S_defenceKeepAttackers>Faction bases: fall back when (attackers inside)</HSKTAI_S_defenceKeepAttackers>
+  <HSKTAI_S_defenceKeepAttackers_Tip>How many of your fighters must be inside the base's sandbag ring before its defenders fall back to the doors.</HSKTAI_S_defenceKeepAttackers_Tip>
+  <HSKTAI_S_defenceScorch>Faction bases: scorched earth when evacuating</HSKTAI_S_defenceScorch>
+  <HSKTAI_S_defenceScorch_Tip>A base that gives up may first wreck its guns and turrets and set its buildings and stores on fire, so nothing is left for you.</HSKTAI_S_defenceScorch_Tip>
+  <HSKTAI_S_defenceScorchChance>Faction bases: scorched earth chance</HSKTAI_S_defenceScorchChance>
+  <HSKTAI_S_defenceScorchChance_Tip>The chance an evacuating base burns itself. Human-wave factions fight to the end instead.</HSKTAI_S_defenceScorchChance_Tip>
+  <HSKTAI_S_proneSuppressionLevel>Prone from suppression (x threshold)</HSKTAI_S_proneSuppressionLevel>
+  <HSKTAI_S_proneSuppressionLevel_Tip>Raiders and base defenders without cover drop prone once their Combat Extended suppression reaches this multiple of their threshold (1 = just suppressed; CE itself makes them hunker down only at 10).</HSKTAI_S_proneSuppressionLevel_Tip>
+  <HSKTAI_S_artillerySpotting>Enemy mortars use spotters</HSKTAI_S_artillerySpotting>
+  <HSKTAI_S_artillerySpotting_Tip>Raider and base spotters mark what they can see of you (turrets first, then groups of your people), and enemy mortars fire at marked targets. Under Combat Extended an unmarked target over 75 cells away or out of sight gets a huge scatter; a marked one uses the spotter's aim.</HSKTAI_S_artillerySpotting_Tip>
+  <HSKTAI_S_approachSnapShots>Raiders fire on the move</HSKTAI_S_approachSnapShots>
+  <HSKTAI_S_approachSnapShots_Tip>While closing in, a raider with one of your people in range and in sight stops for one short burst, then keeps moving. Without it the approach is a silent walk until the assault starts.</HSKTAI_S_approachSnapShots_Tip>
+  <HSKTAI_S_approachSnapTicks>Raiders fire on the move: at most every</HSKTAI_S_approachSnapTicks>
+  <HSKTAI_S_approachSnapTicks_Tip>The shortest time between two such bursts for one raider (60 ticks = 1 second).</HSKTAI_S_approachSnapTicks_Tip>
+  <HSKTAI_S_scoutCallPointsFactor>Scout-called raid: at most (x storyteller points)</HSKTAI_S_scoutCallPointsFactor>
+  <HSKTAI_S_scoutCallPointsFactor_Tip>A raid called in by scouts is sized to what they saw, but never larger than this many times the raid points the storyteller would use against you right now.</HSKTAI_S_scoutCallPointsFactor_Tip>
+  <HSKTAI_S_defenceHold>Faction bases: defenders hold instead of charging out</HSKTAI_S_defenceHold>
+  <HSKTAI_S_defenceHold_Tip>When you attack a faction's settlement or outpost, its defenders no longer all charge out at the first casualty. They weigh the odds like raiders do (their fighters and ready turrets against your attackers near the base) and hold the base until they are strong enough to counterattack. Human-wave factions and dull commanders still charge.</HSKTAI_S_defenceHold_Tip>
+  <HSKTAI_S_defenceCounterRatio>Faction bases: counterattack from (x your strength)</HSKTAI_S_defenceCounterRatio>
+  <HSKTAI_S_defenceCounterRatio_Tip>Defenders leave their base to attack you only when they are at least this many times as strong as your attackers near the base.</HSKTAI_S_defenceCounterRatio_Tip>
   <HSKTAI_S_reinforcements>Reinforcement waves</HSKTAI_S_reinforcements>
   <HSKTAI_S_reinforcements_Tip>A raid of an Industrial or better faction whose commander is alive and with the raid calls in more men when it sees a chance: the odds are close, or your defenders are falling. Spacer factions and up drop them in by pod beside the raid, others walk in from the raid's edge. No new waves once the commander is down, dead or gone.</HSKTAI_S_reinforcements_Tip>
   <HSKTAI_S_reinforceMaxWaves>Reinforcements: most waves per raid</HSKTAI_S_reinforceMaxWaves>

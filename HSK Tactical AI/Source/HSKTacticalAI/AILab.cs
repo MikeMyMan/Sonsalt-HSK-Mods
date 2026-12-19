@@ -96,6 +96,8 @@ namespace HSKTacticalAI
         public float attackRatio = 3f;   // raiders per defender (playtest: "the attack ratio should be about 3 to 1"); 0 = keep `defenders`
         public string defenderSizing = "attackRatio";   // attackRatio: defenders = raid / attackRatio (as before) | colony: colonyDefenders colonists and turrets, whatever the raid
         public int colonyDefenders = 8;   // colony sizing: this many colonists
+        public string baseKind = "";       // assaultbase: camp, outpost, town or city (empty: by its defenders, as a settlement)
+        public int baseSize = 40;         // assaultbase: the settlement's size in cells (colonyDefenders: the attacking squad)
         public int turrets = -1;          // powered turrets facing the raid: -1 = 4 in colony sizing, 0 otherwise
         public string turretDef = "";     // "" = Turret_MiniTurret, else the cheapest 1x1 unmanned gun turret
         public string defenderTier = "";  // "" = defenderGear decides | medieval | industrial | spacer
@@ -357,7 +359,7 @@ namespace HSKTacticalAI
 
         public override void GameComponentUpdate()
         {
-            if (!AILab.Active || Current.ProgramState != ProgramState.Playing) return;
+            if (!AILab.Active || Current.ProgramState != ProgramState.Playing || GameComponent_LabBaseAssault.Active) return;
             bool showcase = AILab.Config.showcase;
             // keep the run moving: no pausing dialogs (a showcase leaves windows alone once the raid runs: settings, inspect)
             var ws = Find.WindowStack;
@@ -399,7 +401,7 @@ namespace HSKTacticalAI
 
         public override void GameComponentTick()
         {
-            if (!AILab.Active) return;
+            if (!AILab.Active || GameComponent_LabBaseAssault.Active) return;   // assaultbase: its own component
             try
             {
                 int now = Find.TickManager.TicksGame;
@@ -949,6 +951,7 @@ namespace HSKTacticalAI
         }
 
         /// <summary>AI variant for A/B tests: overrides TacticalAISettings fields by name for this run (not saved).</summary>
+        internal static void ApplyVariantStatic(LabConfig cfg) => new GameComponent_AILab(Current.Game).ApplyVariant(cfg);
         private void ApplyVariant(LabConfig cfg)
         {
             AILab.SnapshotOrRestoreSettings();   // a batch: each run starts from the settings the first one found
@@ -1751,6 +1754,19 @@ namespace HSKTacticalAI
                 Thing t = ThingMaker.MakeThing(ammo);
                 t.stackCount = count;
                 p.inventory.innerContainer.TryAdd(t);
+                // and a full magazine: a CE gun made by ThingMaker starts empty, and a drafted pawn under orders did not
+                // reload it - Lab colonists and the assaultbase squad fired almost nothing (2026-12-18 shot counter: 0 / 9)
+                try { comp.GetType().GetMethod("ResetAmmoCount")?.Invoke(comp, new object[] { ammo }); }
+                catch (Exception e) { TaiLog.Caught("AILab.GiveCEAmmo (fill magazine)", e); }
+                // CE finds reload ammo in its inventory comp's cached ammo list, refreshed on its own schedule: ammo put
+                // straight into the pack was invisible to it, so the pawn tried to reload over and over (Martin's
+                // screenshot: "Reloading R3 Menstruum!" with 180 cartridges in the pack, never used)
+                try
+                {
+                    foreach (var pc in p.AllComps)
+                        if (pc.GetType().Name == "CompInventory") { pc.GetType().GetMethod("UpdateInventory")?.Invoke(pc, null); break; }
+                }
+                catch (Exception e) { TaiLog.Caught("AILab.GiveCEAmmo (inventory cache)", e); }
                 return;
             }
         }
@@ -2225,6 +2241,8 @@ namespace HSKTacticalAI
                 || raiders.Any(r => r.Spawned && (r.MentalStateDef == MentalStateDefOf.PanicFlee || r.GetLord()?.CurLordToil is LordToil_PanicFlee))))
                 withdrawStartTick = now - raidStartTick;
             if ((now - raidStartTick) % 300 == 0) Snapshot(now, tm);
+            if ((now - raidStartTick) % 1500 == 0)
+                TaiLog.Lab("shots t=" + (now - raidStartTick) + ": raiders " + LabShots.HostileShots + ", colony " + LabShots.PlayerShots + " | raiders: " + LabShots.Readout(raiders.Take(8)));
             if (firstBreachTick < 0 && (now - raidStartTick) % 30 == 0 && BarrierCount() < barriersAtStart) firstBreachTick = now - raidStartTick;
             int defendersActive = 0;
             foreach (Pawn d in defenders)
@@ -2805,6 +2823,9 @@ namespace HSKTacticalAI
                 ["raiderProneTicks"] = raiderProneTicks,
                 ["raiderSuppressedTicks"] = raiderSuppressedTicks,
                 ["raiderHunkerTicks"] = raiderHunkerTicks,
+                ["raiderShots"] = LabShots.HostileShots,
+                ["approachSnapShots"] = JobGiver_HSKTAI_Approach.ApproachSnapShots,
+                ["colonyShots"] = LabShots.PlayerShots,
                 ["shieldHpLost"] = raiders.Sum(r => r.apparel?.WornApparel.Where(a => ShieldWall.IsBodyShield(a.def)).Sum(a => a.MaxHitPoints - a.HitPoints) ?? 0),
                 ["raidersWithShield"] = raiders.Count(ShieldWall.HasBodyShield),
                 ["defendersWithShield"] = defenders.Count(d => d.apparel?.WornApparel.Any(a => a.GetType().Name == "Apparel_Shield") ?? false),
@@ -2831,6 +2852,7 @@ namespace HSKTacticalAI
                 ["raiderStates"] = RaiderStates(),
                 ["timeline"] = timeline
             };
+            foreach (var kv in LabMortarAim.Result()) r[kv.Key] = kv.Value;   // enemy mortar scatter, broken down
             try
             {
                 Directory.CreateDirectory(cfg.outDir);

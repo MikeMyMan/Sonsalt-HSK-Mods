@@ -97,6 +97,7 @@ power and roles".
   equipment for raiders" on, a gas raid hands out deathbreath and barbsmoke grenades.
 - **"Pressing on" while quiet at your base** now counts only once the assault has started, not while the raid is
   still lining up.
+- **Hidden mines and traps:** enemy mines, IEDs and traps are not shown until one of your colonists spots one. Colonists within 5 cells have a chance by sight and skill, more likely up close. Once spotted, a trap is shown and your colonists path around it; otherwise you find it the hard way.
 - **Fixes:**
   - the "best-armoured" spearhead and the raid memory's armour reading now see worn armour (under Combat Extended
     they saw only natural armour, the same for everybody);
@@ -147,6 +148,49 @@ power and roles".
   guns at the map edge; drop-pod reinforcements joining before they landed.
 - **AI Lab** (testing only): raid record/replay, batches of runs in one game launch, a minimal mod list, and new
   measures (blind / stunned turret seconds, casualty records).
+### HSK Tactical AI 0.5.0 – NPC base defence (2026-12-18)
+
+When you attack a faction's settlement or outpost, the defenders now fight it as a defence rather than vanilla's all-out charge.
+
+- **Defenders hold:** they weigh the odds as raiders do (their fighters and ready turrets against your attackers) and
+  counterattack only at 1.5:1 or better. Human-wave factions and dull commanders still charge.
+- **Fortified settlements:** settlements are fortified by their size and tech level.
+  - Crew-served gun posts behind the base's own sandbag line: ballistas and culverins for Medieval factions, MGs and AGS
+    from Industrial.
+  - Extra mortars matched to the faction's tech level: catapults, mortars, howitzers.
+  - Traps on the approaches.
+  - Crew guns and extra mortars go only into proper settlements with 8 or more defenders.
+- **Fortification scale:** a setting, default 1.0. It multiplies the crew guns, extra mortars and traps; above 1 there are more of them, including a second ring of gun posts in big bases.
+- **Scout-called raid cap:** a raid called in by scouts is limited to 1.5x the storyteller's current raid points (a setting) instead of a flat 10,000.
+- **Defences by kind of place:**
+  - camps (lumber, mining, hunting, bandit camps) have no emplacements, only a quick camp kit: mines around the camp (IEDs from Industrial, spike traps below), a few sandbag arcs, and guard animals (dogs, wolves, wargs) with the defenders;
+  - outposts have at most 2 turrets, 1 crew gun, no mortar and a few traps;
+  - towns (settlements under 15 defenders) have at most 4 turrets, 2 crew guns and 1 mortar;
+  - only cities (15 or more defenders) get the full set.
+- **Small outposts and cabins:** they are often bare, depending on their defenders, the goods stored there and their size.
+- **Guns stay manned and loaded:** a fallen gunner is replaced by the nearest defender; mortars get crews first while you are still far off. Every crew gun and mortar starts loaded with its own Combat Extended ammo stacked beside it (20 shells for a mortar), and an empty manned gun reloads from it.
+- **Posts behind cover:** defenders take posts behind sandbags and walls on the side facing you. Short guns and melee
+  take the front posts, long guns the rear ones.
+- **Sorties stay close:** a counterattack turns back 40 cells from the base instead of chasing you across the map.
+- **Inner keep:** once you break into the sandbag ring, or 40% of the defenders are down, the rest hold the doors of
+  their buildings.
+- **Reinforcements:** Industrial and later factions call up to two groups from a nearby settlement while the base's
+  leader stands. Spacer factions come by drop pod.
+- **Evacuation:** a base that is clearly lost evacuates, leader first. In 60% of cases it first wrecks its guns and sets
+  its rooms and stores on fire.
+- **Settings:** every part has its own setting.
+- **Mortars that hit:** enemy spotters mark what they can see of you, turrets first, then groups of your people. Enemy mortars fire at marked targets, so Combat Extended uses the spotter's aim and drops its huge indirect-fire scatter.
+  - Lab: siege scatter went from 78 to 11 cells, base mortars from 107 to 2 cells.
+  - A base mortar with nothing marked holds back hopeless long shots.
+  - Spotting depends on tech level: tribes have none, Medieval spotters give half aim.
+- **Raiders fire on the move:** while closing in, a raider with one of your people in range and in sight stops for a short burst, then moves on. Before this the approach was a silent walk.
+- **Prone under fire:** prone now starts at 3x a pawn's suppression threshold (a setting) instead of waiting for Combat Extended's hunkering at 10x, which almost never happened. Base defenders go prone too.
+- **Fixes:**
+  - A base no longer sorties at a squad that is still far off: with no attackers near, it holds.
+  - Guns and mortars are placed by their whole footprint and never overlap walls.
+  - The raid planner never treats a base's own defenders as a raid.
+- **AI Lab:** a new "assaultbase" scenario, in which a player squad attacks a generated faction base. It takes pictures
+  of the base and wires its power as a real base map does.
 ## 1.10.1 (2026-12-17): HSK Tactical AI 0.4.1
 
 **HSK Tactical AI 0.4.1** (bug-fix release): raids that left too early or stood still. No balance values changed.
