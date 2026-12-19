@@ -8,7 +8,7 @@ RimWorld 1.7 (`1.7-super-unstable` branch). Each mod is one folder; copy the fol
 |---|---|---|---|
 | [HSK Tactical AI](#hsk-tactical-ai) (0.5, test release) | `sonsalt.hsk.tacticalai` | 1.6, 1.7 | HSK, Harmony (Combat Extended recommended) |
 | [HSK Weapon Blueprints](#hsk-weapon-blueprints) (0.1, test release) | `sonsalt.hsk.weaponblueprints` | 1.6, 1.7 | Harmony; built for HSK and Combat Extended. New colony only |
-| [HSK Chemical Warfare](#hsk-chemical-warfare) (0.1, test release) | `sonsalt.hsk.chemicalwarfare` | 1.7 | Harmony, PalverZ's Custom Gas Framework; built for HSK and Combat Extended. Replaces PalverZ's Gas Pack (not with it) |
+| [HSK Chemical Warfare](#hsk-chemical-warfare) (0.2, test release) | `sonsalt.hsk.chemicalwarfare` | 1.7 | Harmony, PalverZ's Custom Gas Framework; built for HSK and Combat Extended. Replaces PalverZ's Gas Pack (not with it) |
 | [Relation Based Trading](#relation-based-trading) (2.1, by TheLoneTec) | `thelonetec.relationbasedtrading` | 1.6, 1.7 (also contains 1.4-1.5 builds, untested) | Harmony |
 | [HSK Fortifications Rebalance](#hsk-fortifications-rebalance) | `sonsalt.hsk.fortifications` | 1.6, 1.7 | HSK + Aoba's Fortifications - Medieval and/or - Industrial |
 | [HSK Outposts](#hsk-outposts) | `sonsalt.hsk.outposts` | 1.6, 1.7 | HSK, Vanilla Expanded Framework, Vanilla Outposts Expanded (VOE: Additional Outposts optional) |
@@ -100,6 +100,9 @@ New in 0.5 (see the [changelog](CHANGELOG.md) for details):
   - Industrial and later factions call reinforcements while the base's leader stands.
   - A lost base evacuates, and may burn itself and wreck its guns first.
   - The defence state is saved with the game.
+- **Hidden traps:** enemy mines, IEDs and traps are not shown until one of your colonists spots one.
+- **Caravan ambushes:** the enemy is in position before you arrive, in eleven types from L-shaped to roadblocks with a toll.
+  A good scout can spot the ambush first. Raid a faction's place and it may come after your caravan on the way out.
 
 Every behaviour has a switch in the mod settings (grouped in sections, with search, per-section reset and a master
 switch that removes every patch); by default raiders only get HSK, Combat Extended or vanilla items. If an HSK or CE

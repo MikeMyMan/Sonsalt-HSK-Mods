@@ -134,6 +134,7 @@ namespace HSKTacticalAI
 
         public static int Bare, EdgeTurretsMoved;
         public static string CampLast = "";
+        public static int LastKitMap = -1;
 
         /// <summary>
         /// A mobile camp's quick defences: mines in a loose ring 4-12 cells out (IEDs from Industrial, spike traps below;
@@ -144,6 +145,7 @@ namespace HSKTacticalAI
         public static int CampKit(Map map, IntVec3 center, int radius, Faction f, int n)
         {
             if (map == null || f == null || n <= 0) return 0;
+            LastKitMap = map.uniqueID;
             TechLevel tech = f.def.techLevel;
             ThingDef mine = DefDatabase<ThingDef>.GetNamedSilentFail(tech >= TechLevel.Industrial ? "TrapIED_HighExplosive" : "TrapSpike");
             int mines = 0, bags = 0, dogs = 0;
@@ -199,7 +201,7 @@ namespace HSKTacticalAI
         {
             var s = TacticalAIMod.Settings;
             if (AILab.Active && !string.IsNullOrEmpty(AILab.Config.baseKind) && Enum.TryParse(AILab.Config.baseKind, true, out Kind forced)) return forced;
-            if (map.Parent is RimWorld.Planet.Settlement || AILab.Active) return defenders >= s.fortifyCityDefenders ? Kind.City : Kind.Town;
+            if (map.Parent is RimWorld.Planet.Settlement || (AILab.Active && !(map.Parent is RimWorld.Planet.Site))) return defenders >= s.fortifyCityDefenders ? Kind.City : Kind.Town;
             if (map.Parent is RimWorld.Planet.Site site)
                 foreach (var part in site.parts)
                 {
@@ -657,7 +659,7 @@ namespace HSKTacticalAI
                 var people = __result.mapPawns.AllPawnsSpawned.Where(p => p.RaceProps.Humanlike && p.Faction != null && p.Faction.HostileTo(Faction.OfPlayer)).ToList();
                 Faction cf = people.GroupBy(p => p.Faction).OrderByDescending(g => g.Count()).FirstOrDefault()?.Key;
                 string kit = "";
-                if (cf != null && !__result.listerThings.ThingsOfDef(ThingDefOf.Sandbags).Any(b => b.Faction == cf))
+                if (cf != null && BaseFortify.LastKitMap != __result.uniqueID)   // not "has sandbags": work sites come with vanilla's own (Lab worldchain)
                 {
                     IntVec3 c = new IntVec3((int)people.Where(p => p.Faction == cf).Average(p => p.Position.x), 0, (int)people.Where(p => p.Faction == cf).Average(p => p.Position.z));
                     BaseFortify.CampKit(__result, c, 10, cf, people.Count(p => p.Faction == cf));

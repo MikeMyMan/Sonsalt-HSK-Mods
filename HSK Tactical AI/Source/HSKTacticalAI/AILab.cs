@@ -96,6 +96,9 @@ namespace HSKTacticalAI
         public float attackRatio = 3f;   // raiders per defender (playtest: "the attack ratio should be about 3 to 1"); 0 = keep `defenders`
         public string defenderSizing = "attackRatio";   // attackRatio: defenders = raid / attackRatio (as before) | colony: colonyDefenders colonists and turrets, whatever the raid
         public int colonyDefenders = 8;   // colony sizing: this many colonists
+        public string ambushType = "";     // caravanambush: LShaped, Linear, IED, Minefield (empty: the faction picks)
+        public string ambushDetected = "";
+        public string ambushToll = "";     // caravanambush, toll type: pay / refuse (empty: refuse) // caravanambush: yes / no (empty: the scout rolls)
         public string baseKind = "";       // assaultbase: camp, outpost, town or city (empty: by its defenders, as a settlement)
         public int baseSize = 40;         // assaultbase: the settlement's size in cells (colonyDefenders: the attacking squad)
         public int turrets = -1;          // powered turrets facing the raid: -1 = 4 in colony sizing, 0 otherwise
@@ -359,7 +362,7 @@ namespace HSKTacticalAI
 
         public override void GameComponentUpdate()
         {
-            if (!AILab.Active || Current.ProgramState != ProgramState.Playing || GameComponent_LabBaseAssault.Active) return;
+            if (!AILab.Active || Current.ProgramState != ProgramState.Playing || GameComponent_LabBaseAssault.Active || GameComponent_LabAmbush.Active || GameComponent_LabWorld.Active) return;
             bool showcase = AILab.Config.showcase;
             // keep the run moving: no pausing dialogs (a showcase leaves windows alone once the raid runs: settings, inspect)
             var ws = Find.WindowStack;
@@ -401,7 +404,7 @@ namespace HSKTacticalAI
 
         public override void GameComponentTick()
         {
-            if (!AILab.Active || GameComponent_LabBaseAssault.Active) return;   // assaultbase: its own component
+            if (!AILab.Active || GameComponent_LabBaseAssault.Active || GameComponent_LabAmbush.Active || GameComponent_LabWorld.Active) return;   // assaultbase, caravanambush: their own components
             try
             {
                 int now = Find.TickManager.TicksGame;

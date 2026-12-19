@@ -1,6 +1,6 @@
 # Changelog
 
-## 1.11.0 (2026-12-17): HSK Tactical AI 0.5.0
+## 1.11.0 (2026-12-19): HSK Tactical AI 0.5.0, rebuilds for RimWorld 1.7.5041
 
 **HSK Tactical AI 0.5.0** (tuning release): raids commit and fight. Up to now most raids looked at your base, held
 back and left. They still do not walk into a killbox, but they withdraw only when they are beaten. Every number below
@@ -97,7 +97,6 @@ power and roles".
   equipment for raiders" on, a gas raid hands out deathbreath and barbsmoke grenades.
 - **"Pressing on" while quiet at your base** now counts only once the assault has started, not while the raid is
   still lining up.
-- **Hidden mines and traps:** enemy mines, IEDs and traps are not shown until one of your colonists spots one. Colonists within 5 cells have a chance by sight and skill, more likely up close. Once spotted, a trap is shown and your colonists path around it; otherwise you find it the hard way.
 - **Fixes:**
   - the "best-armoured" spearhead and the raid memory's armour reading now see worn armour (under Combat Extended
     they saw only natural armour, the same for everybody);
@@ -110,6 +109,7 @@ power and roles".
   - solar and wind generators;
   - HSK turret mixes (early, industrial, spacer, fallout) and 2x2 / 3x3 turrets;
   - `raidRecord`, for the same raid in every variant of an A/B test.
+
 **Third part (2026-12-18, from playtest feedback).** Every item is a setting in the mod settings.
 
 - **Against turrets, smarter:**
@@ -148,6 +148,36 @@ power and roles".
   guns at the map edge; drop-pod reinforcements joining before they landed.
 - **AI Lab** (testing only): raid record/replay, batches of runs in one game launch, a minimal mod list, and new
   measures (blind / stunned turret seconds, casualty records).
+
+### HSK Tactical AI 0.5.0 – Caravan ambushes (2026-12-18)
+
+When enemies ambush one of your caravans, they are already in position when the map opens, and the ambush is sprung at
+once. Before this they walked in from the map edge. It never happens on your home map; vanilla's frequency and points
+stay, so bigger caravans are still ambushed more often.
+
+- **Kill zone:** a route runs through the caravan; the ambushers wait in cover along it, with cut-off men at both ends.
+- **Types, by the faction's tech level, style and commander:**
+  - **L-shaped:** a line along the route and a line across its head.
+  - **Both sides:** staggered so the two lines don't shoot each other.
+  - **IED:** command charges blow on the lead element, with more IEDs on the side you would run to.
+  - **Minefield:** a roadblock with mines, covered by long guns further down the route.
+  - **Hit and run:** a volley, then they move on and strike again.
+  - **Snipers:** they break contact when you close in.
+  - **Toll roadblock:** pay a fifth of your silver to pass, or fight.
+  - **Tribal stampede:** a maddened herd is driven at you first.
+  - **Area ambush:** a second ambush waits further down the route.
+  - **Ford:** you are caught in the water.
+  - **Kidnapping ambush:** they close in to grab someone and run.
+- **Scout:** your caravan's best scout may spot the ambush first, by skill against the ambush's concealment (sharp
+  commanders and night are harder to spot), at most 85%. Spotted, the kill zone lies ahead, their positions are shown and
+  you can deploy, go round or leave. Missed, you are in the middle of it.
+- **Revenge:** raid a faction's camp, outpost, town or city and that faction may lay an ambush for your caravan on its way
+  out. The chance is 35%, 50%, 65% or 80% by the kind of place, plus 5% per kill, at most 95%. It comes 3 to 36 hours
+  later and is a quarter stronger than a normal ambush. The letter says who followed you, and from where.
+- **Letters:** they name the kind of ambush.
+- **Settings:** on/off, the scout's base chance, and how long they fire before moving in.
+- **AI Lab:** a new "caravanambush" scenario.
+
 ### HSK Tactical AI 0.5.0 – NPC base defence (2026-12-18)
 
 When you attack a faction's settlement or outpost, the defenders now fight it as a defence rather than vanilla's all-out charge.
@@ -183,6 +213,7 @@ When you attack a faction's settlement or outpost, the defenders now fight it as
   - Lab: siege scatter went from 78 to 11 cells, base mortars from 107 to 2 cells.
   - A base mortar with nothing marked holds back hopeless long shots.
   - Spotting depends on tech level: tribes have none, Medieval spotters give half aim.
+- **Hidden mines and traps:** enemy mines, IEDs and traps are not shown until one of your colonists spots one. Colonists within 5 cells have a chance by sight and skill, more likely up close. Once spotted, a trap is shown and your colonists path around it; otherwise you find it the hard way.
 - **Raiders fire on the move:** while closing in, a raider with one of your people in range and in sight stops for a short burst, then moves on. Before this the approach was a silent walk.
 - **Prone under fire:** prone now starts at 3x a pawn's suppression threshold (a setting) instead of waiting for Combat Extended's hunkering at 10x, which almost never happened. Base defenders go prone too.
 - **Fixes:**
@@ -191,6 +222,16 @@ When you attack a faction's settlement or outpost, the defenders now fight it as
   - The raid planner never treats a base's own defenders as a raid.
 - **AI Lab:** a new "assaultbase" scenario, in which a player squad attacks a generated faction base. It takes pictures
   of the base and wires its power as a real base map does.
+
+### The other mods
+
+Rebuilt against RimWorld 1.7.5041 (stable):
+- **HSK Chemical Warfare 0.2.0:** the deadlier a gas, the more expensive and rarer its ingredients. Before this, the two
+  deadliest gases were among the cheapest. Built against the updated Custom Gas Framework.
+- **HSK 1.7 Compatibility Fixes 1.0.3:** the claymore patch is gone. HSK Watcher Fallout 3 now ships working claymores, and
+  the patch was removing them from the game.
+- **HSK Weapon Blueprints 0.1.2** and **Relation Based Trading 2.1.2:** rebuilds, no changes in play.
+
 ## 1.10.1 (2026-12-17): HSK Tactical AI 0.4.1
 
 **HSK Tactical AI 0.4.1** (bug-fix release): raids that left too early or stood still. No balance values changed.
