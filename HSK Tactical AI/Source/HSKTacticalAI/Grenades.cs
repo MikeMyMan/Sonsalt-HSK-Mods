@@ -33,7 +33,7 @@ namespace HSKTacticalAI
     public static class Grenades
     {
         public static int FragsGiven, SmokesGiven, FragOrders, SmokeOrders;
-        private static readonly HashSet<int> equippedLords = new HashSet<int>();
+        internal static readonly HashSet<int> equippedLords = new HashSet<int>();
 
         private static JobDef throwJob;
         public static JobDef ThrowJob => throwJob ?? (throwJob = DefDatabase<JobDef>.GetNamedSilentFail("OpportunisticAttack"));
@@ -105,8 +105,30 @@ namespace HSKTacticalAI
                 }
         }
 
-        public static int ShieldFragsGiven, ShieldThrows;
-        private static readonly HashSet<Pawn> shieldKitted = new HashSet<Pawn>();
+        public static int ShieldFragsGiven, ShieldThrows, BreacherSmokesGiven;
+        internal static readonly HashSet<int> breacherSmokedLords = new HashSet<int>();
+
+        /// <summary>
+        /// Against automatic turrets (blind in smoke) every member of the breach team carries one smoke grenade - once per
+        /// raid, after the way in is planned (the team is chosen there). Industrial factions and up, with the raider kit on.
+        /// </summary>
+        public static void SmokeBreachers(Lord lord, AssaultPlan plan)
+        {
+            var s = TacticalAIMod.Settings;
+            if (s == null || !s.grenadeKit || !s.equipRaiders || !s.antiTurret || lord?.faction == null || plan.breachTeam.Count == 0
+                || lord.faction.def.techLevel < TechLevel.Industrial || !FactionMemory.LearnedTurrets(lord, plan) || !breacherSmokedLords.Add(lord.loadID)) return;
+            ThingDef smoke = DefDatabase<ThingDef>.GetNamedSilentFail("CE_Weapon_GrenadeSmoke");
+            Map map = lord.Map;
+            if (smoke == null || map == null
+                || !map.listerBuildings.allBuildingsColonist.Any(b => b is Building_Turret t && t.TryGetComp<CompMannable>() == null)) return;
+            foreach (var p in plan.breachTeam.Where(p => p.RaceProps.Humanlike && p.inventory != null && !p.Dead))
+            {
+                if (CarriedSmoke(p) != null) continue;
+                Thing g = ThingMaker.MakeThing(smoke);
+                if (p.inventory.innerContainer.TryAdd(g)) { SmokesGiven++; BreacherSmokesGiven++; }
+            }
+        }
+        internal static readonly HashSet<Pawn> shieldKitted = new HashSet<Pawn>();
 
         /// <summary>The faction's thrown explosive: frag (Industrial+), else stick bomb.</summary>
         public static ThingDef FragFor(TechLevel tech) =>
@@ -170,7 +192,7 @@ namespace HSKTacticalAI
         public static float FragRange(Pawn p) { Thing f = CarriedFrag(p); return f != null ? Range(f) : 0f; }
 
         /// <summary>Range of the thrown item (90 %, for a safe cast).</summary>
-        private static float Range(Thing item) => (item.def.Verbs.Where(v => !v.IsMeleeAttack).Select(v => v.range).DefaultIfEmpty(10f).Max()) * 0.9f;
+        internal static float Range(Thing item) => (item.def.Verbs.Where(v => !v.IsMeleeAttack).Select(v => v.range).DefaultIfEmpty(10f).Max()) * 0.9f;
 
         /// <summary>Blast radius of the thrown item (frag ~2, smoke ~6.5).</summary>
         private static float Blast(Thing item) =>
@@ -241,7 +263,7 @@ namespace HSKTacticalAI
             return best;
         }
 
-        private static readonly Dictionary<Pawn, int> lastThrow = new Dictionary<Pawn, int>();
+        internal static readonly Dictionary<Pawn, int> lastThrow = new Dictionary<Pawn, int>();
 
         /// <summary>
         /// In the fight: a raider with a frag throws it where the blast catches 2+ defenders, or 1 in cover, from where it
@@ -447,6 +469,7 @@ namespace HSKTacticalAI
             if (ThrowJob == null || o.item == null || o.item.Destroyed || !p.inventory.innerContainer.Contains(o.item)
                 || !o.cell.IsValid || Find.TickManager.TicksGame - o.issuedTick > 900)
             {
+                if (o.item != null && AntiTurret.IsEmp(o.item.def)) AntiTurret.EmpOrdersDropped++;
                 plan.throwOrders.Remove(p);
                 return null;
             }
@@ -463,6 +486,7 @@ namespace HSKTacticalAI
             t.maxNumStaticAttacks = 1;
             t.expiryInterval = 300;
             if (o.smoke) SmokeOrders++; else FragOrders++;
+            if (AntiTurret.IsEmp(o.item.def)) AntiTurret.EmpThrowJobs++;
             return t;
         }
     }

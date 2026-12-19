@@ -44,7 +44,7 @@ namespace HSKTacticalAI
     /// </summary>
     public static class CrewWeapons
     {
-        public static int Teams, Deployed, Abandoned, Waits, Faced, CrewBehind, PackedUp, Wrecked;
+        public static int Teams, Deployed, Abandoned, Waits, Faced, CrewBehind, PackedUp, Wrecked, HeGunsPicked;
         public static string Seen = "";
         private static List<ThingDef> candidates;
 
@@ -70,6 +70,12 @@ namespace HSKTacticalAI
             if (n == 0) return;
             var guns = Candidates().Where(d => d.techLevel <= lord.faction.def.techLevel && ItemSources.Allowed(d)).ToList();
             if (guns.Count == 0) return;
+            // the faction learned of the turrets (survivors): an HE gun (AGS-30 and the like) if the modlist has one
+            if (s.antiTurret && s.antiTurretKitNeedsMemory && FactionMemory.LearnedTurrets(lord, plan))
+            {
+                var he = guns.Where(d => FactionMemory.Explosive(d.building.turretGunDef)).ToList();
+                if (he.Count > 0) { guns = he; plan.capability += "; HE crew gun vs remembered turrets"; HeGunsPicked++; }
+            }
             var pool = people.Where(p => !plan.breachTeam.Contains(p) && p != plan.leader
                                          && (!plan.roleOf.TryGetValue(p, out var r) || r == RaidRole.Rifleman || r == RaidRole.Support || r == RaidRole.Marksman))
                              .OrderByDescending(p => p.skills?.GetSkill(SkillDefOf.Shooting)?.Level ?? 0).ToList();
@@ -162,7 +168,7 @@ namespace HSKTacticalAI
                         float rad = (from + a) * Mathf.Deg2Rad, r = Mathf.Min(range * frac, 90f);
                         var c = new IntVec3(plan.objective.x + Mathf.RoundToInt(Mathf.Cos(rad) * r), 0, plan.objective.z + Mathf.RoundToInt(Mathf.Sin(rad) * r));
                         if (!c.InBounds(map)) continue;
-                        c = CellFinder.StandableCellNear(c, map, 3f, x => x.GetEdifice(map) == null && !plan.csw.Any(t => t.post.DistanceTo(x) < 8f));
+                        c = CellFinder.StandableCellNear(c, map, 3f, x => x.InBounds(map) && x.GetEdifice(map) == null && !plan.csw.Any(t => t.post.DistanceTo(x) < 8f));
                         if (!c.IsValid || (haveThreat && tm.FireAt(c) > maxFire)) continue;
                         if (!gunner.CanReach(c, PathEndMode.OnCell, Danger.Deadly) || !Sees(c)) continue;
                         float score = Mathf.Abs(a) * 0.05f + (JobGiver_HSKTAI_Support.HasCover(c, plan.objective, map) ? 0f : 6f) + (haveThreat ? tm.FireAt(c) * 20f : 0f)
@@ -198,6 +204,7 @@ namespace HSKTacticalAI
                 if (!crewAlive || plan.phase == PlanPhase.Converted) { Abandon(t); continue; }
                 if (t.deployed)
                 {
+                    AntiTurret.CrewOrder(map, plan, t.gun);   // approach: onto a covering player turret first (round 2)
                     // an idle gun points where the trouble is (playtest 2026-10-25: "not facing the target"): the nearest
                     // colonist in range, else the base
                     if (t.gun != null && t.gun.Spawned && !t.gun.CurrentTarget.IsValid)
@@ -223,7 +230,7 @@ namespace HSKTacticalAI
             var packed = inv.OfType<MinifiedThing>().FirstOrDefault(m => m.InnerThing?.def == t.turretDef);
             if (packed == null) { t.abandoned = true; return; }
             IntVec3 cell = t.gunner.Position;
-            if (cell.GetEdifice(map) != null) cell = CellFinder.StandableCellNear(cell, map, 2f, x => x.GetEdifice(map) == null);
+            if (cell.GetEdifice(map) != null) cell = CellFinder.StandableCellNear(cell, map, 2f, x => x.InBounds(map) && x.GetEdifice(map) == null);   // the validator sees cells off the map edge
             if (!cell.IsValid) return;
             Thing inner = packed.InnerThing;
             inv.Remove(packed);
@@ -261,7 +268,7 @@ namespace HSKTacticalAI
                 pTopRot?.SetValue(top, (at.ToVector3Shifted() - gun.DrawPos).AngleFlat());
                 Faced++;
             }
-            catch { }
+            catch (System.Exception caughtEx) { TaiLog.Caught("CrewWeapons.FaceGun (turret top rotation)", caughtEx); }
         }
 
         private static void Abandon(CswTeam t)
@@ -294,10 +301,13 @@ namespace HSKTacticalAI
             }
         }
 
-        private static bool Leaving(Pawn p)
+        internal static bool Leaving(Pawn p)
         {
             var d = p.mindState?.duty?.def;
-            return p.GetLord()?.CurLordToil is LordToil_ExitMap || d == DutyDefOf.ExitMapBest || d == DutyDefOf.ExitMapBestAndDefendSelf || d == DutyDefOf.ExitMapRandom;
+            var toil = p.GetLord()?.CurLordToil;
+            // leaving with captives or loot counts too (Lab: kidnap raids left both guns standing)
+            return toil is LordToil_ExitMap || toil is LordToil_KidnapCover || toil is LordToil_StealCover
+                   || d == DutyDefOf.ExitMapBest || d == DutyDefOf.ExitMapBestAndDefendSelf || d == DutyDefOf.ExitMapRandom;
         }
 
         /// <summary>
@@ -317,7 +327,7 @@ namespace HSKTacticalAI
                                  && plan.members.Contains(p) && p.CanReach(t.gun, PathEndMode.Touch, Danger.Deadly);
             IntVec3 at = t.gun.Position;
             Pawn who = t.Crew.Where(Able).OrderBy(p => p == t.gunner ? 0 : 1).ThenBy(p => p.Position.DistanceToSquared(at)).FirstOrDefault()
-                       ?? plan.members.Where(p => Able(p) && p.Position.DistanceTo(at) <= 15f).OrderBy(p => p.Position.DistanceToSquared(at)).FirstOrDefault();
+                       ?? plan.members.Where(p => Able(p) && p.Position.DistanceTo(at) <= 40f).OrderBy(p => p.Position.DistanceToSquared(at)).FirstOrDefault();   // 15 -> 40 (Martin 2026-12-18: "they leave all of the weapons intact")
             if (who == null) { Abandon(t); return; }
             // the gun is still held (a crew member manning it): he packs it himself, or lets go first (s1_comp_off:
             // "could not reserve" when another raider was sent while the gunner still manned it)
@@ -333,7 +343,7 @@ namespace HSKTacticalAI
             float fire = tm != null && tm.CompletedCycles > 0 ? tm.FireAt(at) : 0f;
             float dist = who.Position.DistanceTo(at);
             JobDef jd = fire <= TacticalAIMod.Settings.safeFire * 4f && dist <= 30f ? TAI_DefOf.HSKTAI_PackCSW
-                      : dist <= 15f ? TAI_DefOf.HSKTAI_WreckCSW : null;
+                      : dist <= 40f ? TAI_DefOf.HSKTAI_WreckCSW : null;
             if (jd == null) { Abandon(t); return; }
             t.recoverTries++;
             t.recoverer = who;
@@ -361,6 +371,7 @@ namespace HSKTacticalAI
             if (gun == null || !gun.Spawned) return;
             var t = TeamWithGun(p, gun);
             FleckMaker.ThrowMicroSparks(gun.DrawPos, gun.Map);
+            SiegeDigIn.NoteWrecked(gun);
             gun.Destroy(DestroyMode.KillFinalize);
             Wrecked++;
             if (t != null) { t.wrecked = true; t.abandoned = true; }
@@ -455,7 +466,7 @@ namespace HSKTacticalAI
         }
 
         public static int CoverPosts;
-        private static readonly Dictionary<Pawn, (IntVec3 anchor, IntVec3 cell)> coverOf = new Dictionary<Pawn, (IntVec3, IntVec3)>();
+        internal static readonly Dictionary<Pawn, (IntVec3 anchor, IntVec3 cell)> coverOf = new Dictionary<Pawn, (IntVec3, IntVec3)>();
 
         /// <summary>A bearer's spot: 3 back and 5 to his side of the gun (or gunner), 3.5-9 cells off, 2.5+ from the crew, in cover.</summary>
         private static IntVec3 CoverPost(Pawn bearer, CswTeam t, IntVec3 anchor, IntVec3 objective, Map map)

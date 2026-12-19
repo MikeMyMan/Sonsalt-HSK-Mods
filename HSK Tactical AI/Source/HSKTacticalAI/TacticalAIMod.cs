@@ -6,10 +6,10 @@ namespace HSKTacticalAI
 {
     public class TacticalAIMod : Mod
     {
-        public const string Version = "0.4.0";
+        public const string Version = "0.5.0";
         public static TacticalAISettings Settings;
         public static Harmony Harmony;
-        public static ModContentPack Content;
+        public static new ModContentPack Content;
 
         public TacticalAIMod(ModContentPack content) : base(content)
         {
@@ -17,8 +17,12 @@ namespace HSKTacticalAI
             Settings = GetSettings<TacticalAISettings>();
             Harmony = new Harmony("sonsalt.hsk.tacticalai");
             if (Settings.enabled) PatchEachFeature();
-            Log.Message("[HSK Tactical AI] " + Version + " loaded" + (AILab.Active ? " - AI Lab run: " + AILab.Config.runId : "")
-                        + (Settings.enabled ? "" : " - switched off in the mod settings, nothing patched"));
+            if (Settings.enabled) CEBindings.SelfTest();   // which Combat Extended names this build still has (start-up block)
+            TaiLog.ApplyLevel();
+            // the start-up block (0.5.0, TaiLog): version and build, game and CE version, patches, related mods, changed settings.
+            // With the log level Off only this one line is left.
+            if (TaiLog.Summary) TaiLog.Startup("mod loaded");
+            else Log.Message(TaiLog.Prefix + Version + " loaded, log level Off" + (Settings.enabled ? "" : " - switched off in the mod settings, nothing patched"));
         }
 
         public static bool Patched { get; private set; }
@@ -30,16 +34,19 @@ namespace HSKTacticalAI
             if (on)
             {
                 if (!Patched) PatchEachFeature();
+                TaiLog.ApplyLevel();
+                TaiLog.Msg("switched on in the mod settings: " + AppliedPatches + " patch classes applied, " + SkippedPatches.Count + " skipped, " + FailedPatches.Count + " failed");
                 return;
             }
             AssaultPlanner.DropAllPlans();   // raids get vanilla duties right away (our duty patches see "off" already)
-            if (Patched) { Harmony.UnpatchAll(Harmony.Id); Patched = false; }
-            Log.Message("[HSK Tactical AI] switched off: all patches removed");
+            if (Patched) { Harmony.UnpatchAll(Harmony.Id); Patched = false; DebugJobHook.Forget(); }
+            TaiLog.Msg("switched off in the mod settings: all patches removed, raids are vanilla from here");
         }
 
         /// <summary>Patch classes that failed to apply (target renamed or removed, e.g. after an HSK alpha update): shown in the settings.</summary>
         public static readonly System.Collections.Generic.List<string> FailedPatches = new System.Collections.Generic.List<string>();
-        /// <summary>Patch classes whose Prepare() said no (the optional mod they hook isn't loaded).</summary>
+        /// <summary>Patch classes whose Prepare() said no: the type or method they hook was not found (its optional mod isn't
+        /// loaded, or the mod renamed it).</summary>
         public static readonly System.Collections.Generic.List<string> SkippedPatches = new System.Collections.Generic.List<string>();
         public static int AppliedPatches;
 
@@ -50,7 +57,7 @@ namespace HSKTacticalAI
         /// </summary>
         private static void PatchEachFeature()
         {
-            FailedPatches.Clear(); SkippedPatches.Clear(); AppliedPatches = 0;
+            FailedPatches.Clear(); SkippedPatches.Clear(); AppliedPatches = 0; TaiLog.FailedPatchReasons.Clear();
             Patched = true;
             foreach (System.Type t in AccessTools.GetTypesFromAssembly(typeof(TacticalAIMod).Assembly))
             {
@@ -64,17 +71,17 @@ namespace HSKTacticalAI
                     System.Exception inner = e;
                     while (inner.InnerException != null) inner = inner.InnerException;
                     FailedPatches.Add(PatchName(t));
-                    Log.Warning("[HSK Tactical AI] " + PatchName(t) + " disabled: " + inner.Message
+                    TaiLog.FailedPatchReasons[PatchName(t)] = inner.GetType().Name + ": " + inner.Message;
+                    TaiLog.Warn(PatchName(t) + " disabled: " + inner.Message
                                 + " (probably renamed in an HSK, CE or RimWorld update; the rest of the mod keeps working)");
                     continue;
                 }
-                if (done == null || done.Count == 0) SkippedPatches.Add(PatchName(t));   // Prepare() said no: its mod isn't loaded
+                if (done == null || done.Count == 0) SkippedPatches.Add(PatchName(t));   // Prepare() said no: its target wasn't found
                 else AppliedPatches++;
             }
-            if (SkippedPatches.Count > 0)
-                Log.Message("[HSK Tactical AI] optional mod not loaded, skipped: " + string.Join(", ", SkippedPatches));
+            // the applied and skipped patches are listed in the start-up block (TaiLog.Startup); failures are a warning as well
             if (FailedPatches.Count > 0)
-                Log.Warning("[HSK Tactical AI] " + FailedPatches.Count + " of " + (AppliedPatches + FailedPatches.Count) + " patches could not be applied: " + string.Join(", ", FailedPatches));
+                TaiLog.Warn(FailedPatches.Count + " of " + (AppliedPatches + FailedPatches.Count) + " patches could not be applied: " + string.Join(", ", FailedPatches));
         }
 
         private static string PatchName(System.Type t) => t.DeclaringType != null ? t.DeclaringType.Name + "." + t.Name : t.Name;
@@ -86,13 +93,17 @@ namespace HSKTacticalAI
 
     public class TacticalAISettings : ModSettings
     {
+        // support log (0.5.0, TaiLog): 0 Off, 1 Summary (start-up block, 5-15 lines per raid), 2 Detailed (every phase and
+        // decision), 3 Debug (duties and jobs per raider, rate-limited)
+        public int logLevel = 1;
+
         public bool enableThreatMap = true;
         public bool showThreatOverlay;
         public float budgetMsPerTick = 1.0f;
         public int cycleTicksCombat = 120;
         public int cycleTicksPeace = 900;
         public float weightDrafted = 1.0f;
-        public float weightUndrafted = 0.4f;
+        public float weightUndrafted = 0.4f;         // 0.5.0: planning weight only while latentFire is on (not a fire source for "under fire")
         public float weightTurret = 1.5f;
 
         // breach planning (0.2)
@@ -116,7 +127,7 @@ namespace HSKTacticalAI
         public int stagingDistance = 12;             // cells back from the breach point where the rest of the raid waits
         public float chargeWallDamageEstimate = 800f; // wall HP one breach charge removes (planning estimate)
         public float toolHpBudget = 2500f;           // wall HP one raider with a breach tool can take down in reasonable time
-        public int standoffTicks = 6000;             // a raid that can't break in holds this long, then withdraws
+        public int standoffTicks = 15000;            // a raid that can't break in holds this long, then withdraws (0.4.1: 6000)
         public float safeFire = 0.05f;               // threat-map value counted as "dead ground" (out of the defenders' fire)
         public float routeCostPerFire = 400f;        // extra path cost per unit of defender fire on a route cell (wide arcs)
         public int routeBaseCostInFire = 60;         // extra path cost for any cell the defenders can shoot
@@ -196,7 +207,7 @@ namespace HSKTacticalAI
         public bool openCrossing = true;             // walk assault over open ground: covered approach, massed rush, smoke screen or attrition
         public int openGroundCells = 8;              // route cells in fire without cover that make it open ground
         public float overwhelmOdds = 3f;             // massed rush over open ground: raw odds, attackers vs defenders
-        public float assaultOdds = 3f;               // assault only at these raw odds (3:1); weaker raids siege, snipe, plunder or leave
+        public float assaultOdds = 1.6f;             // assault only at these raw odds; weaker raids siege, snipe, plunder or leave (0.4.1: 3, against a score that counted every colonist and turret)
         public float suppressionLauncher = 4f;       // grenade / rocket launchers, mortars
         public int smokeSettleTicks = 150;           // smoke screen: rush once it is up
         public int attritionTicks = 2700;            // out of range, base of fire only, this long; then bound in or withdraw
@@ -214,9 +225,9 @@ namespace HSKTacticalAI
         public int assaultBoundTicks = 240;          // fire and movement: each half moves this long, then covers
         public int mgShortBurst = 5;                 // MG at a point target beyond close range: rounds per burst (guns without a burst mode)
         public int rifleShortBurst = 3;              // rifles on burst without a burst mode
-        public float suppressionScale = 2.5f;        // all suppression x this (CE thresholds: about 65 to pin, 650 to hunker)
+        public float suppressionScale = 2.5f;        // suppression of the player's side x this (CE thresholds: about 65 to pin, 650 to hunker); 0.4.1: of everyone
         public bool ammoWithdraw = true;             // withdraw when most gunners are nearly out of ammunition
-        public float ammoWithdrawShare = 0.5f;
+        public float ammoWithdrawShare = 0.75f;      // ... this share of them (0.4.1: 0.5)
         public bool flankManeuver = true;            // out of range: the maneuver element flanks by a covered approach while the base of fire pins
         public int flankTicks = 2400;                // go after this long even if the flank group is not all in position
         public bool breachFallback = true;
@@ -259,6 +270,7 @@ namespace HSKTacticalAI
         public float plunderRecallFraction = 0.6f;   // slow breaches (tools, fire, tunnels): back at the stack once this much wall is down
         // tactical competence (0.2): the leader's intelligence and the faction's tech level decide how smart the raid acts
         public bool tacticalCompetence = true;
+        public bool competenceTechFloor = true;      // a faction's tech level sets a least competence (drill, doctrine): Neolithic 0.10 .. Spacer 0.70
         public float competenceIntelWeight = 0.7f;   // share of the leader's intelligence (the rest: the tech ceiling alone)
         public bool competenceLossOfCommand = true;  // leader down or dead: the next in rank takes over, less sharp, after a moment of confusion
         public bool competenceReadout;               // message + log line with each raid's competence; threat-map button tooltip
@@ -292,18 +304,109 @@ namespace HSKTacticalAI
         public bool operations = true;               // coordinated operations: hammer and anvil, armoured spearhead (sharp commands)
         public float operationChance = 0.2f;         // ... chance per raid (twice as likely after a failed raid here)
         public string operationOverride = "";        // AI Lab only (not saved): hammer | vanguard
-        public float scoutShare = 0.10f;             // base weight of a scouting raid (assault = 1)
-        public float sabotageShare = 0.15f;          // base weight of a sabotage raid
+        public float scoutShare = 0.05f;             // base weight of a scouting raid (assault = 1); 0.4.1: 0.10
+        public float sabotageShare = 0.08f;          // base weight of a sabotage raid; 0.4.1: 0.15
         public int scoutObserveTicks = 2500;         // a scouting party watches this long, then leaves
         public int sabotageTicks = 6000;             // a sabotage raid leaves after this long at the latest
         public int sabotageIdleTicks = 1500;         // ... or once it has found nothing to wreck for this long
         public string raidGoalOverride = "";        // AI Lab only (not saved): assault | scout | sabotage
         public int labDownRaiderTick = -1;           // AI Lab only (not saved): this many ticks into the raid, down the most exposed raider (rescue / covering-fire tests)
         public int cornerHoldTicks = 1800;           // ... and clearing the gap by fire before entry: at most this long after H-hour
+        // raid commitment (0.5.0). Old values are those of 0.4.1.
+        public float forceUndraftedWeight = 0.5f;    // force score: an armed colonist who is not drafted counts this much (0.4.1: 1) ...
+        public int forceUndraftedGraceTicks = 2500;  // ... but only once the raid was planned this long ago: before, the player has not had time to draft (0.5.0, Lab k050)
+        public float forceUnarmedWeight = 0.2f;      // ... a colonist without a weapon (0.4.1: 1, of a score that is small anyway)
+        public float forceTurretFarWeight = 0.5f;    // ... a turret far from the objective and from the raid's way to it (0.4.1: 1)
+        public float forceTurretNearCells = 45f;     // ... "far" is beyond this many cells
+        public float forceArmourK = 6f;              // ... armour term 1 + a/(a+k), a in mm under CE (0.4.1: 1 + Clamp01(natural armour))
+        public float hHourHysteresis = 0.6f;         // at H-hour, withdraw only below this share of the planning threshold (0.4.1: 1)
+        public int standoffReassessTicks = 2500;     // a standing-off raid weighs the odds again this often (0.4.1: never)
+        public float standoffCommitRatio = 1f;       // ... and plans its assault at this share of the required odds
+        public float raiderSuppressionScale = 1f;    // suppression of everyone else: 1 = Combat Extended's own calculation and decay; other values = this mod's model x that (0.4.1: 2.5)
+        public float ammoWithdrawMagFraction = 0.5f; // ammunition: "nearly out" is under this share of one magazine, loaded and carried (0.4.1: 1)
+        public float ammoWithdrawNearObjective = 15f; // ... and not while a third of the raid is within this many cells of the objective (0.4.1: no such condition)
+        public float plunderLooterLifetimeShare = 0.15f; // looting: over the whole raid at most this share of those who came carry loot off the map (0.4.1: no lifetime cap)
+        public bool lootOnlyWhenWinning = true;      // ... and nobody does during the approach or assault unless the raid is winning (0.4.1: any time)
+        public int slavingCaptiveDivisor = 8;        // slaving raids leave after max(1, raiders / this) captives (0.4.1: after the first)
+        public int slavingCaptiveWaitTicks = 2500;   // ... or with at least one, when no other was taken for this long
+        public float memoryFailWeight = 0.35f;       // raid memory: a raid beaten in combat adds this to "that approach fails" (0.4.1: 0.6, for any withdrawal)
+        public bool holdVanillaExits = true;         // vanilla "start stealing" / "start kidnapping" wait while a plan is in its approach or assault and a defender stands (0.4.1: not held)
+        public bool satisfiedCreditAll = true;       // satisfied hold: all colony damage done while it holds is kept out of "satisfied" (0.4.1: walls and doors only)
+        public int scoutMaxRaid = 6;                 // raid goals: only raids of at most this many scout (0.4.1: any size, x0.3 above 12)
+        public int sabotageMaxRaid = 10;             // ... and only raids of at most this many come for sabotage (0.4.1: any size)
+        public float goalWeakFactor = 1.5f;          // ... a raid under 1:1 is this much likelier to scout or sabotage (0.4.1: scout x2, sabotage x3)
+        public float goalUnknownFactor = 1.5f;       // ... a faction that knows little of you is this much likelier to scout (0.4.1: x2)
+        public bool latentFire = true;               // threat map: undrafted colonists and turrets without power or gunner are not fire sources, only planning weight (0.4.1: fire sources)
+        // targets of opportunity (0.5.0, Momentum): a raid that meets little or no resistance presses on
+        public bool outworksFirst = false;           // the base of fire silences turrets outside the walls that cover the approach before the assault (0.5.0, Lab castle). OFF: Lab o050 - small arms did not silence sandbagged turrets (0 of 4 in 3000 ticks) and the hold kept the raid in their fire longer; needs explosives / crew weapons first
+        public int outworksHoldTicks = 3000;         // ... the breach go signal / H-hour waits for that at most this long
+        public bool antiTurret = true;               // explosives against covering turrets and cutting their power line before the assault (0.5.0)
+        public int antiTurretCutters = 2;            // ... raiders who break the power line
+        public int antiTurretHoldTicks = 2000;
+        public bool antiTurretEmp = true;            // ... EMP grenades onto turrets (stunned up to ~55 s), carriers close in to throwing distance
+        public float goWhenBleeding = 0.15f;         // the breach go comes at once when this share of the raid is lost before it (0 = off)
+        public int breachLauncherTeam = 3;           // launcher breach team size (was 1), also the size of a replacement team
+        public int breachTeamReplacements = 2;       // a breach whose team went down gets at most this many new teams from the raid's launchers / charges
+        public bool holdBackOutOfFire = true;        // before H-hour the raid waits out of fire when its waiting position is in the defenders' fire
+        public float holdBackFire = 1.5f;
+        public bool pushOnProgress = true;           // an attack that is getting somewhere does not fall back to a siege or withdraw when a breach team is lost
+        public float pushOnBreachDone = 0.6f, pushOnDefendersDown = 0.25f, pushOnOddsShare = 0.8f;
+        public float siegeAssaultRatio = 1f;         // a siege that has shelled siegeSoftenTicks assaults once its odds reach this share of the required
+        public int siegeSoftenTicks = 5000;
+        public bool scoutCallIn = true;              // scouts who watched long enough unharmed call the main raid (ScoutCall)
+        public float scoutCallRatio = 3f, scoutCallFortifiedRatio = 5f, scoutCallMaxPoints = 10000f;
+        public int scoutCallDelayTicks = 1500;
+        public int breachHoldTicks = 1500;           // a breach whose inside is a killing ground: wait at the opening (frag volleys, corner fire) at most this long
+        public float breachHoldFire = 3f;            // ... killing ground: threat-map fire inside the opening above this x safeFire
+        public float siegePawnsPerGun = 6f;          // siege guns: one per this many besiegers (at least vanilla's 1-2) ...
+        public int siegeMaxGuns = 5;                 // ... at most this many
+        public bool siegeCampDepth = true;           // mortar-only sieges camp back at siegeCampMortarReach x the mortar's reach (max siegeCampMaxDist)
+        public float siegeCampMortarReach = 0.8f, siegeCampMaxDist = 120f;
+        public bool siegeDigIn = true;               // a supplied siege (rations, artillery) holds: no assault on the harm roll or the clock, losses from siegeHoldLossFraction; leaving sieges wreck their guns
+        public float siegeRationsPerPawn = 0.3f, siegeHoldLossFraction = 0.5f, siegeMaxDays = 5f;
+        public bool mortarAmmoChoice = true;         // raiders' mortars fire the round that suits the target (HE walls, EMP turrets, incendiary wood, gas only at people); siege supply half HE
+        public bool reinforcements = true;           // reinforcement waves while the raid's commander lives (Industrial: from the edge, Spacer+: drop pods)
+        public int reinforceFirstTicks = 1500, reinforceIntervalTicks = 2500, reinforceMaxWaves = 3;
+        public float reinforceChanceRatio = 0.6f, reinforceWaveShare = 0.35f, reinforceBudget = 1f;
+        public bool antiTurretKitNeedsMemory = true; // ... anti-turret kit (EMP, smoke/EMP rounds, HE crew gun, breacher smoke) only once survivors told of the turrets
+        public bool siegeOnNoWayIn = true;           // no way in / breach teams lost: factions that can besiege fall back to a siege instead of leaving
+        public bool waveTemperament = true;          // human-wave factions (waveFactions): attack regardless of odds, no orderly retreat, fight on to heavier losses
+        public bool waveNeolithic = true;            // every Neolithic humanlike faction fights as a human wave (low-tech armies)
+        public string waveFactions = "Feral,NorbalTribe,HoraxCult,OgreMutants";   // ... plus these by defName (low intelligence in the lore: Norbal and Dova genes, savages, cults, mutants)
+        public float waveExtraLoss = 0.15f;
+        public bool antiTurretLauncherRounds = true; // ... grenade launchers fire smoke / EMP rounds at turrets from range (raider kit: 3 smoke + 2 EMP rounds)
+        public int antiTurretRushers = 3;            // ... raiders who run in and break a stunned turret or its line in melee
+        public bool antiTurretShootLine = false;     // ... base of fire / marksmen shoot the power line from outside every turret's range (off: Lab emp051, ~600 jobs, 0 damage)
+        public int antiTurretSmokeTicks = 1200;      // ... smoke on covering auto turrets also this long after H-hour (they cannot target through blinding smoke)
+        public int antiTurretBreacherShots = 0;      // ... a breach-team launcher fires at most this many times at turrets covering its stack point (0 = never; A/B ab050: the shots delayed the breach, no raid reached H-hour)       // ... the breach go signal / H-hour waits for that at most this long
+        public bool assaultRoleCloseGuns = true;     // SMGs, shotguns, machine pistols get the Assault role (entry element, no overwatch) (0.5.0)
+        public int medicsPer = 8;                    // one medic per this many raiders (raids of 6+; was one per raid) (0.5.0)
+        public bool medicsInWithdrawal = true;       // medics keep carrying and tending during the withdrawal (0.5.0)
+        public bool leaderStaysBack = true;          // the raid leader fights with the base of fire, not in the first wave (0.5.0)
+        public float forceTurretWeight = 1.5f;       // force score: a turret counts this much more (0.5.0; Lab castle: raids attacked at 1.3-1.6 and lost 16-20 to four turrets)
+        public float forceTurretCoverBonus = 0.5f;   // ... and up to this much more again behind sandbags / walls / embrasures
+        public bool deathMemory = true;              // routes avoid the cells where raiders of the raid just went down (0.5.0, from Smarter Raid AI / CAI)
+        public int deathMemoryTicks = 1800;          // ... for this long, fading
+        public int deathRouteCost = 600;             // ... path cost at the spot (fading over 3 cells)
+        public float hopelessRatio = 0.5f;           // a standoff below this share of the required odds is hopeless: it takes what lies outside the fire, then leaves (0.5.0)
+        public int hopelessStandoffTicks = 6000;     // ... and leaves after this long instead of standoffTicks
+        public bool handBackGuard = true;            // a raid whose breach plan ran out hands back to vanilla breaching only while not losing; else it withdraws (0.5.0)
+        public bool pressOn = true;                  // master switch
+        public int pressOnCheckTicks = 250;          // momentum is weighed again this often
+        public float pressOnDefendersDown = 0.5f;    // resistance is low when this share of the defenders remembered at planning is down or gone ...
+        public int pressOnQuietTicks = 1500;         // ... or nobody of the raid was hit or suppressed for this long, at or inside the base ...
+        public float pressOnBaseCells = 25f;         // ... "at the base": a third of the raid within this many cells of the objective
+        public float pressOnForceFactor = 1.5f;      // ... or the force ratio now is this many times what an assault needs (0 = not asked)
+        public float pressOnEscalateRatio = 1f;      // a standoff, scouts, saboteurs or a siege pressing on assault at this share of the required odds
+        public int pressOnLoseTicks = 750;           // momentum is lost after the conditions have failed for this long (at once when the exchange turns)
+        public int pressOnMaxTicks = 20000;          // a raid presses on for at most this long in all; then the usual reasons to leave apply
+        public float pressOnCaptiveFactor = 2f;      // slavers pressing on stay for this many times their usual number of captives
+        public float pressOnReach = 60f;             // people and animals this close to a raider are his targets of opportunity
 
         public override void ExposeData()
         {
             base.ExposeData();
+            Scribe_Values.Look(ref logLevel, "logLevel", 1);
             Scribe_Values.Look(ref enableThreatMap, "enableThreatMap", true);
             Scribe_Values.Look(ref showThreatOverlay, "showThreatOverlay", false);
             Scribe_Values.Look(ref budgetMsPerTick, "budgetMsPerTick", 1.0f);
@@ -328,7 +431,7 @@ namespace HSKTacticalAI
             Scribe_Values.Look(ref stagingDistance, "stagingDistance", 12);
             Scribe_Values.Look(ref chargeWallDamageEstimate, "chargeWallDamageEstimate", 800f);
             Scribe_Values.Look(ref toolHpBudget, "toolHpBudget", 2500f);
-            Scribe_Values.Look(ref standoffTicks, "standoffTicks", 6000);
+            Scribe_Values.Look(ref standoffTicks, "standoffTicks", 15000);
             Scribe_Values.Look(ref safeFire, "safeFire", 0.05f);
             Scribe_Values.Look(ref routeCostPerFire, "routeCostPerFire", 400f);
             Scribe_Values.Look(ref routeBaseCostInFire, "routeBaseCostInFire", 60);
@@ -393,7 +496,7 @@ namespace HSKTacticalAI
             Scribe_Values.Look(ref openCrossing, "openCrossing", true);
             Scribe_Values.Look(ref openGroundCells, "openGroundCells", 8);
             Scribe_Values.Look(ref overwhelmOdds, "overwhelmOdds", 3f);
-            Scribe_Values.Look(ref assaultOdds, "assaultOdds", 3f);
+            Scribe_Values.Look(ref assaultOdds, "assaultOdds", 1.6f);
             Scribe_Values.Look(ref suppressionLauncher, "suppressionLauncher", 4f);
             Scribe_Values.Look(ref smokeSettleTicks, "smokeSettleTicks", 150);
             Scribe_Values.Look(ref attritionTicks, "attritionTicks", 2700);
@@ -425,7 +528,7 @@ namespace HSKTacticalAI
             Scribe_Values.Look(ref rifleShortBurst, "rifleShortBurst", 3);
             Scribe_Values.Look(ref suppressionScale, "suppressionScale", 2.5f);
             Scribe_Values.Look(ref ammoWithdraw, "ammoWithdraw", true);
-            Scribe_Values.Look(ref ammoWithdrawShare, "ammoWithdrawShare", 0.5f);
+            Scribe_Values.Look(ref ammoWithdrawShare, "ammoWithdrawShare", 0.75f);
             Scribe_Values.Look(ref flankManeuver, "flankManeuver", true);
             Scribe_Values.Look(ref flankTicks, "flankTicks", 2400);
             Scribe_Values.Look(ref breachFallback, "breachFallback", true);
@@ -467,7 +570,7 @@ namespace HSKTacticalAI
             Scribe_Values.Look(ref plunderPrepRadius, "plunderPrepRadius", 25f);
             Scribe_Values.Look(ref plunderRecallFraction, "plunderRecallFraction", 0.6f);
             Scribe_Values.Look(ref tacticalCompetence, "tacticalCompetence", true);
-            Scribe_Values.Look(ref competenceIntelWeight, "competenceIntelWeight", 0.7f);
+            Scribe_Values.Look(ref competenceIntelWeight, "competenceIntelWeight", 0.7f); Scribe_Values.Look(ref competenceTechFloor, "competenceTechFloor", true);
             Scribe_Values.Look(ref competenceLossOfCommand, "competenceLossOfCommand", true);
             Scribe_Values.Look(ref competenceReadout, "competenceReadout", false);
             Scribe_Values.Look(ref siegeGuards, "siegeGuards", true);
@@ -476,6 +579,8 @@ namespace HSKTacticalAI
             Scribe_Values.Look(ref keepRange, "keepRange", true);
             Scribe_Values.Look(ref launchersStayOut, "launchersStayOut", true);
             Scribe_Values.Look(ref crewWeapons, "crewWeapons", true);
+            Scribe_Values.Look(ref cswMaxMass, "cswMaxMass", 40f);       // 0.4.1: these two were never written and reset on every start
+            Scribe_Values.Look(ref cswWaitTicks, "cswWaitTicks", 3000);
             Scribe_Values.Look(ref fieldFight, "fieldFight", true);
             Scribe_Values.Look(ref indirectFire, "indirectFire", true);
             Scribe_Values.Look(ref breachGear, "breachGear", true);
@@ -493,12 +598,46 @@ namespace HSKTacticalAI
             Scribe_Values.Look(ref arrivalChoice, "arrivalChoice", true);
             Scribe_Values.Look(ref operations, "operations", true);
             Scribe_Values.Look(ref operationChance, "operationChance", 0.2f);
-            Scribe_Values.Look(ref scoutShare, "scoutShare", 0.10f);
-            Scribe_Values.Look(ref sabotageShare, "sabotageShare", 0.15f);
+            Scribe_Values.Look(ref scoutShare, "scoutShare", 0.05f);
+            Scribe_Values.Look(ref sabotageShare, "sabotageShare", 0.08f);
             Scribe_Values.Look(ref scoutObserveTicks, "scoutObserveTicks", 2500);
             Scribe_Values.Look(ref sabotageTicks, "sabotageTicks", 6000);
             Scribe_Values.Look(ref sabotageIdleTicks, "sabotageIdleTicks", 1500);
             Scribe_Values.Look(ref cornerHoldTicks, "cornerHoldTicks", 1800);
+            Scribe_Values.Look(ref forceUndraftedWeight, "forceUndraftedWeight", 0.5f); Scribe_Values.Look(ref forceUndraftedGraceTicks, "forceUndraftedGraceTicks", 2500);
+            Scribe_Values.Look(ref forceUnarmedWeight, "forceUnarmedWeight", 0.2f);
+            Scribe_Values.Look(ref forceTurretFarWeight, "forceTurretFarWeight", 0.5f);
+            Scribe_Values.Look(ref forceTurretNearCells, "forceTurretNearCells", 45f);
+            Scribe_Values.Look(ref forceArmourK, "forceArmourK", 6f);
+            Scribe_Values.Look(ref hHourHysteresis, "hHourHysteresis", 0.6f);
+            Scribe_Values.Look(ref standoffReassessTicks, "standoffReassessTicks", 2500);
+            Scribe_Values.Look(ref standoffCommitRatio, "standoffCommitRatio", 1f);
+            Scribe_Values.Look(ref latentFire, "latentFire", true);
+            Scribe_Values.Look(ref raiderSuppressionScale, "raiderSuppressionScale", 1f);
+            Scribe_Values.Look(ref ammoWithdrawMagFraction, "ammoWithdrawMagFraction", 0.5f);
+            Scribe_Values.Look(ref ammoWithdrawNearObjective, "ammoWithdrawNearObjective", 15f);
+            Scribe_Values.Look(ref plunderLooterLifetimeShare, "plunderLooterLifetimeShare", 0.15f);
+            Scribe_Values.Look(ref lootOnlyWhenWinning, "lootOnlyWhenWinning", true);
+            Scribe_Values.Look(ref slavingCaptiveDivisor, "slavingCaptiveDivisor", 8);
+            Scribe_Values.Look(ref slavingCaptiveWaitTicks, "slavingCaptiveWaitTicks", 2500);
+            Scribe_Values.Look(ref memoryFailWeight, "memoryFailWeight", 0.35f);
+            Scribe_Values.Look(ref holdVanillaExits, "holdVanillaExits", true);
+            Scribe_Values.Look(ref satisfiedCreditAll, "satisfiedCreditAll", true);
+            Scribe_Values.Look(ref scoutMaxRaid, "scoutMaxRaid", 6);
+            Scribe_Values.Look(ref sabotageMaxRaid, "sabotageMaxRaid", 10);
+            Scribe_Values.Look(ref goalWeakFactor, "goalWeakFactor", 1.5f);
+            Scribe_Values.Look(ref goalUnknownFactor, "goalUnknownFactor", 1.5f);
+            Scribe_Values.Look(ref pressOn, "pressOn", true); Scribe_Values.Look(ref outworksFirst, "outworksFirst", false); Scribe_Values.Look(ref outworksHoldTicks, "outworksHoldTicks", 3000); Scribe_Values.Look(ref handBackGuard, "handBackGuard", true); Scribe_Values.Look(ref assaultRoleCloseGuns, "assaultRoleCloseGuns", true); Scribe_Values.Look(ref medicsPer, "medicsPer", 8); Scribe_Values.Look(ref medicsInWithdrawal, "medicsInWithdrawal", true); Scribe_Values.Look(ref leaderStaysBack, "leaderStaysBack", true); Scribe_Values.Look(ref forceTurretWeight, "forceTurretWeight", 1.5f); Scribe_Values.Look(ref forceTurretCoverBonus, "forceTurretCoverBonus", 0.5f); Scribe_Values.Look(ref deathMemory, "deathMemory", true); Scribe_Values.Look(ref deathMemoryTicks, "deathMemoryTicks", 1800); Scribe_Values.Look(ref deathRouteCost, "deathRouteCost", 600); Scribe_Values.Look(ref hopelessRatio, "hopelessRatio", 0.5f); Scribe_Values.Look(ref hopelessStandoffTicks, "hopelessStandoffTicks", 6000); Scribe_Values.Look(ref antiTurret, "antiTurret", true); Scribe_Values.Look(ref antiTurretCutters, "antiTurretCutters", 2); Scribe_Values.Look(ref antiTurretHoldTicks, "antiTurretHoldTicks", 2000); Scribe_Values.Look(ref antiTurretBreacherShots, "antiTurretBreacherShots", 0); Scribe_Values.Look(ref antiTurretSmokeTicks, "antiTurretSmokeTicks", 1200); Scribe_Values.Look(ref antiTurretEmp, "antiTurretEmp", true); Scribe_Values.Look(ref antiTurretRushers, "antiTurretRushers", 3); Scribe_Values.Look(ref antiTurretLauncherRounds, "antiTurretLauncherRounds", true); Scribe_Values.Look(ref antiTurretKitNeedsMemory, "antiTurretKitNeedsMemory", true); Scribe_Values.Look(ref reinforcements, "reinforcements", true); Scribe_Values.Look(ref mortarAmmoChoice, "mortarAmmoChoice", true); Scribe_Values.Look(ref siegeDigIn, "siegeDigIn", true); Scribe_Values.Look(ref siegeCampDepth, "siegeCampDepth", true); Scribe_Values.Look(ref siegePawnsPerGun, "siegePawnsPerGun", 6f); Scribe_Values.Look(ref siegeMaxGuns, "siegeMaxGuns", 5); Scribe_Values.Look(ref breachHoldTicks, "breachHoldTicks", 1500); Scribe_Values.Look(ref scoutCallIn, "scoutCallIn", true); Scribe_Values.Look(ref pushOnProgress, "pushOnProgress", true); Scribe_Values.Look(ref holdBackOutOfFire, "holdBackOutOfFire", true); Scribe_Values.Look(ref breachLauncherTeam, "breachLauncherTeam", 3); Scribe_Values.Look(ref goWhenBleeding, "goWhenBleeding", 0.15f); Scribe_Values.Look(ref breachTeamReplacements, "breachTeamReplacements", 2); Scribe_Values.Look(ref holdBackFire, "holdBackFire", 1.5f); Scribe_Values.Look(ref pushOnBreachDone, "pushOnBreachDone", 0.6f); Scribe_Values.Look(ref pushOnDefendersDown, "pushOnDefendersDown", 0.25f); Scribe_Values.Look(ref pushOnOddsShare, "pushOnOddsShare", 0.8f); Scribe_Values.Look(ref siegeAssaultRatio, "siegeAssaultRatio", 1f); Scribe_Values.Look(ref siegeSoftenTicks, "siegeSoftenTicks", 5000); Scribe_Values.Look(ref scoutCallRatio, "scoutCallRatio", 3f); Scribe_Values.Look(ref scoutCallFortifiedRatio, "scoutCallFortifiedRatio", 5f); Scribe_Values.Look(ref scoutCallMaxPoints, "scoutCallMaxPoints", 10000f); Scribe_Values.Look(ref scoutCallDelayTicks, "scoutCallDelayTicks", 1500); Scribe_Values.Look(ref breachHoldFire, "breachHoldFire", 3f); Scribe_Values.Look(ref siegeCampMortarReach, "siegeCampMortarReach", 0.8f); Scribe_Values.Look(ref siegeCampMaxDist, "siegeCampMaxDist", 120f); Scribe_Values.Look(ref siegeRationsPerPawn, "siegeRationsPerPawn", 0.3f); Scribe_Values.Look(ref siegeHoldLossFraction, "siegeHoldLossFraction", 0.5f); Scribe_Values.Look(ref siegeMaxDays, "siegeMaxDays", 5f); Scribe_Values.Look(ref reinforceFirstTicks, "reinforceFirstTicks", 1500); Scribe_Values.Look(ref reinforceIntervalTicks, "reinforceIntervalTicks", 2500); Scribe_Values.Look(ref reinforceMaxWaves, "reinforceMaxWaves", 3); Scribe_Values.Look(ref reinforceChanceRatio, "reinforceChanceRatio", 0.6f); Scribe_Values.Look(ref reinforceWaveShare, "reinforceWaveShare", 0.35f); Scribe_Values.Look(ref reinforceBudget, "reinforceBudget", 1f); Scribe_Values.Look(ref siegeOnNoWayIn, "siegeOnNoWayIn", true); Scribe_Values.Look(ref waveTemperament, "waveTemperament", true); Scribe_Values.Look(ref waveFactions, "waveFactions2", "Feral,NorbalTribe,HoraxCult,OgreMutants"); Scribe_Values.Look(ref waveNeolithic, "waveNeolithic", true); Scribe_Values.Look(ref waveExtraLoss, "waveExtraLoss", 0.15f); Scribe_Values.Look(ref antiTurretShootLine, "antiTurretShootLine", false);
+            Scribe_Values.Look(ref pressOnCheckTicks, "pressOnCheckTicks", 250);
+            Scribe_Values.Look(ref pressOnDefendersDown, "pressOnDefendersDown", 0.5f);
+            Scribe_Values.Look(ref pressOnQuietTicks, "pressOnQuietTicks", 1500);
+            Scribe_Values.Look(ref pressOnBaseCells, "pressOnBaseCells", 25f);
+            Scribe_Values.Look(ref pressOnForceFactor, "pressOnForceFactor", 1.5f);
+            Scribe_Values.Look(ref pressOnEscalateRatio, "pressOnEscalateRatio", 1f);
+            Scribe_Values.Look(ref pressOnLoseTicks, "pressOnLoseTicks", 750);
+            Scribe_Values.Look(ref pressOnMaxTicks, "pressOnMaxTicks", 20000);
+            Scribe_Values.Look(ref pressOnCaptiveFactor, "pressOnCaptiveFactor", 2f);
+            Scribe_Values.Look(ref pressOnReach, "pressOnReach", 60f);
         }
 
         public void DoWindow(Rect inRect) => SettingsWindow.Draw(this, inRect);

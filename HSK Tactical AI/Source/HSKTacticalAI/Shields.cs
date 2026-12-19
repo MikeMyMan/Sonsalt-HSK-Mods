@@ -415,7 +415,7 @@ namespace HSKTacticalAI
     public static class LoadoutFix
     {
         public static int SidearmSwaps, ShieldsStowed;
-        private static readonly HashSet<Pawn> done = new HashSet<Pawn>();
+        internal static readonly HashSet<Pawn> done = new HashSet<Pawn>();
 
         private static bool OneHanded(ThingDef d) => d?.weaponTags != null && d.weaponTags.Contains("CE_OneHandedWeapon");
 
@@ -451,7 +451,7 @@ namespace HSKTacticalAI
                         ShieldsStowed++;
                     }
                 }
-                catch (System.Exception e) { Log.ErrorOnce("[HSK Tactical AI] loadout fix failed: " + e.Message, 0x48534B43); }
+                catch (System.Exception e) { TaiLog.Caught("LoadoutFix (loadout fix failed)", e, error: true); }
             }
         }
     }

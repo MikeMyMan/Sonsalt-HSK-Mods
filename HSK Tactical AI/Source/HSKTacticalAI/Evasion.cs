@@ -60,7 +60,7 @@ namespace HSKTacticalAI
             {
                 if (map.gasGrid.DensityAt(c, GasType.ToxGas) > 20 && !ToxResistant(p)) return true;
             }
-            catch { }
+            catch (System.Exception caughtEx) { TaiLog.Caught("Evasion.Dangerous (gas grid)", caughtEx); }
             foreach (IntVec3 a in GenAdj.CellsAdjacent8Way(new TargetInfo(c, map)))
                 if (a.InBounds(map) && FireUtility.ContainsStaticFire(a, map)) return true;
             return FireUtility.ContainsStaticFire(c, map);
@@ -169,7 +169,7 @@ namespace HSKTacticalAI
                 var cell = new IntVec3(Mathf.RoundToInt(dest.x), 0, Mathf.RoundToInt(dest.y));
                 Evasion.incoming.Add((__instance.Map, cell, r + 2f, Find.TickManager.TicksGame + Mathf.Clamp((int)ticks + 30, 30, 600)));
             }
-            catch { }
+            catch (System.Exception caughtEx) { TaiLog.Caught("Evasion.IncomingShell (CE projectile fields)", caughtEx); }
         }
     }
 }

@@ -17,10 +17,39 @@ namespace HSKTacticalAI
     /// - everyone else holds a covered cell beside the funnel mouth, outside the line of fire coming out of it, and shoots
     ///   whoever comes out (the fight node ahead of the chase does the shooting);
     /// - after `funnelHoldTicks` (per funnel mouth, group-wide) they go in - smoke first if anyone carries it.
+    /// 0.5.0: that last step is real now. With plunder on (the default) the holders watched the mouth for ever, the others
+    /// were refused the chase for as long as the funnel existed, nobody went in, and the plunder idle clock sent the raid
+    /// home. Now the hold ends after funnelHoldTicks for everybody: a walk assault first asks the planner, once, for a
+    /// breach round the funnel (if it has the means); otherwise the raid goes in, smoke first.
     /// </summary>
     public static class Funnels
     {
-        public static int Seen, HoldJobs, Smokes;
+        public static int Seen, HoldJobs, Smokes, WentIn, ReplanAsked;
+
+        /// <summary>
+        /// Is the hold at this funnel still on? The clock starts when the mouth is first seen, by whoever sees it.
+        /// The chase (Plunder) is refused only while this is true.
+        /// </summary>
+        public static bool HoldRunning(AssaultPlan plan, Read f, int now)
+        {
+            if (plan == null || f == null) return false;
+            if (!plan.funnelSeenTick.TryGetValue(f.mouth, out int first)) { plan.funnelSeenTick[f.mouth] = first = now; Seen++; }
+            return now - first < TacticalAIMod.Settings.funnelHoldTicks || AwaitReplan(plan, first, now);
+        }
+
+        /// <summary>
+        /// The hold is over. A walk assault whose command avoids funnels has the planner look, once per raid, for a way
+        /// round it - a new entrance through the walls (AssaultPlanner's re-plan); the raiders wait for that answer at
+        /// most 180 ticks. True: keep holding a moment longer.
+        /// </summary>
+        public static bool AwaitReplan(AssaultPlan plan, int first, int now)
+        {
+            var s = TacticalAIMod.Settings;
+            if (plan.mode != PlanMode.Walk || plan.replanned || !s.avoidFunnels || !Competence.Knows(plan, Doctrine.AvoidFunnels)) return false;
+            if (now - first > s.funnelHoldTicks + 180) return false;   // the planner did not answer: go in
+            if (!plan.funnelReplanAsked) { plan.funnelReplanAsked = true; ReplanAsked++; }
+            return true;
+        }
 
         public class Read
         {
@@ -31,7 +60,7 @@ namespace HSKTacticalAI
         }
 
         // performance: shared by raiders standing in the same 8x8 block heading for the same defender, kept 600 ticks
-        private static readonly Dictionary<(int enemy, int gx, int gz), Read> cache = new Dictionary<(int, int, int), Read>();
+        internal static readonly Dictionary<(int enemy, int gx, int gz), Read> cache = new Dictionary<(int, int, int), Read>();
 
         /// <summary>The funnel on the way to the enemy (path analysis, cached 120 ticks per pawn). Null if none.</summary>
         public static Read FunnelTo(Pawn p, Pawn enemy)
@@ -150,10 +179,11 @@ namespace HSKTacticalAI
                 return JobMaker.MakeJob(JobDefOf.Wait_Combat, 60, true);   // crouched, watching the mouth
             }
 
-            // 3) with plunder on, the holders keep watching (the defenders must come out); else go in, smoke first
-            if (s.plunder && plan.funnelHoldOf.ContainsKey(pawn)) return JobMaker.MakeJob(JobDefOf.Wait_Combat, 60, true);
-            // 3) going in: smoke the funnel first (once per mouth)
-            plan.funnelHoldOf.Remove(pawn);
+            // 3) the hold is over (0.5.0: with plunder on the holders kept watching without limit). A way round it first...
+            if (Funnels.AwaitReplan(plan, first, now))
+                return plan.funnelHoldOf.ContainsKey(pawn) ? JobMaker.MakeJob(JobDefOf.Wait_Combat, 60, true) : null;
+            // ... else going in: smoke the funnel first (once per mouth)
+            if (plan.funnelHoldOf.Remove(pawn)) Funnels.WentIn++;
             if (!plan.funnelSmoked.Contains(f.mouth) && Grenades.CarriedSmoke(pawn) is Thing sm)
             {
                 IntVec3 aim = f.inner;

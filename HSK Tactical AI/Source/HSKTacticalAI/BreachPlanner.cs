@@ -81,7 +81,7 @@ namespace HSKTacticalAI
             d.useOpenRoute = d.openRouteExists && d.openCost <= d.breachCost;
             if (d.useOpenRoute) DecisionsWalk++; else DecisionsBreach++;
             LastDecision = d;
-            if (Prefs.DevMode) Log.Message("[HSK Tactical AI] breach plan " + start + " -> " + end + ": " + d);
+            if (TaiLog.Detailed) TaiLog.Detail("breach plan " + start + " -> " + end + ": " + d);
             return d;
         }
 
@@ -109,7 +109,7 @@ namespace HSKTacticalAI
             }
             catch (System.Exception e)
             {
-                Log.ErrorOnce("[HSK Tactical AI] breach planning failed, using vanilla: " + e, 0x48534B31);
+                TaiLog.Caught("BreachPlanner (breach planning failed, using vanilla)", e, error: true);
             }
         }
 

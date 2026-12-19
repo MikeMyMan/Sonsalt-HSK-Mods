@@ -21,6 +21,7 @@ namespace HSKTacticalAI
     {
         public int raids, lastRaidTick = -1, lastDecayTick = -1;
         public float intel;                                          // 0..1, only from survivors
+        public float scoutedTurrets;                                 // turrets the faction's scouts reported (ScoutCall)
         public float failWalk, failBreach, failSiege, failStandoff;  // 0..1 per approach
         public float hitTurret, hitTrap, hitExplosion, hitMelee, hitLongRange, hitShot;   // raiders downed, by cause
         public float defArmour;                                      // colonists' mean sharp armour (last seen)
@@ -45,6 +46,7 @@ namespace HSKTacticalAI
             Scribe_Values.Look(ref lastRaidTick, "lastRaidTick", -1);
             Scribe_Values.Look(ref lastDecayTick, "lastDecayTick", -1);
             Scribe_Values.Look(ref intel, "intel");
+            Scribe_Values.Look(ref scoutedTurrets, "scoutedTurrets");
             Scribe_Values.Look(ref failWalk, "failWalk");
             Scribe_Values.Look(ref failBreach, "failBreach");
             Scribe_Values.Look(ref failSiege, "failSiege");
@@ -66,7 +68,7 @@ namespace HSKTacticalAI
             float days = (now - lastDecayTick) / (float)GenDate.TicksPerDay;
             if (days <= 0f) return;
             float f = Mathf.Pow(0.5f, days / Mathf.Max(1f, TacticalAIMod.Settings.memoryHalfLifeDays));
-            intel *= f; failWalk *= f; failBreach *= f; failSiege *= f; failStandoff *= f; escalation *= f;
+            intel *= f; scoutedTurrets *= f; failWalk *= f; failBreach *= f; failSiege *= f; failStandoff *= f; escalation *= f;
             hitTurret *= f; hitTrap *= f; hitExplosion *= f; hitMelee *= f; hitLongRange *= f; hitShot *= f;
             lastDecayTick = now;
         }
@@ -95,16 +97,98 @@ namespace HSKTacticalAI
             + (lastLesson.NullOrEmpty() ? "" : " | " + lastLesson);
     }
 
-    /// <summary>Saved with the game: one memory per hostile faction.</summary>
+    /// <summary>
+    /// The little of a running raid's plan that is saved (0.4.1), by lord id. Plans hold pawns, teams and routes and are
+    /// made again after a load (AssaultPlanner.RebuildAfterLoad); these numbers keep the raid what it was: its clocks,
+    /// its losses so far, its goal and intent, and whether it was already attacking, standing off, withdrawing or handed
+    /// back to vanilla.
+    /// </summary>
+    public class RaidRecord : IExposable
+    {
+        public int createdTick, startCount, lost, goal, intent, hHourTick = -1, standoffTick = -1, withdrawTick = -1;
+        public int defendersDown;   // 0.5.0: defenders already dead or downed (a plan made again only remembers the standing)
+        public int cause;           // 0.5.0: WithdrawCause of a raid that was leaving
+        public int pressOnTicks;    // 0.5.0: how long the raid has pressed on (Momentum; its time limit and the raid memory)
+        public bool pressOnBroken;  // ... and whether the defence came back and ended it
+        public bool handedBack;
+
+        public void ExposeData()
+        {
+            Scribe_Values.Look(ref createdTick, "createdTick");
+            Scribe_Values.Look(ref startCount, "startCount");
+            Scribe_Values.Look(ref lost, "lost");
+            Scribe_Values.Look(ref goal, "goal");
+            Scribe_Values.Look(ref intent, "intent");
+            Scribe_Values.Look(ref hHourTick, "hHourTick", -1);
+            Scribe_Values.Look(ref standoffTick, "standoffTick", -1);
+            Scribe_Values.Look(ref defendersDown, "defendersDown", 0);
+            Scribe_Values.Look(ref cause, "cause", 0);
+            Scribe_Values.Look(ref pressOnTicks, "pressOnTicks", 0);
+            Scribe_Values.Look(ref pressOnBroken, "pressOnBroken", false);
+            Scribe_Values.Look(ref withdrawTick, "withdrawTick", -1);
+            Scribe_Values.Look(ref handedBack, "handedBack");
+        }
+    }
+
+    /// <summary>Saved with the game: one memory per hostile faction, and one record per running planned raid.</summary>
     public class GameComponent_RaidMemory : GameComponent
     {
         private Dictionary<int, FactionRaidMemory> byFaction = new Dictionary<int, FactionRaidMemory>();
         private List<int> keys;
         private List<FactionRaidMemory> vals;
+        private Dictionary<int, RaidRecord> raids = new Dictionary<int, RaidRecord>();
+        private List<int> raidKeys;
+        private List<RaidRecord> raidVals;
 
-        public GameComponent_RaidMemory(Game game) { }
+        public GameComponent_RaidMemory(Game game) { ResetStaticState(); }
 
         public static GameComponent_RaidMemory Instance => Current.Game?.GetComponent<GameComponent_RaidMemory>();
+
+        /// <summary>New game and load alike (before StartedNewGame / LoadedGame): nothing of the last game is left.</summary>
+        public override void FinalizeInit() => ResetStaticState();
+
+        /// <summary>
+        /// Everything static that belongs to one game (0.4.1): the plans, the per-lord notes and the per-pawn / per-map caches.
+        /// They were never cleared: a new game or a load in the same session met the old game's plans under reused lord ids
+        /// (a fresh raid sent home on arrival; "already equipped" and so without breach kit), and the caches kept destroyed
+        /// pawns and maps alive. Lab counters are left alone.
+        /// </summary>
+        public static void ResetStaticState()
+        {
+            AssaultPlanner.Plans.Clear(); AssaultPlanner.creating.Clear(); AssaultPlanner.podWaitSince.Clear(); AssaultPlanner.LastPlan = null;
+            AssaultPlanner.siegeSince.Clear(); AssaultPlanner.rebuildMaps.Clear();
+            Patch_Breaching_AssaultPlan.failedLords.Clear();
+            JobGiver_HSKTAI_Breach.lastLauncherOrder.Clear(); JobGiver_HSKTAI_Breach.firingPos.Clear();
+            Competence.ResetForNewGame();
+            BreachKit.equippedLords.Clear(); BreachKit.meansChecked.Clear(); BreachKit.gearOf.Clear();
+            Grenades.equippedLords.Clear(); Grenades.shieldKitted.Clear(); Grenades.lastThrow.Clear(); Grenades.breacherSmokedLords.Clear();
+            AntiTurret.ResetForGame(); Outworks.seenTurrets.Clear(); SiegeDigIn.ResetForGame(); ScoutCall.calledUntil.Clear();
+            GasRaid.kitted.Clear();
+            RaidIntel.pending.Clear(); RaidIntel.scaled.Clear(); RaidIntel.byLord.Clear(); RaidIntel.noDefendersSince.Clear();
+            Operations.chosen.Clear(); Operations.split.Clear();
+            FactionMemory.adapted.Clear();
+            Contact.seen.Clear();
+            CornerFire.postsOf.Clear(); CornerFire.postOf.Clear(); CornerFire.hotCache.Clear(); BreachWaves.went.Clear(); BreachWaves.holdAt.Clear();
+            CoverCarry.carrierOf.Clear();
+            JobGiver_HSKTAI_CSW.coverOf.Clear();
+            Evasion.incoming.Clear();
+            FireDoctrine.burstCap.Clear(); FireDoctrine.pending.Clear();
+            Funnels.cache.Clear();
+            IndirectFire.nextLob.Clear(); IndirectFire.impacts.Clear();
+            Launchers.lastOrder.Clear(); Launchers.swapped.Clear();
+            JobGiver_HSKTAI_Medic.smoked.Clear();
+            Plunder.targets.Clear();
+            Posture.lastSuppressed.Clear(); Posture.prone.Clear();
+            JobGiver_HSKTAI_Support.supportPosCache.Clear();
+            LoadoutFix.done.Clear();
+            SiegeCaravan.pending.Clear();
+            SiegeGuards.posts.Clear(); SiegeGuards.threatOf.Clear(); SiegeGuards.spotterOf.Clear(); SiegeGuards.lastMortarTarget.Clear();
+            Patch_SiegeGunStructureTarget.logged.Clear(); Patch_SiegeGunStructureTarget.last.Clear();
+            Patch_RealSuppression.armourCache.Clear();
+            JobGiver_HSKTAI_Advance.routes.Clear();
+            Adaptive.Reset();
+            TaiLog.ResetForGame();
+        }
 
         public FactionRaidMemory For(Faction f, bool create)
         {
@@ -118,6 +202,57 @@ namespace HSKTacticalAI
         {
             Scribe_Collections.Look(ref byFaction, "factions", LookMode.Value, LookMode.Deep, ref keys, ref vals);
             if (byFaction == null) byFaction = new Dictionary<int, FactionRaidMemory>();
+            if (Scribe.mode == LoadSaveMode.Saving) RecordRaids();
+            Scribe_Collections.Look(ref raids, "raids", LookMode.Value, LookMode.Deep, ref raidKeys, ref raidVals);
+            if (raids == null) raids = new Dictionary<int, RaidRecord>();
+        }
+
+        /// <summary>The record of a raid that was running when the game was saved; null for a new raid.</summary>
+        public RaidRecord SavedRaid(int lordId) => raids != null && raids.TryGetValue(lordId, out var r) ? r : null;
+
+        /// <summary>After a load every hostile assault lord on a home map is planned again and gets its duties (N1: plans are
+        /// not saved, the pawns kept their saved duties, and nothing asked for new ones - the raid stood still).</summary>
+        public override void LoadedGame()
+        {
+            TaiLog.ApplyLevel();
+            if (TaiLog.Summary) TaiLog.Startup("game loaded");   // the start-up block again: settings may have changed since the mod was loaded
+            AssaultPlanner.RebuildAfterLoad();
+        }
+
+        public override void StartedNewGame()
+        {
+            TaiLog.ApplyLevel();
+            if (TaiLog.Summary) TaiLog.Startup("new game started");
+        }
+
+        /// <summary>On saving: a record per plan whose lord still exists; records of lords that are gone are dropped. A raid
+        /// not yet planned again after a load keeps the record it was loaded with.</summary>
+        private void RecordRaids()
+        {
+            try
+            {
+                var lords = new Dictionary<int, Verse.AI.Group.Lord>();
+                foreach (Map map in Find.Maps)
+                    foreach (var lord in map.lordManager.lords) lords[lord.loadID] = lord;
+                foreach (int id in raids.Keys.ToList()) if (!lords.ContainsKey(id)) raids.Remove(id);
+                foreach (var plan in AssaultPlanner.Plans.Values)
+                {
+                    if (!lords.TryGetValue(plan.lordId, out var lord) || lord.ownedPawns.Count == 0) { raids.Remove(plan.lordId); continue; }
+                    AssaultPlanner.Losses(lord, plan, out int lost, out _);
+                    AssaultPlanner.DefenderLosses(plan, out int defDown, out _);
+                    raids[plan.lordId] = new RaidRecord
+                    {
+                        defendersDown = defDown, cause = (int)plan.withdrawCause,
+                        pressOnTicks = plan.pressOnTicks, pressOnBroken = plan.pressOnBroken,
+                        createdTick = plan.createdTick, startCount = plan.startCount, lost = lost, goal = (int)plan.goal, intent = (int)plan.intent,
+                        hHourTick = plan.phase == PlanPhase.Assault ? plan.hHourTick : -1,
+                        standoffTick = plan.mode == PlanMode.Standoff ? plan.standoffTick : -1,
+                        withdrawTick = plan.phase == PlanPhase.Withdraw ? plan.withdrawTick : -1,
+                        handedBack = plan.phase == PlanPhase.Converted
+                    };
+                }
+            }
+            catch (System.Exception e) { TaiLog.Caught("GameComponent_RaidMemory.RecordRaids (running raids not recorded for the save)", e, error: true); }
         }
     }
 
@@ -125,9 +260,23 @@ namespace HSKTacticalAI
     {
         public static int Learned, NothingLearned, ApproachChanges, WeaponSwaps, AmmoSwaps, GrenadeSwaps;
         public static string SwapDebug = "";
-        private static readonly Dictionary<int, (string threat, List<string> changes)> adapted = new Dictionary<int, (string, List<string>)>();
+        internal static readonly Dictionary<int, (string threat, List<string> changes)> adapted = new Dictionary<int, (string, List<string>)>();
 
         public static FactionRaidMemory Read(Faction f) => GameComponent_RaidMemory.Instance?.For(f, false);
+
+        /// <summary>
+        /// Has this faction learned of the colony's turrets (Martin 2026-12-18: "the Faction AI needs to learn from previous
+        /// attempts. For this some units need to make it off the map")? Survivors told it (intel from escapees only), the
+        /// turrets downed raiders (hitTurret, half for explosions), and the command listens (Doctrine.Memory). Without it a raid
+        /// brings no anti-turret kit: no EMP grenades, no smoke/EMP launcher rounds, no HE crew gun, no breacher smoke.
+        /// </summary>
+        public static bool LearnedTurrets(Lord lord, AssaultPlan plan)
+        {
+            var s = TacticalAIMod.Settings;
+            if (!s.antiTurretKitNeedsMemory) return true;
+            var m = s.raidMemory && lord?.faction != null ? Read(lord.faction) : null;
+            return m != null && m.intel >= s.memoryIntelMin && (m.hitTurret + 0.5f * m.hitExplosion >= 1f || m.scoutedTurrets >= 1f) && Competence.Knows(plan, Doctrine.Memory);
+        }
 
         // ---------------- during the raid ----------------
 
@@ -137,6 +286,8 @@ namespace HSKTacticalAI
             AssaultPlan plan = AssaultPlanner.PlanOf(p) ?? AssaultPlanner.Plans.Values.FirstOrDefault(pl => pl.members.Contains(p));
             if (plan == null || plan.memoryDone || plan.downedBy.ContainsKey(p)) return;
             plan.downedBy[p] = Cause(p, dinfo);   // (no Dictionary.TryAdd on .NET Framework: the 1.6 build)
+            if (AILab.Active) LabCasualties.Note(plan, p, plan.downedBy[p]);
+            if (p.Spawned) MapComponent_TacticalAI.For(p.Map)?.Threat?.NoteDeath(p.Position);   // the danger map remembers where (0.5.0)
         }
 
         private static string Cause(Pawn p, DamageInfo dinfo)
@@ -169,14 +320,22 @@ namespace HSKTacticalAI
             int n = plan.members.Count;
             int escaped = plan.members.Count(m => !m.Dead && m.Faction == plan.faction && !m.IsPrisoner && m.MapHeld != plan.map);
             int lost = plan.members.Count(m => m.Dead || m.IsPrisoner || m.Faction != plan.faction || (m.Downed && m.MapHeld == plan.map));
-            int defNow = Suppression.Defenders(plan.map, plan.objective, 40f).Count;   // same radius as defendersAtStart
-            float defDown = plan.defendersAtStart > 0 ? Mathf.Clamp01(1f - defNow / (float)plan.defendersAtStart) : 0f;
+            float defDown = AssaultPlanner.DefendersDownShare(plan);   // 0.5.0: of the defenders remembered at planning (was a head count within 40 cells)
             bool success = defDown >= 0.5f;
-            bool failed = !success && (lost >= n * 0.4f || plan.phase == PlanPhase.Withdraw);
+            // 0.5.0 (Momentum): a raid that met so little resistance that it pressed on, kept that up until it left (the
+            // defence did not come back) and was not beaten has had its way - whatever it left for (loot, captives, the
+            // vanilla timer, ammunition). Without this a quiet walk-over with few defenders down was "inconclusive".
+            bool pressedThrough = plan.pressedOn && !plan.pressOnBroken && !plan.BeatenInCombat && lost < n * 0.4f;
+            if (pressedThrough) success = true;
+            // 0.5.0: a withdrawal is a failure only when the raid was beaten (losses, or too weak at H-hour) - it was any
+            // planned withdrawal, so a raid that left with its loot or ran out of ammunition taught its faction that the
+            // approach had failed
+            bool failed = !success && (lost >= n * 0.4f || plan.BeatenInCombat);
             mem.raids++;
             mem.lastRaidTick = Find.TickManager.TicksGame;
-            plan.memoryOutcome = (success ? "success" : failed ? "failed" : "inconclusive") + ", " + plan.mode + ", lost " + lost + "/" + n + ", escaped " + escaped
-                                 + ", defenders down " + Mathf.RoundToInt(defDown * 100f) + "%";
+            plan.memoryOutcome = (success ? "success" : failed ? "failed" : "inconclusive") + ", " + plan.mode + (plan.withdrawCause != WithdrawCause.None ? ", left: " + plan.withdrawCause : "") + ", lost " + lost + "/" + n + ", escaped " + escaped
+                                 + ", defenders down " + Mathf.RoundToInt(defDown * 100f) + "%"
+                                 + (plan.pressedOn ? ", pressed on " + plan.pressOnTicks + " ticks" + (plan.pressOnBroken ? " (stopped)" : "") : "");
             // what the faction knows even with no survivors: how many went, how many didn't come back, and anger (escalation:
             // bigger raids for a while after a beating, relaxing after a raid that went their way - Raid Tactics idea)
             mem.lastStrength = n;
@@ -199,7 +358,7 @@ namespace HSKTacticalAI
                 mem.intel = Mathf.Clamp01(mem.intel + 0.3f * Mathf.Clamp01(plan.observedTicks / (float)Mathf.Max(1, s.scoutObserveTicks)));
             else if (plan.mode != PlanMode.Sabotage)
             {
-                if (failed) mem.AddFail(plan.mode, 0.6f);
+                if (failed) mem.AddFail(plan.mode, s.memoryFailWeight);   // 0.35 (0.4.1: 0.6 - one bad raid nearly settled the next approach)
                 else if (success) mem.AddFail(plan.mode, -0.3f);
             }
             foreach (var c in plan.downedBy.Values)
@@ -327,7 +486,7 @@ namespace HSKTacticalAI
         private static readonly Dictionary<ThingDef, bool> explosive = new Dictionary<ThingDef, bool>();
 
         /// <summary>Fires explosive rounds: the verb's projectile, or under CE any projectile of its ammo set.</summary>
-        private static bool Explosive(ThingDef d)
+        internal static bool Explosive(ThingDef d)
         {
             if (explosive.TryGetValue(d, out bool e)) return e;
             e = d.Verbs?.Any(v => (v.defaultProjectile?.projectile?.explosionRadius ?? 0f) > 0f) ?? false;
@@ -461,7 +620,7 @@ namespace HSKTacticalAI
             Thing apStack = ThingMaker.MakeThing(ap);
             apStack.stackCount = rounds;
             p.inventory.innerContainer.TryAdd(apStack);
-            try { comp?.GetType().GetProperty("SelectedAmmo")?.SetValue(comp, ap); } catch { }
+            try { comp?.GetType().GetProperty("SelectedAmmo")?.SetValue(comp, ap); } catch (System.Exception caughtEx) { TaiLog.Caught("FactionMemory.AdaptLoadouts (CE SelectedAmmo)", caughtEx); }
             AmmoSwaps++;
             changes.Add("armour-piercing ammo");
             return true;
@@ -493,6 +652,7 @@ namespace HSKTacticalAI
     {
         public static void Postfix(Pawn ___pawn, DamageInfo dinfo)
         {
+            Plunder.NoteFight(___pawn, dinfo);   // the plunder idle clock (0.4.1)
             if (___pawn == null || !(___pawn.Dead || ___pawn.Downed) || ___pawn.Faction == null || ___pawn.Faction == Faction.OfPlayer) return;
             if (!TacticalAIMod.Settings.raidMemory || !___pawn.RaceProps.Humanlike) return;
             FactionMemory.RecordCasualty(___pawn, dinfo);

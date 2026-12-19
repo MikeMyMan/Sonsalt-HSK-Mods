@@ -23,6 +23,10 @@ namespace HSKTacticalAI
     ///   your defence turns out.
     /// Rolled per raid: weak raids (well under the odds for an assault) harass instead of attacking, factions that know
     /// little of you scout first, strong raids attack. Humanlike raids only.
+    /// 0.5.0: small parties only - a scouting raid has at most scoutMaxRaid (6) people, a sabotage raid at most
+    /// sabotageMaxRaid (10); bigger raids always come to fight. Base weights 0.05 / 0.08 (0.10 / 0.15), and "too weak" or
+    /// "knows little of you" raise them by at most x1.5 (sabotage x3, scouting x2 and x2 again). Up to 0.4.1 a 30-man raid
+    /// could roll sabotage and be gone in two minutes, and 26-46 % of the raids that looked weak did not attack.
     /// </summary>
     public static class RaidGoals
     {
@@ -33,6 +37,7 @@ namespace HSKTacticalAI
         {
             var s = TacticalAIMod.Settings;
             why = "assault";
+            if (ScoutCall.IsCalledRaid(lord.faction)) { why = "called in by its scouts"; return RaidGoal.Assault; }
             if (!string.IsNullOrEmpty(s.raidGoalOverride))   // AI Lab only
             {
                 why = "override";
@@ -46,14 +51,16 @@ namespace HSKTacticalAI
             if (!s.raidGoals || pawns.Count == 0) return RaidGoal.Assault;
             int people = pawns.Count(p => p.RaceProps.Humanlike);
             if (people < pawns.Count * 0.5f) { why = "not people"; return RaidGoal.Assault; }   // mechs, insects, beasts just attack
-            float ratio = AssaultPlanner.ForceRatio(lord.Map, pawns, 1, out float required);
+            float ratio = AssaultPlanner.ForceRatio(lord.Map, plan, pawns, 1, out float required);
             float wScout = s.scoutShare, wSab = s.sabotageShare;
             var notes = new List<string>();
-            if (ratio < 1f) { wSab *= 3f; wScout *= 2f; notes.Add("too weak to take it (" + ratio.ToString("0.0") + ":1)"); }
+            float weak = Mathf.Max(1f, s.goalWeakFactor), unknown = Mathf.Max(1f, s.goalUnknownFactor);
+            if (ratio < 1f) { wSab *= weak; wScout *= weak; notes.Add("too weak to take it (" + ratio.ToString("0.0") + ":1)"); }
             else if (ratio >= required) { wSab *= 0.3f; wScout *= 0.3f; notes.Add("strong enough (" + ratio.ToString("0.0") + ":1)"); }
             var mem = FactionMemory.Read(lord.faction);
-            if (mem == null || mem.intel < 0.3f) { wScout *= 2f; notes.Add("knows little of you"); }
-            if (pawns.Count > 12) { wScout *= 0.3f; notes.Add("too many to scout"); }
+            if (mem == null || mem.intel < 0.3f) { wScout *= unknown; notes.Add("knows little of you"); }
+            if (pawns.Count > s.scoutMaxRaid) { wScout = 0f; notes.Add("too many to scout"); }
+            if (pawns.Count > s.sabotageMaxRaid) { wSab = 0f; notes.Add("too many for sabotage"); }
             float total = 1f + wScout + wSab;   // assault weight 1
             float r = Competence.Hash01(plan.lordId, 0x60A1) * total;
             string tail = notes.Count > 0 ? " (" + string.Join(", ", notes) + ")" : "";
@@ -108,7 +115,7 @@ namespace HSKTacticalAI
                     var c = new IntVec3(plan.objective.x + Mathf.RoundToInt(Mathf.Cos(rad) * r), 0, plan.objective.z + Mathf.RoundToInt(Mathf.Sin(rad) * r));
                     if (!c.InBounds(map)) continue;
                     c = CellFinder.StandableCellNear(c, map, 3f);
-                    if (!c.IsValid || (haveThreat && tm.FireAt(c) > s.safeFire)) continue;
+                    if (!c.IsValid || (haveThreat && tm.PlanFireAt(c) > s.safeFire)) continue;
                     if (!map.reachability.CanReach(plan.gather, c, PathEndMode.OnCell, walk)) continue;
                     bool sees = GenSight.LineOfSight(c, plan.objective, map, true) || defs.Any(d => d.Position.DistanceTo(c) <= 55f && GenSight.LineOfSight(c, d.Position, map, true))
                                 || buildings.Any(b => b.Position.DistanceTo(c) <= 55f && GenSight.LineOfSight(c, b.Position, map, true));
@@ -158,10 +165,18 @@ namespace HSKTacticalAI
                 bool atPost = alive.Any(p => plan.spotOf.TryGetValue(p, out var c) && p.Position.DistanceTo(c) <= 3f);
                 if (seeing) plan.observedTicks += 60;
                 else if (atPost && now % 180 < 60) plan.observedTicks += 60;
-                if (alive.Count < plan.startCount) { Leave(map, lord, plan, alive, "lost a man"); return; }
+                if (AssaultPlanner.LostShare(lord, plan) > 0f) { Leave(map, lord, plan, alive, "lost a man", WithdrawCause.CombatLoss); return; }
                 if (harmed) { Leave(map, lord, plan, alive, "seen - breaking contact"); return; }
-                if (plan.observedTicks >= s.scoutObserveTicks) { Leave(map, lord, plan, alive, "seen enough (" + plan.observedTicks + " ticks)"); return; }
-                if (now > plan.goalEndTick) Leave(map, lord, plan, alive, "out of time");
+                // the raid is called: wait at the posts for it, then go home with the report
+                if (plan.scoutCalled) { if (now >= plan.scoutCallArrives) Leave(map, lord, plan, alive, "called the raid, it is here"); return; }
+                // errand done. Pressing on (Momentum, 0.5.0): nobody has troubled them - if they are strong enough they attack
+                // instead of going home; if not, they leave as before
+                if (plan.observedTicks >= s.scoutObserveTicks || now > plan.goalEndTick)
+                {
+                    if (Momentum.TryEscalate(map, lord, plan, alive, now, atOnce: true)) return;
+                    if (plan.observedTicks >= s.scoutObserveTicks && ScoutCall.TryCall(map, lord, plan, alive, now)) return;   // seen enough, unharmed: call the raid
+                    Leave(map, lord, plan, alive, plan.observedTicks >= s.scoutObserveTicks ? "seen enough (" + plan.observedTicks + " ticks)" : "out of time");
+                }
                 return;
             }
             // sabotage
@@ -171,11 +186,15 @@ namespace HSKTacticalAI
             foreach (var p in alive) { cx += p.Position.x; cz += p.Position.z; }
             var centre = new IntVec3(cx / alive.Count, 0, cz / alive.Count);
             int near = Suppression.Defenders(map, centre, 25f).Count;
-            if (alive.Count < plan.startCount * 0.75f) { Leave(map, lord, plan, alive, "losses"); return; }
+            if (AssaultPlanner.LostShare(lord, plan) > 0.25f) { Leave(map, lord, plan, alive, "losses", WithdrawCause.CombatLoss); return; }
             if (plan.ambushTarget == null && near >= Mathf.Max(2, alive.Count / 2)) { Leave(map, lord, plan, alive, "your defence turned out (" + near + ")"); return; }
-            if (now > plan.goalEndTick) { Leave(map, lord, plan, alive, "out of time"); return; }
             bool arsonBusy = plan.arsonSites.Any(a => !a.done);
-            if (!arsonBusy && plan.ambushTarget == null && now - plan.lastGoalJobTick > s.sabotageIdleTicks) Leave(map, lord, plan, alive, "nothing left to wreck");
+            bool outOfTime = now > plan.goalEndTick;
+            if (outOfTime || (!arsonBusy && plan.ambushTarget == null && now - plan.lastGoalJobTick > s.sabotageIdleTicks))
+            {
+                if (Momentum.TryEscalate(map, lord, plan, alive, now, atOnce: true)) return;   // pressing on: the assault instead
+                Leave(map, lord, plan, alive, outOfTime ? "out of time" : "nothing left to wreck");
+            }
         }
 
         /// <summary>A colonist alone outside: no other colonist within 15 cells, not under a roof, at most 80 cells from the raid.</summary>
@@ -199,18 +218,18 @@ namespace HSKTacticalAI
             return best;
         }
 
-        private static void Leave(Map map, Lord lord, AssaultPlan plan, List<Pawn> alive, string why)
+        private static void Leave(Map map, Lord lord, AssaultPlan plan, List<Pawn> alive, string why, WithdrawCause cause = WithdrawCause.GoalComplete)
         {
             plan.goalLeaveWhy = why;
             LastLeaveWhy = plan.mode + ": " + why;
             Leaves++;
             if (Competence.PlannedWithdrawal(plan))
             {
-                Withdrawal.Begin(map, lord, plan, alive, plan.mode.ToString().ToLowerInvariant() + " done: " + why);
+                Withdrawal.Begin(map, lord, plan, alive, plan.mode.ToString().ToLowerInvariant() + " done: " + why, cause);
                 lord.CurLordToil?.UpdateAllDuties();
             }
-            else AssaultPlanner.ExitMap(lord, plan);
-            if (Prefs.DevMode) Log.Message("[HSK Tactical AI] " + plan.mode + " raid leaves: " + why);
+            else AssaultPlanner.ExitMap(lord, plan, plan.mode.ToString().ToLowerInvariant() + " done: " + why, cause);
+            if (TaiLog.Detailed) TaiLog.RaidDetail(plan, plan.mode + " raid leaves: " + why);
         }
     }
 

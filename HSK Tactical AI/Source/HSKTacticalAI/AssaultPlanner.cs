@@ -13,6 +13,13 @@ namespace HSKTacticalAI
     public enum PlanMode { Walk, Breach, Siege, Standoff, Scout, Sabotage }
     public enum PlanPhase { Approach, Assault, Converted, Withdraw }
 
+    /// <summary>
+    /// Why a raid turned for home (0.5.0). The raid memory counts a withdrawal as a failed approach only for the two combat
+    /// causes; a raid that left with its loot, its captives or its errand done has not failed, and one that ran dry, found
+    /// no way in or was taken out by a vanilla trigger has learned nothing about the approach it chose.
+    /// </summary>
+    public enum WithdrawCause { None, CombatLoss, BeatenAtHHour, Ammo, PlunderSatisfied, SlavingDone, GoalComplete, VanillaTrigger, NoWayIn }
+
     /// <summary>One raid's plan: envelopment from several directions, synchronised assault (design 3.8).</summary>
     public class AssaultPlan
     {
@@ -28,7 +35,14 @@ namespace HSKTacticalAI
         public readonly Dictionary<Pawn, int> waypointIndex = new Dictionary<Pawn, int>();
         public float routeExposure;
         public int createdTick, hHourTick = -1, startCount;
+        public int standoffTick = -1;   // when the raid went to Standoff (0.4.1: its clock ran from createdTick, so a late standoff ended at once)
+        public int standoffCheckTick = -1;   // standoff: the force ratio was last weighed again (0.5.0)
+        public int approachTick = -1;        // a standoff that turned into an assault: its approach started here (else createdTick)
+        public int ApproachStart => approachTick >= 0 ? approachTick : createdTick;
         public string hHourReason = "";
+        public bool leaveLogged;   // the one log line on why the raid left is written
+        public WithdrawCause withdrawCause = WithdrawCause.None;   // why it left (the first cause given stands)
+        public bool BeatenInCombat => withdrawCause == WithdrawCause.CombatLoss || withdrawCause == WithdrawCause.BeatenAtHHour;
 
         // breach mode (SOSRA): 1-3 breach points on different sides, opened together; each group stacks beside its own
         public readonly List<BreachPoint> breaches = new List<BreachPoint>();
@@ -49,6 +63,19 @@ namespace HSKTacticalAI
         // coordinated operation (Operations): hammer and anvil, armoured spearhead
         public RaidOp op = RaidOp.None;
         public bool hammerPending, vanguardIn;
+        public bool hopeless;                       // a standoff far below the odds (hopelessRatio): takes what lies outside the fire, leaves early (0.5.0)
+        public readonly HashSet<Pawn> peripheryParty = new HashSet<Pawn>();
+        // outworks first (0.5.0): exposed turrets covering the plan, cached; when the go signal / H-hour first waited for them
+        public readonly List<Building_Turret> outworks = new List<Building_Turret>();
+        public int outworksTick = -1, outworksHoldStart = -1;
+        // anti-turret (0.5.0): covering turrets, the power line piece being cut, who cuts it
+        public readonly List<Building_Turret> turretThreats = new List<Building_Turret>();
+        public int turretThreatsTick = -1, cutTargetTick = -1;
+        public Thing cutTarget;
+        public IntVec3 cutStand = IntVec3.Invalid;
+        public readonly HashSet<Pawn> powerCutters = new HashSet<Pawn>();
+        public int turretThrowTick = -1, turretSmokeTick = -1, turretBurnTick = -1;
+        public readonly Dictionary<Pawn, int> antiTurretShotsBy = new Dictionary<Pawn, int>();
         public int hammerLordId = -1, hammerGunTick = -1, hammerReadyTick = -1;
         public IntVec3 hammerSpot = IntVec3.Invalid;
         public readonly HashSet<Pawn> vanguard = new HashSet<Pawn>();
@@ -82,8 +109,14 @@ namespace HSKTacticalAI
         public readonly Dictionary<IntVec3, int> funnelSeenTick = new Dictionary<IntVec3, int>();   // inner funnels: first seen (hold timer per mouth)
         public readonly Dictionary<Pawn, IntVec3> funnelHoldOf = new Dictionary<Pawn, IntVec3>();
         public readonly HashSet<IntVec3> funnelSmoked = new HashSet<IntVec3>();
+        public bool funnelReplanAsked;   // a funnel's hold ran out: the planner looks once for a breach round it (0.5.0)
         public readonly Dictionary<Pawn, Plunder.Task> plunderTaskOf = new Dictionary<Pawn, Plunder.Task>();   // plunder: first choice per raider
         public int plunderStartTick = -1, lastPlunderJobTick = -1;
+        public readonly HashSet<Pawn> looters = new HashSet<Pawn>();     // everyone who ever got a job to carry loot off (0.5.0: lifetime cap)
+        public readonly HashSet<Pawn> captives = new HashSet<Pawn>();    // slaving: colonists seen carried off (0.5.0)
+        public int lastCaptiveTick = -1;
+        // plunder idle clock, one per raid (0.4.1): a member last found nothing to take; a member last took or dealt damage
+        public int plunderIdleSeenTick = -1, lastHarmTick = -1;
         public Room gasRoom;                         // gas raid: the defenders' enclosed room
         public readonly Dictionary<int, int> axisGoTick = new Dictionary<int, int>();       // walk assault: staggered start per axis
         public readonly Dictionary<Pawn, int> assaultElementOf = new Dictionary<Pawn, int>(); // fire and movement: half 0 / 1
@@ -133,11 +166,46 @@ namespace HSKTacticalAI
 
         // own casualty count (the vanilla lord counter also counts pain-fleeing raiders) and the exchange
         public readonly HashSet<Pawn> members = new HashSet<Pawn>();
+        // real casualties (0.4.1, AssaultPlanner.Losses): losses before a load (a rebuilt plan only knows the survivors), losses
+        // at H-hour, and breachers who left their team without being hit
+        public int lostBefore, lostAtHHour, breachersDetached;
+        public RaidRecord saved;   // made again after a load: what the raid was when the game was saved (else null)
         public readonly Dictionary<Pawn, ThrowOrder> throwOrders = new Dictionary<Pawn, ThrowOrder>();
         public readonly HashSet<int> fragOutDone = new HashSet<int>();   // breach indices already cleared with grenades
         public int lastThrowTick = -1;                                   // last frag thrown (the rush waits for it to go off)
         public readonly List<(IntVec3 cell, float radius, int until)> dangerZones = new List<(IntVec3, float, int)>();   // fresh blasts: keep out
         public int defendersAtStart;
+        // the exchange (0.5.0): the colonists who could fight when the plan was made, by reference - how many of them are
+        // dead or downed is the defenders' loss. (0.4.1 compared head counts within 40 cells of the objective: a colony
+        // that fell back out of the circle read as beaten, one that reinforced as winning.)
+        public readonly List<Pawn> defenders = new List<Pawn>();
+        public int defendersDownBefore;   // made again after a load: those already down then (the new list holds only the standing)
+        // momentum (0.5.0, Momentum): the raid meets little or no resistance and presses on instead of going home
+        public bool pressOn;            // momentum is high now
+        public bool pressedOn;          // ... it was at some point of this raid (raid memory, Lab)
+        public bool pressOnBroken;      // ... and was lost because the defence came back (not because it ran its time)
+        public int momentumCheckTick = -1, momentumFalseSince = -1, momentumGainTick = -1, pressOnTicks, escalations;
+        public int escalateTryTick = -1;
+        public bool escalateNoWay;      // strong enough to press on, but the planner found no way in it would take
+        public int lastTakenFireTick = -1;   // a member was last hit or suppressed by somebody not of the raid
+        public int atBaseSince = -1;         // a third of the raid has been at or inside the base since then
+        public string momentumWhy = "";
+        public int siegeLordId = -1;         // the siege lord this plan handed its raid to (Momentum.TickSieges)
+        public bool siegeEscalated;
+        public bool wave;
+        public bool scoutCalled; public int scoutCallArrives = -1;   // ScoutCall: the scouts called the main raid
+        public int reinforceWaves, reinforceTick = -1, reinforceCheckTick = -100000;   // reinforcement waves (Reinforcements)
+        public float reinforcePoints, reinforceBasePoints;
+        public readonly List<Pawn> reinforcePending = new List<Pawn>();   // in drop pods, not yet on the map                   // human-wave faction (Temperament): aggressive, not tactical
+
+        // support log (0.5.0, TaiLog): the raid's tag, its Summary lines so far (budget and history), the force scores behind
+        // the last ratio, the colony's damage counter when the raid was planned
+        public string logTag;
+        public int logLines;
+        public bool logCapNoted, endLogged;
+        public List<string> logHistory;
+        public float forceA = -1f, forceD = -1f;
+        public float colonyDamageStart = -1f;
 
         public IEnumerable<BreachPoint> ActiveBreaches => breaches.Where(b => !b.abandoned);
 
@@ -160,7 +228,7 @@ namespace HSKTacticalAI
     public static class AssaultPlanner
     {
         public static readonly Dictionary<int, AssaultPlan> Plans = new Dictionary<int, AssaultPlan>();
-        private static readonly HashSet<int> creating = new HashSet<int>();
+        internal static readonly HashSet<int> creating = new HashSet<int>();
         public static int ReentryBlocked;
         public static AssaultPlan LastPlan;
 
@@ -184,20 +252,22 @@ namespace HSKTacticalAI
         public static void DropAllPlans()
         {
             var lords = Plans.Values.Select(p => p.map?.lordManager?.lords?.FirstOrDefault(l => l.loadID == p.lordId)).Where(l => l != null).ToList();
+            foreach (var p in Plans.Values.ToList()) TaiLog.RaidEnd(p, "plan dropped (planner or mod switched off), vanilla duties from here");
             Plans.Clear();
             foreach (var l in lords)
             {
                 try { l.CurLordToil?.UpdateAllDuties(); }
-                catch (Exception e) { Verse.Log.ErrorOnce("[HSK Tactical AI] handing a raid back to vanilla failed: " + e.Message, 0x4A11 + l.loadID); }
+                catch (Exception e) { TaiLog.Caught("AssaultPlanner.DropAllPlans (handing a raid back to vanilla)", e, l, error: true); }
             }
         }
 
-        private static readonly Dictionary<int, int> podWaitSince = new Dictionary<int, int>();
+        internal static readonly Dictionary<int, int> podWaitSince = new Dictionary<int, int>();
         public static int PodWaits;
 
         public static AssaultPlan GetOrCreate(Lord lord)
         {
             if (Plans.TryGetValue(lord.loadID, out var p)) return p;
+            if (rebuildMaps.Count > 0 && lord.Map != null && rebuildMaps.Contains(lord.Map.uniqueID)) return null;   // just loaded: RebuildAfterLoad plans it
             // drop pods: raiders still inside their pods are not on the map yet (rt2: OverwatchCell NRE, vanilla took over);
             // plan once the pods have opened, at most 10 s after the raid appeared
             int nowT = Find.TickManager.TicksGame;
@@ -211,7 +281,11 @@ namespace HSKTacticalAI
             if (!creating.Add(lord.loadID)) { ReentryBlocked++; return null; }
             try { p = Create(lord); }
             finally { creating.Remove(lord.loadID); }
-            if (p != null) { Plans[lord.loadID] = p; LastPlan = p; }
+            if (p != null)
+            {
+                Plans[lord.loadID] = p; LastPlan = p;
+                if (TaiLog.Summary) TaiLog.PlanMade(p, lord);   // the plan as it stands after Build (and Resume, after a load)
+            }
             return p;
         }
 
@@ -223,21 +297,120 @@ namespace HSKTacticalAI
             var plan = new AssaultPlan { lordId = lord.loadID, createdTick = Find.TickManager.TicksGame, startCount = pawns.Count, faction = lord.faction, map = map };
             if (AILab.Active && AILab.Config.stripBreachMeans) LabDefenders.StripBreachMeans(pawns);   // Lab: kit tests
             foreach (var p in pawns) plan.members.Add(p);
+            if (map.damageWatcher != null) plan.colonyDamageStart = map.damageWatcher.DamageTakenEver;
+            // a raid that was running when the game was saved (0.4.1): its clocks and its losses carry over, its goal and
+            // intent are not rolled again, and the planning force check is not run on what is left of it
+            plan.saved = GameComponent_RaidMemory.Instance?.SavedRaid(lord.loadID);
+            if (plan.saved != null)
+            {
+                plan.createdTick = plan.saved.createdTick;
+                plan.startCount = Mathf.Max(plan.saved.startCount, pawns.Count);
+                plan.lostBefore = Mathf.Max(0, plan.saved.lost);
+                plan.pressOnTicks = Mathf.Max(0, plan.saved.pressOnTicks);   // momentum: its time limit and the raid memory carry over
+                plan.pressedOn = plan.pressOnTicks > 0;
+                plan.pressOnBroken = plan.saved.pressOnBroken;
+                // it has its kit: the once-per-raid hand-outs and loadout changes are not repeated on every load
+                int id = lord.loadID;
+                BreachKit.equippedLords.Add(id); BreachKit.meansChecked.Add(id); Grenades.equippedLords.Add(id); GasRaid.kitted.Add(id);
+                foreach (var p in pawns) { Grenades.shieldKitted.Add(p); Launchers.swapped.Add(p); }
+                if (!FactionMemory.adapted.ContainsKey(id)) FactionMemory.adapted[id] = ("", new List<string>());
+                if (plan.saved.handedBack)
+                {
+                    plan.phase = PlanPhase.Converted;
+                    plan.hHourReason = "handed back to vanilla (before the load)";
+                    if (TaiLog.Summary) TaiLog.Arrives(plan, lord, pawns);
+                    return plan;
+                }
+            }
             Competence.Init(plan, lord, pawns);
+            if (TaiLog.Summary && plan.saved != null) TaiLog.Arrives(plan, lord, pawns);
             var defsNow = Suppression.Defenders(map, map.Center, 999f);
-            if (defsNow.Count > 0) plan.defArmour = defsNow.Average(d => d.GetStatValue(StatDefOf.ArmorRating_Sharp));
+            if (defsNow.Count > 0) plan.defArmour = defsNow.Average(ForceEstimate.SharpArmour);   // worn armour (CE: mm); the pawn stat is natural armour only
             int sx = 0, sz = 0;
             foreach (var x in pawns) { sx += x.Position.x; sz += x.Position.z; }
             plan.gather = new IntVec3(sx / pawns.Count, 0, sz / pawns.Count);
             if (!plan.gather.Standable(map)) plan.gather = pawns[0].Position;
-            plan.goal = RaidGoals.Roll(lord, plan, pawns, out plan.goalWhy);
+            // the objective is needed by the goal roll's force ratio (turrets near it count in full); Build sets it again
+            plan.objective = SnapObjective(map, Objective(map, plan.gather), plan.gather);
+            if (plan.saved != null) { plan.goal = (RaidGoal)plan.saved.goal; plan.goalWhy = "resumed after a load"; RaidIntel.Resume(lord, (RaidIntent)plan.saved.intent); }
+            else plan.goal = RaidGoals.Roll(lord, plan, pawns, out plan.goalWhy);
             if (plan.goal == RaidGoal.Assault)
             {
                 plan.intent = RaidIntel.IntentFor(lord);
                 if (plan.intent != RaidIntent.Plunder) { plan.goalWhy += " intent=" + plan.intent; RaidIntel.ApplyIntent(lord, plan); }
             }
+            if (TaiLog.Summary && plan.saved == null) TaiLog.Arrives(plan, lord, pawns);   // goal and intent are known now
             // every route this raid plans reads the threat map as far and as well as its command can
-            using (Competence.Perceive(plan, plan.gather)) return Build(lord, plan, pawns, map);
+            using (Competence.Perceive(plan, plan.gather))
+            {
+                Build(lord, plan, pawns, map);
+                if (plan.saved != null) Resume(lord, plan, pawns, map);
+                return plan;
+            }
+        }
+
+        /// <summary>A plan made again after a load takes up where the raid was: standing off, attacking or withdrawing.</summary>
+        private static void Resume(Lord lord, AssaultPlan plan, List<Pawn> pawns, Map map)
+        {
+            var saved = plan.saved;
+            bool assault = plan.mode == PlanMode.Breach || plan.mode == PlanMode.Walk;
+            if (saved.withdrawTick >= 0)
+            {
+                plan.leaveLogged = true;   // it said why when it turned back
+                Withdrawal.Begin(map, lord, plan, pawns, "resumed after a load", (WithdrawCause)saved.cause);
+                return;
+            }
+            if (saved.standoffTick >= 0 && assault)
+            {
+                // it had judged itself too weak to storm the place: it still stands off, on the clock it had
+                ClearBreaches(plan);
+                plan.axes.Clear(); plan.axisOf.Clear(); plan.spotOf.Clear(); plan.waypoints.Clear(); plan.waypointIndex.Clear();
+                plan.mode = PlanMode.Standoff;
+                plan.standoffTick = saved.standoffTick;
+                plan.capability += "; standing off (resumed after a load)";
+                ChooseStandoff(map, plan, pawns);
+            }
+            else if (saved.hHourTick >= 0 && plan.mode == PlanMode.Walk)
+            {
+                // it was in its assault and a way in on foot exists: no second approach and H-hour
+                plan.phase = PlanPhase.Assault;
+                plan.hHourTick = saved.hHourTick;
+                plan.hHourReason = "assault resumed after a load";
+                plan.aliveAtHHour = pawns.Count;
+                plan.lostAtHHour = plan.lostBefore;
+                PlanAssaultRoutes(map, plan);
+            }
+            Log(plan);
+        }
+
+        internal static readonly HashSet<int> rebuildMaps = new HashSet<int>();
+        private static int rebuildFromTick = -1;
+
+        /// <summary>
+        /// Called once a game is loaded (GameComponent_RaidMemory.LoadedGame). The maps are marked; each is done from its
+        /// planner tick as soon as its threat map has a first picture (at most 600 ticks later), so the new plans read the
+        /// defenders' fire as a plan made in play does.
+        /// </summary>
+        public static void RebuildAfterLoad()
+        {
+            rebuildMaps.Clear();
+            rebuildFromTick = Find.TickManager.TicksGame;
+            foreach (Map map in Find.Maps) if (map.IsPlayerHome) rebuildMaps.Add(map.uniqueID);
+        }
+
+        private static void RebuildAfterLoad(Map map)
+        {
+            var tm = MapComponent_TacticalAI.For(map)?.Threat;
+            bool ready = !TacticalAIMod.Settings.enableThreatMap || tm == null || tm.CompletedCycles > 0 || Find.TickManager.TicksGame - rebuildFromTick > 600;
+            if (!ready) return;
+            rebuildMaps.Remove(map.uniqueID);
+            foreach (Lord lord in map.lordManager.lords.ToList())
+            {
+                if (!Applies(lord) || Plans.ContainsKey(lord.loadID)) continue;
+                if (!(lord.CurLordToil is LordToil_AssaultColony) && !(lord.CurLordToil is LordToil_AssaultColonyBreaching)) continue;
+                try { lord.CurLordToil.UpdateAllDuties(); }   // plans the raid (GetOrCreate) and hands out its duties
+                catch (Exception e) { TaiLog.Caught("AssaultPlanner.RebuildAfterLoad (planning a raid again after the load)", e, lord, error: true); }
+            }
         }
 
         private static AssaultPlan Build(Lord lord, AssaultPlan plan, List<Pawn> pawns, Map map)
@@ -248,25 +421,67 @@ namespace HSKTacticalAI
             PlanMode? remembered = Competence.Knows(plan, Doctrine.Memory) ? FactionMemory.PreferredMode(lord.faction, true, out memWhy) : null;
             LoadoutFix.Apply(pawns);        // shield + a gun it blocks: one-handed sidearm, else the shield into the pack
             Launchers.SwapGasAmmo(pawns);   // gas-only launchers take explosive rounds (before the breach planning counts launchers)
-            plan.objective = Objective(map, plan.gather);
+            plan.objective = SnapObjective(map, Objective(map, plan.gather), plan.gather);
             if (plan.goal != RaidGoal.Assault)
             {
                 // scouting and sabotage need no way in (playtest 2026-10-25)
                 RaidGoals.Plan(lord, plan, pawns, map);
+                if (plan.saved != null && plan.goalEndTick >= 0) plan.goalEndTick -= Find.TickManager.TicksGame - plan.createdTick;   // its time ran on before the load
                 plan.defendersAtStart = Suppression.Defenders(map, plan.objective, 40f).Count;
+                RememberDefenders(plan, map);
                 RaidRoles.Assign(plan, pawns);
                 Log(plan);
                 return plan;
             }
+            // raids bring their breaching gear; whether they use it is the plan's decision
+            BreachKit.EquipOnce(lord, force: true);
+            Grenades.EquipOnce(lord, plan, pawns);
+            PlanWayIn(lord, plan, pawns, map, remembered, memWhy);
+            foreach (var p in pawns) plan.members.Add(p);
+            plan.defendersAtStart = Suppression.Defenders(map, plan.objective, 40f).Count;
+            RememberDefenders(plan, map);
+            RaidRoles.Assign(plan, pawns);
+            FactionMemory.AdaptLoadouts(lord, plan, pawns);   // after the roles: medics and breachers keep their kit
+            ShieldWall.Assign(plan, pawns);
+            CrewWeapons.Plan(lord, plan, pawns);   // after the roles: gunner and bearers from the riflemen and base of fire
+            if (plan.saved == null) Operations.Plan(lord, plan, pawns);    // after the gun teams: hammer and anvil, armoured spearhead (not a second time after a load: the hammer group split off then)
+            Grenades.EquipOnce(lord, plan, pawns);
+            Grenades.SmokeBreachers(lord, plan);   // after the way in: the breach team exists now
+            AntiTurret.EmpKit(lord, plan, pawns);
+            AntiTurret.LauncherKit(lord, plan, pawns);
+            GasRaid.Plan(lord, plan, pawns);
+            JobGiver_HSKTAI_RaidingParty.Assign(plan, pawns);
+            if (plan.saved == null) CheckForceRatioAtPlanning(lord, plan, pawns);
+            // the faction remembers a breach that failed: siege (factions that can)
+            if (remembered == PlanMode.Siege && (plan.mode == PlanMode.Breach || plan.mode == PlanMode.Walk) && MaySiege(lord))
+            {
+                ClearBreaches(plan);
+                plan.axes.Clear(); plan.axisOf.Clear(); plan.spotOf.Clear(); plan.waypoints.Clear(); plan.waypointIndex.Clear();
+                plan.mode = PlanMode.Siege;
+                plan.pendingConvert = true;
+                plan.capability += "; " + memWhy;
+                FactionMemory.ApproachChanges++;
+            }
+            if (plan.mode == PlanMode.Breach || plan.mode == PlanMode.Walk || plan.mode == PlanMode.Standoff) Arson.Plan(map, plan, pawns);
+            Log(plan);
+            return plan;
+        }
+
+        /// <summary>
+        /// The way in: on foot where a path exists (but a breach instead when the faction remembers walking in and failing,
+        /// or the one way in is a covered funnel - the entrance of a killbox), a breach where none does. Leaves the plan in
+        /// Walk or Breach mode, or in Siege / Standoff when there is no way in it would take. Used at planning and when a
+        /// standoff weighs an assault again (0.5.0: this was inline in Build).
+        /// </summary>
+        private static void PlanWayIn(Lord lord, AssaultPlan plan, List<Pawn> pawns, Map map, PlanMode? remembered, string memWhy)
+        {
+            var s0 = TacticalAIMod.Settings;
             bool avoidFunnels = s0.avoidFunnels && Competence.Knows(plan, Doctrine.AvoidFunnels);
 
             var walk = TraverseParms.For(TraverseMode.NoPassClosedDoors, Danger.Deadly);
             bool canWalk;
             using (PawnPath direct = map.pathFinder.FindPathNow(plan.gather, plan.objective, walk, null, PathEndMode.Touch))
                 canWalk = direct != null && direct.Found;
-            // raids bring their breaching gear; whether they use it is the plan's decision
-            BreachKit.EquipOnce(lord, force: true);
-            Grenades.EquipOnce(lord, plan, pawns);
             if (!canWalk)
             {
                 PlanBreach(lord, plan, pawns);
@@ -290,7 +505,7 @@ namespace HSKTacticalAI
                     // snipe and plunder from out of reach (cp3 killbox: walked in, then sat out the run)
                     if (plan.mode == PlanMode.Walk && Competence.Knows(plan, Doctrine.FunnelCaution))
                     {
-                        plan.mode = lord.faction.def.canSiege ? PlanMode.Siege : PlanMode.Standoff;
+                        plan.mode = MaySiege(lord) ? PlanMode.Siege : PlanMode.Standoff;
                         plan.pendingConvert = plan.mode == PlanMode.Siege;
                         plan.capability += " -> killbox, no way in: " + plan.mode;
                         if (plan.mode == PlanMode.Standoff) ChooseStandoff(map, plan, pawns);
@@ -311,35 +526,11 @@ namespace HSKTacticalAI
                     Assign(plan, pawns);
                 }
             }
-            foreach (var p in pawns) plan.members.Add(p);
-            plan.defendersAtStart = Suppression.Defenders(map, plan.objective, 40f).Count;
-            RaidRoles.Assign(plan, pawns);
-            FactionMemory.AdaptLoadouts(lord, plan, pawns);   // after the roles: medics and breachers keep their kit
-            ShieldWall.Assign(plan, pawns);
-            CrewWeapons.Plan(lord, plan, pawns);   // after the roles: gunner and bearers from the riflemen and base of fire
-            Operations.Plan(lord, plan, pawns);    // after the gun teams: hammer and anvil, armoured spearhead
-            Grenades.EquipOnce(lord, plan, pawns);
-            GasRaid.Plan(lord, plan, pawns);
-            JobGiver_HSKTAI_RaidingParty.Assign(plan, pawns);
-            CheckForceRatioAtPlanning(lord, plan, pawns);
-            // the faction remembers a breach that failed: siege (factions that can)
-            if (remembered == PlanMode.Siege && (plan.mode == PlanMode.Breach || plan.mode == PlanMode.Walk))
-            {
-                ClearBreaches(plan);
-                plan.axes.Clear(); plan.axisOf.Clear(); plan.spotOf.Clear(); plan.waypoints.Clear(); plan.waypointIndex.Clear();
-                plan.mode = PlanMode.Siege;
-                plan.pendingConvert = true;
-                plan.capability += "; " + memWhy;
-                FactionMemory.ApproachChanges++;
-            }
-            if (plan.mode == PlanMode.Breach || plan.mode == PlanMode.Walk || plan.mode == PlanMode.Standoff) Arson.Plan(map, plan, pawns);
-            Log(plan);
-            return plan;
         }
 
         private static void Log(AssaultPlan plan)
         {
-            if (Prefs.DevMode) Verse.Log.Message("[HSK Tactical AI] assault plan: " + plan.Describe());
+            if (TaiLog.Detailed) TaiLog.RaidDetail(plan, "plan (" + plan.phase + (plan.hHourReason.Length > 0 ? ", " + plan.hHourReason : "") + "): " + plan.Describe());
         }
 
         /// <summary>The defenders' centre (threat-map sources); else the colony's buildings; else the map centre.</summary>
@@ -363,19 +554,158 @@ namespace HSKTacticalAI
             return map.Center;
         }
 
+        /// <summary>
+        /// The objective is an average of positions and can land inside a wall or a sealed room (0.4.1): then no walk path
+        /// existed, the raid planned breach-only, and a failed breach ended it. Snapped to the nearest standable cell the
+        /// raid can get to through doors (within 12 cells); else the nearest standable one.
+        /// </summary>
+        private static IntVec3 SnapObjective(Map map, IntVec3 c, IntVec3 from)
+        {
+            if (!c.InBounds(map)) return c;
+            var doors = TraverseParms.For(TraverseMode.PassDoors, Danger.Deadly);
+            bool canAsk = from.IsValid && from.InBounds(map);
+            IntVec3 standable = IntVec3.Invalid;
+            int n = GenRadial.NumCellsInRadius(12f);
+            for (int i = 0; i < n; i++)
+            {
+                IntVec3 x = c + GenRadial.RadialPattern[i];
+                if (!x.InBounds(map) || !x.Standable(map)) continue;
+                if (!standable.IsValid) standable = x;
+                if (!canAsk || map.reachability.CanReach(from, x, PathEndMode.OnCell, doors)) return x;
+            }
+            return standable.IsValid ? standable : c;
+        }
+
+        // ---------------- siege loop guard (0.4.1) ----------------
+        // A siege that turns into an assault (no builders, no artillery, losses, time) was planned like a fresh raid, failed
+        // the force check again and became a new siege with new blueprints - it could never assault.
+
+        internal static readonly Dictionary<(int faction, int map), int> siegeSince = new Dictionary<(int, int), int>();
+        private const int SiegeAgainTicks = 30000;
+
+        /// <summary>May this raid still be turned into a siege? Not if it is a siege's own assault, and not if this faction
+        /// converted to a siege on this map within the last 30000 ticks: then it stands off or walks in.</summary>
+        public static int SiegesInstead, PushedOn;
+
+        /// <summary>
+        /// Is the attack getting somewhere? (Martin 2026-12-18: "they are making good progress and are actually already almost
+        /// inside when they are pulling back and then creating the siege instead"). Any of: a breach open, a breach
+        /// pushOnBreachDone (60%) of the way through its walls, pushOnDefendersDown (25%) of the defenders down, or the odds
+        /// at pushOnOddsShare (0.8) of what is required. Then the raid does not fall back to a siege or withdraw because a
+        /// breach team was lost or the plan ran out: the vanilla breaching assault carries on with whoever is left.
+        /// </summary>
+        internal static bool Progressing(Map map, AssaultPlan plan, List<Pawn> alive, out string why)
+        {
+            var s = TacticalAIMod.Settings;
+            why = null;
+            if (!s.pushOnProgress) return false;
+            foreach (var bp in plan.breaches)
+            {
+                if (bp.abandoned) continue;
+                if (bp.WallsGone) { why = "breach " + bp.index + " is open"; return true; }
+                float left = bp.walls.Where(w => w != null && w.Spawned && !w.Destroyed).Sum(w => (float)w.HitPoints);
+                if (bp.hp > 0f && left <= bp.hp * (1f - s.pushOnBreachDone)) { why = "breach " + bp.index + " " + Mathf.RoundToInt(100f * (1f - left / bp.hp)) + "% through"; return true; }
+            }
+            DefenderLosses(plan, out int down, out int total);
+            if (total > 0 && down >= Mathf.Max(1f, total * s.pushOnDefendersDown)) { why = "defenders " + down + " of " + total + " down"; return true; }
+            float ratio = ForceRatio(map, plan, alive, 1, out float required);
+            required *= Competence.OddsFactor(plan);
+            if (required > 0f && ratio >= required * s.pushOnOddsShare) { why = "odds " + ratio.ToString("0.00") + " of " + required.ToString("0.00"); return true; }
+            return false;
+        }
+
+        /// <summary>The attack is getting somewhere: carry on (vanilla breaching assault) instead of a siege or a withdrawal.</summary>
+        internal static bool TryPushOn(Map map, Lord lord, AssaultPlan plan, List<Pawn> alive, string why)
+        {
+            if (!Progressing(map, plan, alive, out string how)) return false;
+            PushedOn++;
+            plan.capability += "; " + why + ", but " + how + " -> pushes on";
+            if (TaiLog.Summary) TaiLog.Raid(plan, why + ", but " + how + ": pushes on (no fall-back)");
+            HandBackToVanilla(lord, plan);
+            return true;
+        }
+
+        /// <summary>
+        /// No way in (Martin 2026-12-18: "If the defenses are too strong and the raid has no means to break them or go around
+        /// it, they should retreat and trigger a siege instead"): every breach team lost, or no way in / beaten at the
+        /// defences - a faction that can besiege falls back to a siege camp out of reach (vanilla siege: guards, artillery,
+        /// then the assault) instead of leaving. Not human-wave factions, not dull commands (Doctrine.BreachFallback), not with
+        /// fewer than 4 able raiders, and not twice on a map within 30000 ticks (siege loop guard).
+        /// </summary>
+        internal static bool TrySiegeInstead(Map map, Lord lord, AssaultPlan plan, List<Pawn> alive, string why)
+        {
+            var s = TacticalAIMod.Settings;
+            if (!s.siegeOnNoWayIn || plan.wave || !MaySiege(lord) || !Competence.Knows(plan, Doctrine.PlannedWithdrawal)) return false;   // as basic as an orderly retreat (Lab lrn_mem_nofc: BreachFallback kept an ordinary 0.55 command from it)
+            if (alive.Count(p => p.RaceProps.Humanlike && !p.Downed) < 4) return false;
+            int now = Find.TickManager.TicksGame;
+            float points = Mathf.Max(60f, alive.Sum(p => p.kindDef?.combatPower ?? 50f) * 0.25f);
+            siegeSince[(lord.faction.loadID, map.uniqueID)] = now;   // siege loop guard
+            plan.mode = PlanMode.Siege;
+            plan.capability += "; " + why + " -> falls back to a siege";
+            SiegesInstead++;
+            if (TaiLog.Summary) TaiLog.Raid(plan, why + ": falls back to a siege camp instead of leaving");
+            Convert(lord, plan, new LordJob_Siege(lord.faction, SiegeGuards.SiegeSpot(plan, map), points), why + " -> siege");
+            return true;
+        }
+
+        public static int WaveCharges;
+
+        /// <summary>
+        /// Human wave (Temperament): the way in failed (breach teams lost, no way in) but the wave does not turn back - the
+        /// whole raid charges the colony (vanilla assault; it still flees at the vanilla losses). True if it did.
+        /// </summary>
+        internal static bool TryWaveCharge(Lord lord, AssaultPlan plan, string why)
+        {
+            if (!plan.wave) return false;
+            WaveCharges++;
+            plan.capability += "; " + why + " -> human wave charges on";
+            if (TaiLog.Summary) TaiLog.Raid(plan, why + ": the human wave charges on");
+            Convert(lord, plan, new LordJob_AssaultColony(lord.faction, true, true, false, false, true, false, true), why + " -> charge");
+            return true;
+        }
+
+        private static bool MaySiege(Lord lord)
+        {
+            if (lord?.faction == null || !lord.faction.def.canSiege) return false;
+            if (lord.LordJob is LordJob_Siege) return false;
+            if (lord.Map != null && siegeSince.TryGetValue((lord.faction.loadID, lord.Map.uniqueID), out int t)
+                && Find.TickManager.TicksGame - t < SiegeAgainTicks) return false;
+            return true;
+        }
+
         // ---------------- force ratio ----------------
 
         /// <summary>
-        /// Raw odds, attackers vs defenders (force scores), against the classic 3:1 for an assault (playtest, 2026-10-23: "in
-        /// general the attack ratio should be about 3 to 1"; the 3:1 already allows for the defender's advantage).
+        /// Raw odds, attackers vs defenders (force scores), against assaultOdds. Up to 0.4.1 that was the classic 3:1 against
+        /// every colonist and powered turret on the map; 0.5.0 counts the defenders who can fight (ForceEstimate) and asks
+        /// for 1.6:1. The turrets are weighed from where the attackers stand towards the plan's objective.
         /// </summary>
-        public static float ForceRatio(Map map, IEnumerable<Pawn> attackers, int directions, out float required)
+        public static float ForceRatio(Map map, AssaultPlan plan, IEnumerable<Pawn> attackers, int directions, out float required)
         {
             var s = TacticalAIMod.Settings;
             required = s.assaultOdds;
-            float d = ForceEstimate.Defenders(map);
-            float a = ForceEstimate.Attackers(attackers);
+            var list = attackers as IList<Pawn> ?? attackers.ToList();
+            float d = ForceEstimate.Defenders(map, plan != null ? plan.objective : IntVec3.Invalid, Centre(list), AlertGrace(plan));
+            float a = ForceEstimate.Attackers(list);
+            if (plan != null) { plan.forceA = a; plan.forceD = d; }   // the two scores behind the ratio, for the log
             return d <= 0.01f ? 99f : a / d;
+        }
+
+        /// <summary>The raid was planned less than forceUndraftedGraceTicks ago: undrafted armed colonists still count in full.</summary>
+        public static bool AlertGrace(AssaultPlan plan) =>
+            plan == null || Find.TickManager.TicksGame - plan.createdTick < TacticalAIMod.Settings.forceUndraftedGraceTicks;
+
+        /// <summary>Where a group stands (mean position); invalid for an empty group.</summary>
+        public static IntVec3 Centre(IList<Pawn> pawns)
+        {
+            int x = 0, z = 0, n = 0;
+            for (int i = 0; i < pawns.Count; i++)
+            {
+                Pawn p = pawns[i];
+                if (p == null || !p.Spawned) continue;
+                x += p.Position.x; z += p.Position.z; n++;
+            }
+            return n > 0 ? new IntVec3(x / n, 0, z / n) : IntVec3.Invalid;
         }
 
         private static void CheckForceRatioAtPlanning(Lord lord, AssaultPlan plan, List<Pawn> pawns)
@@ -383,17 +713,18 @@ namespace HSKTacticalAI
             var s = TacticalAIMod.Settings;
             if (plan.mode != PlanMode.Breach && plan.mode != PlanMode.Walk) return;
             int dirs = plan.mode == PlanMode.Breach ? plan.breaches.Count : plan.axes.Count;
-            plan.forceRatio = ForceRatio(lord.Map, pawns, dirs, out plan.requiredRatio);
+            plan.forceRatio = ForceRatio(lord.Map, plan, pawns, dirs, out plan.requiredRatio);
             // dull commanders don't weigh the odds at all, middling ones are overconfident
             plan.requiredRatio *= Competence.OddsFactor(plan);
-            if (!s.forceRatioCheck || !Competence.Knows(plan, Doctrine.ForceCheck) || plan.forceRatio >= plan.requiredRatio * s.commitRatioTolerance) return;   // "about" 3:1
+            if (!s.forceRatioCheck || !Competence.Knows(plan, Doctrine.ForceCheck) || plan.forceRatio >= plan.requiredRatio * s.commitRatioTolerance) return;   // "about" the odds
             // too weak to storm the position: besiege it (factions that can), else hold out of reach and withdraw
             plan.capability += "; force " + plan.forceRatio.ToString("0.00") + " < " + plan.requiredRatio.ToString("0.00") + " -> no assault";
             ClearBreaches(plan);
             plan.axes.Clear(); plan.axisOf.Clear(); plan.spotOf.Clear(); plan.waypoints.Clear(); plan.waypointIndex.Clear();
-            plan.mode = lord.faction.def.canSiege ? PlanMode.Siege : PlanMode.Standoff;
+            plan.mode = MaySiege(lord) ? PlanMode.Siege : PlanMode.Standoff;
             plan.pendingConvert = plan.mode == PlanMode.Siege;
             if (plan.mode == PlanMode.Standoff) ChooseStandoff(lord.Map, plan, pawns);
+            plan.hopeless = plan.mode == PlanMode.Standoff && plan.forceRatio < plan.requiredRatio * s.hopelessRatio;
         }
 
         // ---------------- breach / siege / standoff ----------------
@@ -481,7 +812,7 @@ namespace HSKTacticalAI
             {
                 if (!ThreatPathing.TryFindRoute(map, from, objective, customizer, out var walkNodes, out walkCost)) return false;
                 foreach (var c in walkNodes)
-                    if (tm.FireAt(c) > s.safeFire && ThreatCustomizer.OpenNeighbours(map, c) <= 4) funnelCells++;
+                    if (tm.PlanFireAt(c) > s.safeFire && ThreatCustomizer.OpenNeighbours(map, c) <= 4) funnelCells++;
                 walkCost += funnelCells * s.funnelCellPenalty;
             }
             if (!TryBreachRoute(map, from, objective, tm, out breachNodes, out breachCost)) return false;
@@ -506,7 +837,7 @@ namespace HSKTacticalAI
             {
                 if (!ThreatPathing.TryFindRoute(map, from, objective, customizer, out var nodes, out _)) return 0;
                 foreach (var c in nodes)
-                    if (tm.FireAt(c) > s.safeFire && ThreatCustomizer.OpenNeighbours(map, c) <= 4) n++;
+                    if (tm.PlanFireAt(c) > s.safeFire && ThreatCustomizer.OpenNeighbours(map, c) <= 4) n++;
             }
             return n;
         }
@@ -654,7 +985,7 @@ namespace HSKTacticalAI
             int back = Mathf.Max(0, firstWall - s.stagingDistance);
             if (tm != null && tm.CompletedCycles > 0)
                 for (int i = firstWall - 6; i >= 0; i--)
-                    if (tm.FireAt(nodes[i]) <= s.safeFire) { back = i; break; }
+                    if (tm.PlanFireAt(nodes[i]) <= s.safeFire) { back = i; break; }
             bp.staging = CellFinder.StandableCellNear(nodes[back], map, 4f);
             if (!bp.staging.IsValid) bp.staging = nodes[back];
             if (leadIn != null) bp.route.AddRange(leadIn);
@@ -780,7 +1111,7 @@ namespace HSKTacticalAI
                 plan.mode = PlanMode.Walk;
                 return;
             }
-            plan.mode = lord.faction.def.canSiege ? PlanMode.Siege : PlanMode.Standoff;
+            plan.mode = MaySiege(lord) ? PlanMode.Siege : PlanMode.Standoff;
             plan.pendingConvert = plan.mode == PlanMode.Siege;
             if (plan.mode == PlanMode.Standoff) ChooseStandoff(map, plan, pawns);
         }
@@ -843,6 +1174,32 @@ namespace HSKTacticalAI
             return true;
         }
 
+        public static int TeamsReplaced, BleedingGos;
+
+        /// <summary>
+        /// A breach team is down but the raid still carries the means (a launcher that breaks walls, wall charges): up to
+        /// breachLauncherTeam raiders with them become the new team (not crews, medics or shields; the nearest first).
+        /// At most breachTeamReplacements times per breach.
+        /// </summary>
+        private static bool TryReplaceTeam(AssaultPlan plan, BreachPoint bp, List<Pawn> alive)
+        {
+            var s = TacticalAIMod.Settings;
+            if (bp.replacements >= s.breachTeamReplacements) return false;
+            if (bp.method != BreachMethod.Launcher && bp.method != BreachMethod.Charge) return false;
+            IntVec3 at = bp.staging.IsValid ? bp.staging : bp.entry;
+            var cands = alive.Where(p => p.RaceProps.Humanlike && !p.Downed && !plan.breachTeam.Contains(p) && CrewWeapons.TeamOf(plan, p) == null
+                                         && !(plan.roleOf.TryGetValue(p, out var r) && (r == RaidRole.Medic || r == RaidRole.Shield))
+                                         && (bp.method == BreachMethod.Launcher ? DestructiveRangedVerb(p) != null : BreachKit.CarriedCharge(p) != null))
+                             .OrderBy(p => p.Position.DistanceToSquared(at)).Take(Mathf.Max(1, s.breachLauncherTeam)).ToList();
+            if (cands.Count == 0) return false;
+            bp.replacements++;
+            foreach (var p in cands) { bp.team.Add(p); plan.breachTeam.Add(p); plan.breachOf[p] = bp.index; }
+            TeamsReplaced++;
+            plan.capability += "; breach #" + bp.index + " new team (" + cands.Count + ", " + bp.method + ")";
+            if (TaiLog.Summary) TaiLog.Raid(plan, "breach #" + bp.index + ": team down, " + cands.Count + " more with " + (bp.method == BreachMethod.Launcher ? "launchers" : "charges") + " take over");
+            return true;
+        }
+
         private static bool TryAssignMethod(BreachPoint bp, List<Pawn> pool, TacticalAISettings s)
         {
             int need = Mathf.Max(1, Mathf.CeilToInt(bp.hp * 0.9f / Mathf.Max(1f, s.chargeWallDamageEstimate)));
@@ -860,7 +1217,9 @@ namespace HSKTacticalAI
             }
             else if (pool.Any(p => DestructiveRangedVerb(p) != null))
             {
-                foreach (var p in pool.Where(p => DestructiveRangedVerb(p) != null).Take(1)) bp.team.Add(p);
+                // up to breachLauncherTeam launcher men, the best shots first: one casualty does not end the breach
+                foreach (var p in pool.Where(p => DestructiveRangedVerb(p) != null)
+                                      .OrderByDescending(p => p.skills?.GetSkill(SkillDefOf.Shooting)?.Level ?? 0).Take(Mathf.Max(1, s.breachLauncherTeam))) bp.team.Add(p);
                 bp.method = BreachMethod.Launcher;
             }
             else
@@ -1038,7 +1397,7 @@ namespace HSKTacticalAI
                 {
                     if (ThreatPathing.TryFindRoute(map, plan.gather, plan.objective, customizer, out var walkNodes, out _))
                         foreach (var c in walkNodes)
-                            if (tm.FireAt(c) > s.safeFire && ThreatCustomizer.OpenNeighbours(map, c) <= 4) return Bearing(plan.objective, c);
+                            if (tm.PlanFireAt(c) > s.safeFire && ThreatCustomizer.OpenNeighbours(map, c) <= 4) return Bearing(plan.objective, c);
                 }
             }
             Building door = null;
@@ -1130,44 +1489,231 @@ namespace HSKTacticalAI
             return best;
         }
 
-        /// <summary>Stand off: positions out of the defenders' fire, as close as that allows.</summary>
+        /// <summary>
+        /// Stand off: positions out of the defenders' fire, as close as that allows, reached by a route out of their fire.
+        /// 0.5.0 fix (Lab c050, colony sizing): only the cell was checked, and the raid walked the straight way to it - round
+        /// the flank of the turret line it had just judged too strong - and lost up to 8 of 11 men to the turrets before it
+        /// stood anywhere. Now each candidate needs a threat-priced route from the gather point whose cells are all under
+        /// safeFire; the route is the axis' waypoints (Standoff uses them like Walk). Rings go out to 62 cells. Nothing
+        /// found: the raid stands at its gather point (as before).
+        /// </summary>
         private static void ChooseStandoff(Map map, AssaultPlan plan, List<Pawn> pawns)
         {
+            var s = TacticalAIMod.Settings;
             var tm = MapComponent_TacticalAI.For(map)?.Threat;
+            bool haveThreat = tm != null && tm.CompletedCycles > 0;
             var walk = TraverseParms.For(TraverseMode.NoPassClosedDoors, Danger.Deadly);
+            // a raid that turns to standing off keeps no axis of the plan it gave up (the killbox path used to keep its walk axes)
+            plan.axes.Clear(); plan.axisOf.Clear(); plan.spotOf.Clear(); plan.waypoints.Clear(); plan.waypointIndex.Clear();
             var cells = new List<IntVec3>();
-            foreach (int r in new[] { 30, 38, 46 })
+            var routes = new List<List<IntVec3>>();
+            using (var customizer = haveThreat ? new ThreatCustomizer(map, tm, s.routeCostPerFire, s.routeBaseCostInFire) : null)
             {
-                for (int a = 0; a < 360; a += 30)
+                foreach (int r in new[] { 30, 38, 46, 54, 62 })
                 {
-                    float rad = a * Mathf.Deg2Rad;
-                    var c = new IntVec3(plan.objective.x + Mathf.RoundToInt(Mathf.Cos(rad) * r), 0, plan.objective.z + Mathf.RoundToInt(Mathf.Sin(rad) * r));
-                    if (!c.InBounds(map)) continue;
-                    c = CellFinder.StandableCellNear(c, map, 3f);
-                    if (!c.IsValid || (tm != null && tm.FireAt(c) > 0.05f)) continue;
-                    if (!map.reachability.CanReach(plan.gather, c, PathEndMode.OnCell, walk)) continue;
-                    cells.Add(c);
+                    for (int a = 0; a < 360; a += 30)
+                    {
+                        float rad = a * Mathf.Deg2Rad;
+                        var c = new IntVec3(plan.objective.x + Mathf.RoundToInt(Mathf.Cos(rad) * r), 0, plan.objective.z + Mathf.RoundToInt(Mathf.Sin(rad) * r));
+                        if (!c.InBounds(map)) continue;
+                        c = CellFinder.StandableCellNear(c, map, 3f);
+                        if (!c.IsValid || (haveThreat && tm.PlanFireAt(c) > s.safeFire)) continue;
+                        if (!map.reachability.CanReach(plan.gather, c, PathEndMode.OnCell, walk)) continue;
+                        List<IntVec3> nodes = null;
+                        if (haveThreat)
+                        {
+                            if (!ThreatPathing.TryFindRoute(map, plan.gather, c, customizer, out nodes, out _)) continue;
+                            bool hot = false;
+                            foreach (var n in nodes) if (tm.PlanFireAt(n) > s.safeFire) { hot = true; break; }
+                            if (hot) continue;
+                        }
+                        cells.Add(c);
+                        routes.Add(nodes);
+                    }
+                    if (cells.Count >= 2) break;
                 }
-                if (cells.Count >= 2) break;
             }
-            if (cells.Count == 0) cells.Add(plan.gather);
-            foreach (var c in cells.OrderBy(c => c.DistanceToSquared(plan.gather)).Take(2)) plan.axes.Add(c);
+            if (cells.Count == 0) { cells.Add(plan.gather); routes.Add(null); }
+            foreach (int i in Enumerable.Range(0, cells.Count).OrderBy(i => cells[i].DistanceToSquared(plan.gather)).Take(2))
+            {
+                plan.axes.Add(cells[i]);
+                plan.waypoints.Add(routes[i] != null ? ThreatPathing.Waypoints(routes[i], s.waypointSpacing) : new List<IntVec3>());
+            }
             Assign(plan, pawns);
+            if (plan.standoffTick < 0) plan.standoffTick = Find.TickManager.TicksGame;
+        }
+
+        public static int StandoffCommits, StandoffReassessed;
+
+        /// <summary>
+        /// A standing-off raid weighs the odds again (0.5.0). At standoffCommitRatio (1.0) x the required odds it plans a way
+        /// in from where it stands: on foot, or a breach - through PlanWayIn, so a killbox entrance it cannot get round is
+        /// still refused and the raid goes on standing off. True: the raid is in its approach again.
+        /// </summary>
+        private static bool StandoffCommit(Map map, Lord lord, AssaultPlan plan, List<Pawn> alive, int now)
+        {
+            var s = TacticalAIMod.Settings;
+            plan.standoffCheckTick = now;
+            StandoffReassessed++;
+            if (alive.Count == 0) return false;
+            float ratio = ForceRatio(map, plan, alive, 1, out float required);
+            required *= Competence.OddsFactor(plan);
+            plan.forceRatio = ratio;
+            plan.requiredRatio = required;
+            plan.hopeless = ratio < required * s.hopelessRatio;
+            if (ratio < required * s.standoffCommitRatio)
+            {
+                if (TaiLog.Detailed) TaiLog.RaidDetail(plan, "standoff: force " + ratio.ToString("0.00") + " < " + (required * s.standoffCommitRatio).ToString("0.00") + ", holding");
+                return false;
+            }
+            bool committed = CommitToAssault(map, lord, plan, alive, now, ratio, required * s.standoffCommitRatio);
+            if (TaiLog.Summary)
+            {
+                if (committed) TaiLog.Change(plan, lord, "standoff ends, the raid attacks: force " + ratio.ToString("0.00") + " >= " + (required * s.standoffCommitRatio).ToString("0.00"));
+                else if (TaiLog.Detailed) TaiLog.RaidDetail(plan, "standoff: strong enough (" + ratio.ToString("0.00") + ") but no way in it would take, holding");
+            }
+            return committed;
+        }
+
+        /// <summary>
+        /// A raid that came for less - a standoff, a scouting party, saboteurs - plans a way in from where it stands and
+        /// goes back to its approach (0.5.0; this was the second half of StandoffCommit). The way in comes from PlanWayIn,
+        /// so a killbox entrance it cannot get round is still refused: then the raid stays what it was and false is
+        /// returned. Called when a standoff weighs the odds again, and by Momentum when a raid presses on.
+        /// </summary>
+        internal static bool CommitToAssault(Map map, Lord lord, AssaultPlan plan, List<Pawn> alive, int now, float ratio, float needed)
+        {
+            PlanMode was = plan.mode;
+            string wasName = was.ToString().ToLowerInvariant();
+            // the raid as it is, should no way in be found
+            var keepAxes = plan.axes.ToList();
+            var keepWps = plan.waypoints.Select(w => w.ToList()).ToList();
+            var keepAxisOf = plan.axisOf.ToDictionary(kv => kv.Key, kv => kv.Value);
+            var keepSpots = plan.spotOf.ToDictionary(kv => kv.Key, kv => kv.Value);
+            var keepWpIndex = plan.waypointIndex.ToDictionary(kv => kv.Key, kv => kv.Value);
+            IntVec3 keepGather = plan.gather;
+            string keepCapability = plan.capability;
+            IntVec3 centre = Centre(alive);
+            if (centre.IsValid && centre.Standable(map)) plan.gather = centre;
+            plan.axes.Clear(); plan.axisOf.Clear(); plan.spotOf.Clear(); plan.waypoints.Clear(); plan.waypointIndex.Clear();
+            plan.mode = PlanMode.Walk;
+            try { PlanWayIn(lord, plan, alive, map, null, null); }
+            catch (Exception e)
+            {
+                TaiLog.Caught("AssaultPlanner.CommitToAssault (planning an assault out of a " + wasName + ")", e, plan.lordId, error: true);
+                plan.mode = was;
+            }
+            if (plan.mode == PlanMode.Walk || plan.mode == PlanMode.Breach)
+            {
+                plan.phase = PlanPhase.Approach;
+                plan.pendingConvert = false;
+                plan.standoffTick = -1;
+                plan.standoffCheckTick = -1;
+                plan.approachTick = now;   // the approach clocks (sync timeout, satisfied-hold preparation) start again
+                plan.suppressStartTick = -1;
+                plan.goTick = plan.firstReadyTick = plan.firstThroughTick = -1;
+                plan.crossing = CrossingMode.None;
+                plan.capability += "; " + wasName + " -> assault (force " + ratio.ToString("0.00") + " >= " + needed.ToString("0.00") + ")";
+                plan.hHourReason = wasName + " ended: strong enough now";
+                if (was == PlanMode.Standoff) StandoffCommits++;
+                else
+                {
+                    // scouts and saboteurs: the raid is an assault from here on (also after a load), with what it carries
+                    plan.goal = RaidGoal.Assault;
+                    plan.goalRouteOf.Clear();
+                    plan.ambushTarget = null;
+                    ShieldWall.Assign(plan, alive);
+                    JobGiver_HSKTAI_RaidingParty.Assign(plan, alive);
+                }
+                Log(plan);
+                lord.CurLordToil?.UpdateAllDuties();
+                return true;
+            }
+            // no way in it would take (a killbox it cannot get round, nothing to breach): the raid as it was. A siege is
+            // not started this late.
+            ClearBreaches(plan);
+            plan.mode = was;
+            plan.pendingConvert = false;
+            if (was != PlanMode.Standoff) plan.standoffTick = -1;   // PlanWayIn may have picked standoff cells on the way
+            plan.gather = keepGather;
+            plan.capability = keepCapability + "; " + wasName + ": strong enough (" + ratio.ToString("0.00") + ") but no way in";
+            plan.axes.Clear(); plan.axes.AddRange(keepAxes);
+            plan.waypoints.Clear(); plan.waypoints.AddRange(keepWps);
+            plan.axisOf.Clear(); foreach (var kv in keepAxisOf) plan.axisOf[kv.Key] = kv.Value;
+            plan.spotOf.Clear(); foreach (var kv in keepSpots) plan.spotOf[kv.Key] = kv.Value;
+            plan.waypointIndex.Clear(); foreach (var kv in keepWpIndex) plan.waypointIndex[kv.Key] = kv.Value;
+            return false;
         }
 
         /// <summary>Leave the vanilla way (no planned withdrawal).</summary>
-        public static void ExitMap(Lord lord, AssaultPlan plan) => Convert(lord, plan, new LordJob_ExitMapBest(LocomotionUrgency.Jog, false, true));
+        public static void ExitMap(Lord lord, AssaultPlan plan, string why, WithdrawCause cause) => Convert(lord, plan, new LordJob_ExitMapBest(LocomotionUrgency.Jog, false, true), why, cause);
+
+        /// <summary>
+        /// One log line per raid when it turns for home (0.4.1), in every game, not only in dev mode: why, and the numbers
+        /// behind it. "Why did this raid leave" is then one line of the log.
+        /// </summary>
+        public static void LogLeaving(Lord lord, AssaultPlan plan, string why, WithdrawCause cause)
+        {
+            if (plan == null) return;
+            if (plan.withdrawCause == WithdrawCause.None) plan.withdrawCause = cause;   // the category the raid memory reads (0.5.0)
+            if (plan.leaveLogged) return;
+            plan.leaveLogged = true;
+            if (TaiLog.Summary) TaiLog.Withdraws(plan, lord, why);
+        }
 
         /// <summary>Siege (HSK's siege AI brings artillery) or withdrawal, done outside the lord's own update.</summary>
-        private static void Convert(Lord lord, AssaultPlan plan, LordJob job)
+        private static void Convert(Lord lord, AssaultPlan plan, LordJob job, string why = null, WithdrawCause cause = WithdrawCause.None)
         {
+            if (job is LordJob_ExitMapBest) LogLeaving(lord, plan, why, cause);
+            else if (TaiLog.Summary) TaiLog.Change(plan, lord, "the raid becomes " + (job is LordJob_Siege ? "a siege" : job.GetType().Name) + ": " + (why ?? TaiLog.LastNote(plan)));
             var pawns = lord.ownedPawns.ToList();
             foreach (var p in pawns) lord.RemovePawn(p);
             Lord nl = LordMaker.MakeNewLord(lord.faction, job, lord.Map, pawns);
             Competence.RegisterConverted(nl, plan);   // the siege camp keeps the raid's competence
+            if (job is LordJob_Siege) plan.siegeLordId = nl.loadID;   // Momentum.TickSieges: a siege can press on too
             plan.phase = PlanPhase.Converted;
             plan.hHourReason = job.GetType().Name;
             Log(plan);
+        }
+
+        /// <summary>The plan steps aside for good (0.4.1): the lord keeps its pawns and gets vanilla duties again - vanilla
+        /// breaching, if the lord is in its breaching toil. The plan stays as a marker so the raid isn't planned again.</summary>
+        private static void HandBackToVanilla(Lord lord, AssaultPlan plan)
+        {
+            plan.phase = PlanPhase.Converted;
+            plan.pendingConvert = false;
+            plan.hHourReason = "handed back to vanilla";
+            if (TaiLog.Summary) TaiLog.Change(plan, lord, "handed back to vanilla duties: " + TaiLog.LastNote(plan));
+            Log(plan);
+            lord.CurLordToil?.UpdateAllDuties();
+        }
+
+        /// <summary>
+        /// The breach plan has run out (0.5.0, Lab castle k051 s3: handed back at 11/27 lost, vanilla breaching walked on
+        /// into the turrets to 16/30 and a panic flight). Vanilla breaching takes over only while the raid is not losing:
+        /// lost under half of withdrawLossFraction and, with the strength check on, still about the odds. Otherwise it
+        /// withdraws - cause CombatLoss when the losses decide, NoWayIn when only the odds do.
+        /// </summary>
+        private static void HandBackOrLeave(Map map, Lord lord, AssaultPlan plan, List<Pawn> alive, string why)
+        {
+            var s = TacticalAIMod.Settings;
+            float lost = LostShare(lord, plan);
+            bool losing = lost >= s.withdrawLossFraction * 0.5f;
+            bool weak = false;
+            float ratio = 0f, required = 0f;
+            if (s.forceRatioCheck && Competence.Knows(plan, Doctrine.ForceCheck))
+            {
+                ratio = ForceRatio(map, plan, alive, 1, out required);
+                required *= Competence.OddsFactor(plan);
+                weak = ratio < required * s.commitRatioTolerance;
+            }
+            if (!s.handBackGuard || (!losing && !weak)) { HandBackToVanilla(lord, plan); return; }
+            string reason = why + ", " + (losing ? Mathf.RoundToInt(lost * 100f) + "% lost" : "force " + ratio.ToString("0.00") + " < " + (required * s.commitRatioTolerance).ToString("0.00"));
+            plan.capability += "; " + reason + " -> withdraw (not vanilla breaching)";
+            var cause = losing ? WithdrawCause.CombatLoss : WithdrawCause.NoWayIn;
+            if (TryPushOn(map, lord, plan, alive, reason) || TrySiegeInstead(map, lord, plan, alive, reason) || TryWaveCharge(lord, plan, reason)) return;
+            if (Competence.PlannedWithdrawal(plan)) { Withdrawal.Begin(map, lord, plan, alive, reason, cause); Log(plan); lord.CurLordToil?.UpdateAllDuties(); }
+            else Convert(lord, plan, new LordJob_ExitMapBest(LocomotionUrgency.Jog, false, true), reason, cause);
         }
 
         private struct Cand { public IntVec3 cell; public float score, bearing, exposure; public List<IntVec3> route; }
@@ -1339,6 +1885,13 @@ namespace HSKTacticalAI
         /// <summary>Set the duties for the plan. Returns false if the plan doesn't take over (vanilla duties then).</summary>
         public static bool ApplyDuties(Lord lord, AssaultPlan plan)
         {
+            bool taken = AssignDuties(lord, plan);
+            if (taken && TaiLog.Debug) TaiLog.DebugDuties(lord, plan);   // Debug level: one line per raider whose duty changed
+            return taken;
+        }
+
+        private static bool AssignDuties(Lord lord, AssaultPlan plan)
+        {
             var s = TacticalAIMod.Settings;
             if (plan == null || plan.phase == PlanPhase.Converted) return false;
             if (plan.mode == PlanMode.Siege) return false;   // converted on the next map tick
@@ -1358,6 +1911,7 @@ namespace HSKTacticalAI
             foreach (Pawn p in lord.ownedPawns)
             {
                 if (p.mindState == null) continue;
+                if (!p.Spawned) continue;   // in a drop pod or carried: no position to plan with (Lab rf_spacer: NRE in OverwatchCell)
                 if (plan.mode == PlanMode.Scout || plan.mode == PlanMode.Sabotage) { RaidGoals.Duty(plan, p); continue; }
                 var crew = CrewWeapons.TeamOf(plan, p);
                 if (crew != null && crew.post.IsValid) { p.mindState.duty = new PawnDuty(TAI_DefOf.HSKTAI_CSW, crew.post); continue; }
@@ -1382,6 +1936,13 @@ namespace HSKTacticalAI
                     && !(plan.roleOf.TryGetValue(p, out var owRole) && (owRole == RaidRole.Support || owRole == RaidRole.Marksman))
                     && Competence.Knows(plan, Doctrine.Overwatch) && EntryFor(plan, p, lord.Map) is BreachPoint owBp && p.Position.DistanceTo(owBp.entry) <= 25f)
                     supporting = false;
+                // the leader stays back with the base of fire (0.5.0): out of the first wave, where he sees the fight
+                if (!supporting && s.leaderStaysBack && p == plan.leader && (plan.phase == PlanPhase.Approach || plan.phase == PlanPhase.Assault)
+                    && !plan.breachTeam.Contains(p) && p.equipment?.Primary != null && p.equipment.Primary.def.IsRangedWeapon)
+                    supporting = true;
+                // outworks first (0.5.0): during the approach the base of fire takes the exposed turrets before anything else
+                if (!supporting && plan.phase == PlanPhase.Approach && RaidRoles.IsBaseOfFire(plan, p) && Outworks.Of(lord.Map, plan).Count > 0)
+                    supporting = true;
                 if (supporting)
                 {
                     p.mindState.duty = new PawnDuty(TAI_DefOf.HSKTAI_Support, plan.objective);
@@ -1443,6 +2004,7 @@ namespace HSKTacticalAI
                 }
                 if (!plan.axisOf.ContainsKey(p))
                 {
+                    if (plan.axes.Count == 0) plan.axes.Add(plan.objective);   // no axis left: First() threw and the hook fell back to vanilla (0.4.1)
                     int smallest = Enumerable.Range(0, plan.axes.Count).OrderBy(i => plan.axisOf.Count(kv => kv.Value == i)).First();
                     AssignOne(plan, p, smallest);
                 }
@@ -1557,6 +2119,108 @@ namespace HSKTacticalAI
             return c.IsValid ? c : bp.staging;
         }
 
+        // ---------------- real casualties (0.4.1) ----------------
+        // The planner used to count the pawns still in the lord. Vanilla takes more than the dead out of a lord: looters gone
+        // with their loot, the hammer-and-anvil group, raiders Enemy Self Preservation sends running at 25 % pain. All of
+        // them read as casualties and tripped "casualties", "too weak", the re-plan and the loss of command.
+
+        /// <summary>A real loss: dead, downed or taken prisoner.</summary>
+        public static bool Casualty(AssaultPlan plan, Pawn p) =>
+            p == null || p.Dead || p.Downed || p.IsPrisoner || (plan.faction != null && p.Faction != plan.faction);
+
+        /// <summary>Out of the fight without being a loss: off the map, on the way out with loot or a captive, or under another
+        /// lord (Enemy Self Preservation takes a raider in pain out of his lord). Neither a loss nor part of the strength.</summary>
+        public static bool Detached(Lord lord, AssaultPlan plan, Pawn p)
+        {
+            if (Casualty(plan, p)) return false;
+            if (!p.Spawned || p.Map != plan.map) return true;
+            if (lord != null && p.GetLord() != lord) return true;
+            JobDef job = p.CurJobDef;
+            return job == JobDefOf.Steal || job == JobDefOf.Kidnap;
+        }
+
+        /// <summary>Members dead or downed, out of the members who are (or were, when hit) in the fight.</summary>
+        public static void Losses(Lord lord, AssaultPlan plan, out int lost, out int strength)
+        {
+            lost = strength = plan.lostBefore;
+            foreach (Pawn p in plan.members)
+            {
+                if (Casualty(plan, p)) { lost++; strength++; }
+                else if (!Detached(lord, plan, p)) strength++;
+            }
+        }
+
+        /// <summary>Real losses since H-hour at or above this share of those who went in.</summary>
+        public static bool LostSinceHHour(Lord lord, AssaultPlan plan, float share)
+        {
+            Losses(lord, plan, out int lost, out int strength);
+            int since = lost - plan.lostAtHHour, wentIn = strength - plan.lostAtHHour;
+            return since > 0 && wentIn > 0 && since >= wentIn * share;
+        }
+
+        public static float LostShare(Lord lord, AssaultPlan plan)
+        {
+            Losses(lord, plan, out int lost, out int strength);
+            return strength > 0 ? lost / (float)strength : 0f;
+        }
+
+        // ---------------- the defenders' losses (0.5.0) ----------------
+
+        /// <summary>The colonists who can fight, wherever they are on the map, when the plan is made.</summary>
+        private static void RememberDefenders(AssaultPlan plan, Map map)
+        {
+            plan.defenders.Clear();
+            foreach (Pawn p in map.mapPawns.SpawnedPawnsInFaction(Faction.OfPlayer))
+            {
+                if (p == null || p.Dead || p.Downed || !p.RaceProps.Humanlike || p.IsPrisoner) continue;
+                if (p.WorkTagIsDisabled(WorkTags.Violent)) continue;
+                plan.defenders.Add(p);
+            }
+            plan.defendersDownBefore = plan.saved != null ? Mathf.Max(0, plan.saved.defendersDown) : 0;
+        }
+
+        /// <summary>
+        /// Of the remembered defenders: how many are dead, downed, kidnapped or no longer the player's, out of those still
+        /// accounted for. One who left the map on his own (caravan, pod) counts on neither side.
+        /// </summary>
+        public static void DefenderLosses(AssaultPlan plan, out int down, out int total)
+        {
+            down = total = plan.defendersDownBefore;
+            for (int i = 0; i < plan.defenders.Count; i++)
+            {
+                Pawn d = plan.defenders[i];
+                if (d == null) continue;
+                if (d.Dead || d.Destroyed || d.Downed || d.Faction != Faction.OfPlayer || d.IsPrisoner || d.IsKidnapped()) { down++; total++; }
+                else if (d.Spawned && d.Map == plan.map) total++;
+            }
+        }
+
+        /// <summary>Share of the remembered defenders who are out of the fight (0 when there were none).</summary>
+        public static float DefendersDownShare(AssaultPlan plan)
+        {
+            DefenderLosses(plan, out int down, out int total);
+            return total > 0 ? down / (float)total : 0f;
+        }
+
+        /// <summary>No remembered defender is left standing (or none was there to begin with).</summary>
+        public static bool NoDefenderStanding(AssaultPlan plan)
+        {
+            DefenderLosses(plan, out int down, out int total);
+            return down >= total;
+        }
+
+        /// <summary>
+        /// The raid is winning the exchange: the defenders' share down is at least the raid's own share lost. With
+        /// `needProgress` it must also have put a defender down (or there is none left) - "nobody hurt yet" is not winning.
+        /// </summary>
+        public static bool Winning(Lord lord, AssaultPlan plan, bool needProgress = false)
+        {
+            DefenderLosses(plan, out int down, out int total);
+            if (down >= total) return true;
+            if (needProgress && down <= 0) return false;
+            return down / (float)total >= LostShare(lord, plan);
+        }
+
         public static AssaultPlan PlanOf(Pawn p)
         {
             Lord lord = p.GetLord();
@@ -1602,7 +2266,7 @@ namespace HSKTacticalAI
             if (home.Count == 0) return null;
             var c = new IntVec3((int)home.Average(d => d.Position.x), 0, (int)home.Average(d => d.Position.z));
             if (c.DistanceTo(plan.objective) < 12f || !c.InBounds(map)) return null;
-            plan.objective = c;
+            plan.objective = c = SnapObjective(map, c, plan.gather);
             Adaptations++;
             plan.capability += "; defence moved -> objective " + c;
             if (plan.mode == PlanMode.Walk)
@@ -1618,49 +2282,102 @@ namespace HSKTacticalAI
             return null;
         }
 
+        private static readonly List<int> finishedPlans = new List<int>();
+
+        /// <summary>
+        /// Plans whose raid is over leave the table (0.4.1; they were kept for the whole session, holding their pawns, and
+        /// every per-tick loop walked them): the lord is gone or has no pawns, and no member still stands on the map - a
+        /// raid handed to another lord (exit, siege) keeps its plan until its people are off the map, so the raid memory
+        /// can still count who got away. A plan whose map is gone goes at once.
+        /// </summary>
+        private static void RemoveFinishedPlans(Map map)
+        {
+            finishedPlans.Clear();
+            foreach (var kv in Plans)
+            {
+                AssaultPlan plan = kv.Value;
+                if (plan.map == null || !Find.Maps.Contains(plan.map)) { TaiLog.RaidEnd(plan, "map gone"); finishedPlans.Add(kv.Key); continue; }
+                if (plan.map != map) continue;
+                Lord lord = null;
+                foreach (Lord l in map.lordManager.lords) if (l.loadID == kv.Key) { lord = l; break; }
+                if (lord != null && lord.ownedPawns.Count > 0) continue;
+                bool standing = false;
+                foreach (Pawn m in plan.members)
+                    if (m != null && !m.Dead && !m.Downed && m.Spawned && m.Map == map && m.Faction == plan.faction && !m.IsPrisoner) { standing = true; break; }
+                if (standing) continue;
+                FactionMemory.TryFinish(plan);   // what the faction learned, before the plan goes
+                TaiLog.RaidEnd(plan);            // the raid's last line in the log, and its story into the support report
+                finishedPlans.Add(kv.Key);
+            }
+            foreach (int id in finishedPlans) { Plans.Remove(id); podWaitSince.Remove(id); }
+        }
+
         /// <summary>Every 60 ticks: synchronise the breach teams, and start the assault (H-hour) at the right moment.</summary>
         public static void Tick(Map map)
         {
             // "Assault planner" switched off mid-raid: the plans stop, and vanilla duties take over at once
             if (!TacticalAIMod.Settings.assaultPlanner) { if (Plans.Count > 0) DropAllPlans(); return; }
+            if (rebuildMaps.Count > 0 && rebuildMaps.Contains(map.uniqueID)) RebuildAfterLoad(map);
             // raids waiting for their drop pods to open: ask for duties again, which plans them once everyone is out
             if (podWaitSince.Count > 0)
                 foreach (Lord l in map.lordManager.lords.ToList())
                     if (podWaitSince.ContainsKey(l.loadID) && !Plans.ContainsKey(l.loadID) && Applies(l)) l.CurLordToil?.UpdateAllDuties();
             if (Plans.Count == 0) return;
+            RemoveFinishedPlans(map);
+            if (Plans.Count == 0) return;
             int now = Find.TickManager.TicksGame;
             var s = TacticalAIMod.Settings;
             CrewWeapons.TickLeaving(map);   // raids leaving the map (any way): pack up or wreck their set-up guns
+            SiegeDigIn.TickLeavingArtillery(map);   // ... and a leaving siege its artillery
+            Momentum.TickSieges(map, now);  // a siege whose defenders collapse assaults now (0.5.0)
             foreach (Lord lord in map.lordManager.lords.ToList())
             {
                 if (!Plans.TryGetValue(lord.loadID, out var plan)) continue;
                 var alive = lord.ownedPawns.Where(p => p.Spawned && !p.Downed).ToList();
                 if (alive.Count == 0) continue;
+                // a vanilla trigger took the lord out of its assault (give-up timer, "satisfied", panic, steal or kidnap): say so once
+                if (!plan.leaveLogged && plan.phase != PlanPhase.Converted && lord.CurLordToil != null
+                    && !(lord.CurLordToil is LordToil_AssaultColony) && !(lord.CurLordToil is LordToil_AssaultColonyBreaching))
+                    LogLeaving(lord, plan, "vanilla trigger -> " + lord.CurLordToil.GetType().Name, WithdrawCause.VanillaTrigger);
                 Competence.CheckCommand(lord, plan, alive, now);
                 int ox = 0, oz = 0;
                 foreach (var p in alive) { ox += p.Position.x; oz += p.Position.z; }
                 using (Competence.Perceive(plan, new IntVec3(ox / alive.Count, 0, oz / alive.Count)))
                 {
 
+                // momentum (0.5.0): little or no resistance - the raid presses on. Weighed before the reasons to leave, which
+                // ask it; the combat-loss withdrawal below never does.
+                Momentum.Tick(map, lord, plan, alive, now);
                 if (plan.csw.Count > 0) CrewWeapons.Tick(map, lord, plan, now);
                 if (plan.intent != RaidIntent.Plunder) { RaidIntel.Tick(map, lord, plan, alive, now); if (plan.phase == PlanPhase.Converted) continue; }
                 if (plan.op != RaidOp.None) { Operations.Tick(map, lord, plan, alive, now); alive = lord.ownedPawns.Where(p => p.Spawned && !p.Downed).ToList(); if (alive.Count == 0) continue; }
                 if (plan.phase == PlanPhase.Withdraw) { Withdrawal.Tick(plan, now); continue; }
                 if ((plan.phase == PlanPhase.Approach || plan.phase == PlanPhase.Assault) && (plan.mode == PlanMode.Breach || plan.mode == PlanMode.Walk)
-                    && Withdrawal.ShouldWithdraw(lord, plan, out string wwhy))
+                    && Withdrawal.ShouldWithdraw(lord, plan, out string wwhy, out WithdrawCause wcause))
                 {
-                    Withdrawal.Begin(map, lord, plan, alive, wwhy);
+                    Withdrawal.Begin(map, lord, plan, alive, wwhy, wcause);
                     Log(plan);
                     lord.CurLordToil?.UpdateAllDuties();
                     continue;
                 }
+                // plunder: nothing left to take and no fight for the whole raid, for plunderIdleWithdrawTicks (0.4.1: decided
+                // here, once per raid - it was one idle raider's job giver)
+                if (plan.phase == PlanPhase.Assault && Plunder.IdleWithdraw(map, lord, plan, alive, now)) { Log(plan); continue; }
                 if (plan.phase == PlanPhase.Approach || plan.phase == PlanPhase.Assault) FieldFight.Tick(map, plan, alive, now);
+                // pressing on: a raid that came for less (standoff, scouting, sabotage) and finds the colony open plans its assault
+                if (plan.phase == PlanPhase.Approach && Momentum.TryEscalate(map, lord, plan, alive, now)) continue;
+                Reinforcements.Tick(map, lord, plan, alive, now);   // the commander calls the next wave when he sees a chance
                 if (plan.mode == PlanMode.Scout || plan.mode == PlanMode.Sabotage) { RaidGoals.Tick(map, lord, plan, alive, now); continue; }
 
-                // walk-mode assault bleeding out (e.g. in a killbox entrance): pull back and make new entrances
+                // walk-mode assault bleeding out (e.g. in a killbox entrance): pull back and make new entrances. The same, once,
+                // when the raid has held at a funnel's mouth for funnelHoldTicks (0.5.0, Funnels.AwaitReplan): a breach round it
+                // if it has the means, before anybody goes in.
                 if (plan.phase == PlanPhase.Assault && plan.mode == PlanMode.Walk && !plan.replanned && s.avoidFunnels && Competence.Knows(plan, Doctrine.AvoidFunnels)
-                    && alive.Count <= plan.aliveAtHHour * (1f - s.replanLossFraction))
+                    && (plan.funnelReplanAsked || LostSinceHHour(lord, plan, s.replanLossFraction)))
                 {
+                    bool forFunnel = plan.funnelReplanAsked && !LostSinceHHour(lord, plan, s.replanLossFraction);
+                    var wereIn = plan.entered.ToList();
+                    IntVec3 gatherWas = plan.gather;
                     plan.replanned = true;
                     int gx = 0, gz = 0;
                     foreach (var p in alive) { gx += p.Position.x; gz += p.Position.z; }
@@ -1673,11 +2390,20 @@ namespace HSKTacticalAI
                         if (plan.mode == PlanMode.Breach)
                         {
                             plan.phase = PlanPhase.Approach;
-                            plan.hHourReason = "re-plan after losses: new entrance (" + why + ")";
+                            plan.approachTick = now;   // 0.5.0: its approach clocks start again (the sync timeout had long run out)
+                            plan.hHourReason = (forFunnel ? "re-plan at a funnel: new entrance (" : "re-plan after losses: new entrance (") + why + ")";
+                            if (TaiLog.Summary) TaiLog.Change(plan, lord, plan.hHourReason + ": walk assault pulled back, breach from " + regroup);
                             Log(plan);
                             lord.CurLordToil?.UpdateAllDuties();
                         }
+                        else
+                        {
+                            // nothing to breach with: the walk assault as it was (PlanBreach forgot who was already inside)
+                            plan.gather = gatherWas;
+                            foreach (var p in wereIn) plan.entered.Add(p);
+                        }
                     }
+                    if (plan.mode == PlanMode.Walk && TaiLog.Summary) TaiLog.Change(plan, lord, forFunnel ? "funnel hold over, no way round it: going in" : "re-plan after losses found no new entrance: the walk assault goes on");
                     continue;
                 }
                 // walk assault: on the covered route until close to the defenders (or after the sync timeout), then fight
@@ -1717,12 +2443,20 @@ namespace HSKTacticalAI
                 {
                     plan.pendingConvert = false;
                     float points = Mathf.Max(60f, alive.Sum(p => p.kindDef?.combatPower ?? 50f) * 0.25f);
+                    siegeSince[(lord.faction.loadID, map.uniqueID)] = now;   // siege loop guard
                     Convert(lord, plan, new LordJob_Siege(lord.faction, SiegeGuards.SiegeSpot(plan, map), points));
                     continue;
                 }
                 if (plan.mode == PlanMode.Standoff)
                 {
-                    if (now - plan.createdTick > s.standoffTicks) Convert(lord, plan, new LordJob_ExitMapBest(LocomotionUrgency.Jog, false, true));
+                    // its own clock (0.4.1), and no longer a one-way street (0.5.0): every standoffReassessTicks the odds are
+                    // weighed again - colonists went down to the sniping, turrets lost power, the defence walked off - and at
+                    // standoffCommitRatio x the required odds the raid plans its way in. Only after the full time does it leave.
+                    int since = plan.standoffTick >= 0 ? plan.standoffTick : plan.createdTick;
+                    if (plan.standoffCheckTick < 0) plan.standoffCheckTick = since;
+                    if (s.standoffReassessTicks > 0 && now - plan.standoffCheckTick >= s.standoffReassessTicks && StandoffCommit(map, lord, plan, alive, now)) continue;
+                    int standLimit = plan.hopeless ? Mathf.Min(s.standoffTicks, s.hopelessStandoffTicks) : s.standoffTicks;   // hopeless: take what lies outside, then go (0.5.0)
+                    if (now - since > standLimit && !Momentum.HoldsStandoff(plan)) Convert(lord, plan, new LordJob_ExitMapBest(LocomotionUrgency.Jog, false, true), "stood off " + standLimit + " ticks" + (plan.hopeless ? " (hopeless)" : ""), WithdrawCause.NoWayIn);
                     continue;
                 }
                 string adapted = Adapt(map, lord, plan, alive, now);
@@ -1734,8 +2468,8 @@ namespace HSKTacticalAI
                 else if (adapted != null && plan.mode == PlanMode.Walk) reason = adapted;
                 // a crossing decision in progress (smoke, flank group, attrition): the crossing logic decides when to go
                 else if (plan.mode == PlanMode.Walk && plan.crossing != CrossingMode.None && plan.crossing != CrossingMode.Covered && plan.crossing != CrossingMode.Mass && plan.crossing != CrossingMode.Bound) reason = "crossing";
-                else if (alive.Count < plan.startCount * 0.75f) reason = "casualties";
-                else if (now - plan.createdTick > Competence.SyncTimeout(plan, s.syncTimeoutTicks)) reason = "timeout";
+                else if (LostShare(lord, plan) > 0.25f) reason = "casualties";   // dead or downed, not "no longer in the lord"
+                else if (now - plan.ApproachStart > Competence.SyncTimeout(plan, s.syncTimeoutTicks)) reason = "timeout";
                 else
                 {
                     bool allReady = plan.axes.Count > 0;
@@ -1751,18 +2485,24 @@ namespace HSKTacticalAI
                 if (reason == null) continue;
                 if (CrewWeapons.Holding(plan, now)) continue;   // the team attacks when the guns are firing
                 if (Operations.Holding(map, plan, now, ref reason)) continue;   // hammer and anvil: after the shelling
+                if (plan.mode == PlanMode.Walk && Outworks.Holding(map, lord, plan, alive, now)) continue;   // outworks first (0.5.0)
 
                 // last look before committing: still strong enough to storm the position?
                 if (s.forceRatioCheck && Competence.Knows(plan, Doctrine.ForceCheck))
                 {
                     int dirs = plan.mode == PlanMode.Breach ? Mathf.Max(1, plan.breaches.Count(b => Through(map, plan, b))) : plan.axes.Count;
-                    plan.forceRatio = ForceRatio(map, alive, dirs, out plan.requiredRatio);
+                    plan.forceRatio = ForceRatio(map, plan, alive, dirs, out plan.requiredRatio);
                     plan.requiredRatio *= Competence.OddsFactor(plan);
-                    if (plan.forceRatio < plan.requiredRatio * s.commitRatioTolerance)
+                    // hysteresis (0.5.0): the plan was made at required x commitRatioTolerance; having come this far the raid
+                    // turns back only well below that (x hHourHysteresis 0.6) - it used to be the same threshold, so a raid that
+                    // passed at 2.5 against 2.4 went home after one man down on the approach. This is also the check a walk
+                    // assault meets again after its re-plan to a breach (it goes back to the approach and to a second H-hour).
+                    float turnBack = plan.requiredRatio * s.commitRatioTolerance * Mathf.Clamp01(s.hHourHysteresis);
+                    if (plan.forceRatio < turnBack)
                     {
-                        plan.capability += "; at H-hour force " + plan.forceRatio.ToString("0.00") + " < " + (plan.requiredRatio * s.commitRatioTolerance).ToString("0.00") + " -> withdraw";
-                        if (Competence.PlannedWithdrawal(plan)) { Withdrawal.Begin(map, lord, plan, alive, "too weak at H-hour"); Log(plan); lord.CurLordToil?.UpdateAllDuties(); }
-                        else Convert(lord, plan, new LordJob_ExitMapBest(LocomotionUrgency.Jog, false, true));
+                        plan.capability += "; at H-hour force " + plan.forceRatio.ToString("0.00") + " < " + turnBack.ToString("0.00") + " -> withdraw";
+                        if (Competence.PlannedWithdrawal(plan)) { Withdrawal.Begin(map, lord, plan, alive, "too weak at H-hour", WithdrawCause.BeatenAtHHour); Log(plan); lord.CurLordToil?.UpdateAllDuties(); }
+                        else Convert(lord, plan, new LordJob_ExitMapBest(LocomotionUrgency.Jog, false, true), "too weak at H-hour", WithdrawCause.BeatenAtHHour);
                         continue;
                     }
                 }
@@ -1794,6 +2534,8 @@ namespace HSKTacticalAI
                 plan.hHourTick = now;
                 plan.hHourReason = reason;
                 plan.aliveAtHHour = alive.Count;
+                Losses(lord, plan, out plan.lostAtHHour, out _);
+                if (TaiLog.Summary) TaiLog.HHour(plan, lord);
                 if (plan.mode == PlanMode.Breach) FragOut(map, plan, alive);
                 if (plan.mode == PlanMode.Walk) PlanAssaultRoutes(map, plan);
                 if (plan.mode == PlanMode.Breach)
@@ -1851,9 +2593,10 @@ namespace HSKTacticalAI
             foreach (var bp in plan.breaches)
             {
                 if (bp.abandoned || bp.WallsGone) continue;
-                foreach (var gone in bp.team.Where(p => p.Dead || p.Destroyed || p.GetLord() != lord).ToList())
+                foreach (var gone in bp.team.Where(p => Casualty(plan, p) || Detached(lord, plan, p)).ToList())
                 {
-                    plan.capability += "; breacher " + gone.LabelShort + " out (" + (gone.Dead ? "dead" : gone.Destroyed ? "destroyed" : "left: lord=" + (gone.GetLord()?.LordJob?.GetType().Name ?? "none") + " mental=" + (gone.MentalStateDef?.defName ?? "-") + " job=" + (gone.CurJobDef?.defName ?? "-") + " spawned=" + gone.Spawned) + ")";
+                    if (gone != null && !Casualty(plan, gone)) plan.breachersDetached++;   // left (loot, pain), not hit
+                    plan.capability += "; breacher " + gone.LabelShort + " out (" + (gone.Dead ? "dead" : gone.Downed ? "downed" : gone.Destroyed ? "destroyed" : "left: lord=" + (gone.GetLord()?.LordJob?.GetType().Name ?? "none") + " mental=" + (gone.MentalStateDef?.defName ?? "-") + " job=" + (gone.CurJobDef?.defName ?? "-") + " spawned=" + gone.Spawned) + ")";
                     bp.team.Remove(gone);
                 }
                 // ff2 (full modlist): a one-shot launcher spent on the first wall left breach #1 with a living team and
@@ -1900,6 +2643,9 @@ namespace HSKTacticalAI
                     var starter = alive.FirstOrDefault(p => plan.breachOf.TryGetValue(p, out int i) && i == bp.index);
                     if (starter != null) { bp.team.Add(starter); plan.breachTeam.Add(starter); dutiesChanged = true; continue; }
                 }
+                // launchers / charges: the raid still carries the means - a new team from it (Lab hb_on_s2: a 45-man raid with 8
+                // launchers lost its one launcher breacher and gave up the breach)
+                if (TryReplaceTeam(plan, bp, alive)) { dutiesChanged = true; continue; }
                 bp.abandoned = true;
                 var to = plan.breaches.Where(b => !b.abandoned).OrderBy(b => b.entry.DistanceToSquared(bp.entry)).FirstOrDefault();
                 if (to != null) Regroup(plan, bp, to);
@@ -1909,10 +2655,19 @@ namespace HSKTacticalAI
             var active = plan.breaches.Where(b => !b.abandoned).ToList();
             if (active.Count == 0)
             {
+                // breachers who walked off (loot, Enemy Self Preservation) are no defeat (0.4.1): the raid is still there, and
+                // the vanilla breaching duties take over with whoever can break a wall
+                if (plan.breachersDetached > 0)
+                {
+                    plan.capability += "; breach teams left (" + plan.breachersDetached + " not casualties) -> vanilla breaching";
+                    HandBackOrLeave(map, lord, plan, alive, "breach teams gone, no breach");
+                    return false;
+                }
                 // every breach team gone with the walls still standing: nobody else can do it -> withdraw
                 plan.capability += "; all breach teams lost";
-                if (Competence.PlannedWithdrawal(plan)) { Withdrawal.Begin(map, lord, plan, alive, "all breach teams lost"); Log(plan); lord.CurLordToil?.UpdateAllDuties(); }
-                else Convert(lord, plan, new LordJob_ExitMapBest(LocomotionUrgency.Jog, false, true));
+                if (TryPushOn(map, lord, plan, alive, "all breach teams lost") || TrySiegeInstead(map, lord, plan, alive, "all breach teams lost") || TryWaveCharge(lord, plan, "all breach teams lost")) return false;
+                if (Competence.PlannedWithdrawal(plan)) { Withdrawal.Begin(map, lord, plan, alive, "all breach teams lost", WithdrawCause.CombatLoss); Log(plan); lord.CurLordToil?.UpdateAllDuties(); }
+                else Convert(lord, plan, new LordJob_ExitMapBest(LocomotionUrgency.Jog, false, true), "all breach teams lost", WithdrawCause.CombatLoss);
                 return false;
             }
 
@@ -1927,12 +2682,16 @@ namespace HSKTacticalAI
                 if (anyReady && plan.firstReadyTick < 0) plan.firstReadyTick = now;
                 // nobody reached a stack point at all (s3_comp_off: the stack point was on the defended face and every
                 // breacher held in cover out of its fire - the raid waited 6000 ticks): go anyway, from where they are
-                bool neverReady = plan.firstReadyTick < 0 && now - plan.createdTick > 2 * Competence.SyncTimeout(plan, s.syncTimeoutTicks);
-                if (allReady || neverReady || (plan.firstReadyTick >= 0 && now - plan.firstReadyTick > s.breachSyncTicks))
+                bool neverReady = plan.firstReadyTick < 0 && now - plan.ApproachStart > 2 * Competence.SyncTimeout(plan, s.syncTimeoutTicks);
+                // bleeding while waiting (Lab bt3_s2: 25 of 38 lost before the go, which came by timeout after 13000 ticks):
+                // waiting costs more than going - go now, from where they are
+                bool bleeding = s.goWhenBleeding > 0f && LostShare(lord, plan) >= s.goWhenBleeding;
+                if (bleeding || ((allReady || neverReady || (plan.firstReadyTick >= 0 && now - plan.firstReadyTick > s.breachSyncTicks)) && !Outworks.Holding(map, lord, plan, alive, now)))
                 {
                     plan.goTick = now;
                     plan.lastBreachProgressTick = now;
-                    plan.hHourReason = allReady ? "go: all breach teams ready" : neverReady ? "go: stack points never reached" : "go: sync timeout";
+                    plan.hHourReason = allReady ? "go: all breach teams ready" : bleeding ? "go: losing men while waiting (" + Mathf.RoundToInt(LostShare(lord, plan) * 100f) + "%)" : neverReady ? "go: stack points never reached" : "go: sync timeout";
+                    if (bleeding && !allReady) BleedingGos++;
                     Log(plan);
                 }
             }
@@ -1959,16 +2718,29 @@ namespace HSKTacticalAI
                 plan.breachReplans++;
                 if (plan.breachReplans > s.maxBreachReplans)
                 {
-                    reason = "breach failed " + plan.breachReplans + "x, direct assault";
+                    // out of re-plans (0.4.1): vanilla breaching takes over. It was a "direct assault" at an objective nobody
+                    // could reach - the raid stood before its walls until something else sent it home.
+                    plan.capability += "; breach failed " + plan.breachReplans + "x -> vanilla breaching";
+                    HandBackOrLeave(map, lord, plan, alive, "breach failed " + plan.breachReplans + "x");
+                    return false;
                 }
                 else
                 {
                     var anchor = active.FirstOrDefault(b => b.WallsGone) ?? active[0];
                     plan.gather = anchor.staging.IsValid ? anchor.staging : plan.gather;
                     PlanBreach(lord, plan, alive);
+                    // the re-plan found no further breach and fell to Standoff (0.4.1): not a reason to hold off and leave -
+                    // vanilla breaching takes over (a siege, for factions that can, stays)
+                    if (plan.mode == PlanMode.Standoff)
+                    {
+                        plan.capability += " -> vanilla breaching";
+                        HandBackOrLeave(map, lord, plan, alive, "no further breach");
+                        return false;
+                    }
                     plan.lastBreachProgressTick = now;
                     plan.lastBreachDamage = 0;
                     plan.hHourReason = (innerOnly ? "next wall layer" : "breach stalled") + " #" + plan.breachReplans;
+                    if (TaiLog.Summary) TaiLog.Change(plan, lord, "breach re-plan #" + plan.breachReplans + " of " + s.maxBreachReplans + " (" + (innerOnly ? "next wall layer" : "no wall damage for " + s.breachStallTicks + " ticks") + "): now " + plan.breaches.Count + " breach point(s)");
                     Log(plan);
                     if (plan.mode == PlanMode.Breach) lord.CurLordToil?.UpdateAllDuties();
                     return false;
@@ -1987,6 +2759,8 @@ namespace HSKTacticalAI
         [HarmonyPriority(Priority.High)]
         public static bool Prefix(LordToil_AssaultColonyBreaching __instance) => !Take(__instance.lord);
 
+        internal static readonly HashSet<int> failedLords = new HashSet<int>();
+
         public static bool Take(Lord lord)
         {
             if (!AssaultPlanner.Applies(lord)) return false;
@@ -1997,7 +2771,9 @@ namespace HSKTacticalAI
             }
             catch (Exception e)
             {
-                Verse.Log.ErrorOnce("[HSK Tactical AI] assault planner failed, using vanilla: " + e, 0x48534B33);
+                // once per raid, in every game (0.4.1; it was one error per session, so a later raid with "the AI off" said nothing)
+                if (failedLords.Add(lord.loadID))
+                    TaiLog.Caught("the assault planner (duty hook)", e, lord, fullStack: true, note: "raid " + (lord.faction?.Name ?? "?") + ", lord " + lord.loadID + ": this raid uses vanilla duties");
                 return false;
             }
         }
@@ -2197,7 +2973,7 @@ namespace HSKTacticalAI
             }
             else if (plan.mode == PlanMode.Walk && plan.phase == PlanPhase.Assault && plan.axisOf.TryGetValue(pawn, out int aaxis) && aaxis < plan.assaultRoutes.Count)
                 wps = plan.assaultRoutes[aaxis];
-            else if (plan.mode == PlanMode.Walk && plan.axisOf.TryGetValue(pawn, out int axis) && axis < plan.waypoints.Count)
+            else if ((plan.mode == PlanMode.Walk || plan.mode == PlanMode.Standoff) && plan.axisOf.TryGetValue(pawn, out int axis) && axis < plan.waypoints.Count)
                 wps = plan.waypoints[axis];
             if (wps == null || wps.Count == 0) return spot;
             if (!plan.waypointIndex.TryGetValue(pawn, out int i))
@@ -2244,7 +3020,7 @@ namespace HSKTacticalAI
     public class JobGiver_HSKTAI_Breach : ThinkNode_JobGiver
     {
         private static readonly JobGiver_AIFightEnemies fight = new JobGiver_AIFightEnemies();
-        private static readonly Dictionary<Pawn, int> lastLauncherOrder = new Dictionary<Pawn, int>();
+        internal static readonly Dictionary<Pawn, int> lastLauncherOrder = new Dictionary<Pawn, int>();
 
         protected override Job TryGiveJob(Pawn pawn)
         {
@@ -2402,7 +3178,7 @@ namespace HSKTacticalAI
             return Hold(pawn, staging);
         }
 
-        private static readonly Dictionary<Pawn, (Building wall, IntVec3 cell)> firingPos = new Dictionary<Pawn, (Building, IntVec3)>();
+        internal static readonly Dictionary<Pawn, (Building wall, IntVec3 cell)> firingPos = new Dictionary<Pawn, (Building, IntVec3)>();
 
         /// <summary>
         /// Firing position against a breach wall: within ~85 % of the verb's range (max 30), at least blast radius + 3

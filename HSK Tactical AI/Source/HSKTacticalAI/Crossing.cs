@@ -146,9 +146,9 @@ namespace HSKTacticalAI
         }
 
         /// <summary>Raw odds for crossing open ground: attackers vs defenders (force scores), like the assault check.</summary>
-        public static float RawOdds(Map map, IEnumerable<Pawn> alive)
+        public static float RawOdds(Map map, AssaultPlan plan, List<Pawn> alive)
         {
-            float d = ForceEstimate.Defenders(map);
+            float d = ForceEstimate.Defenders(map, plan != null ? plan.objective : IntVec3.Invalid, AssaultPlanner.Centre(alive), AssaultPlanner.AlertGrace(plan));
             return d <= 0.01f ? 99f : ForceEstimate.Attackers(alive) / d;
         }
 
@@ -205,7 +205,7 @@ namespace HSKTacticalAI
 
         private static bool Smoked(Map map, IntVec3 c)
         {
-            try { return map.gasGrid.DensityAt(c, GasType.BlindSmoke) > 0; } catch { return false; }
+            try { return map.gasGrid.DensityAt(c, GasType.BlindSmoke) > 0; } catch (System.Exception caughtEx) { TaiLog.Caught("Crossing.Smoked (gas grid)", caughtEx); return false; }
         }
 
         /// <summary>
@@ -225,7 +225,7 @@ namespace HSKTacticalAI
                     Covered++;
                     return false;
                 }
-                float ratio = RawOdds(map, alive);
+                float ratio = RawOdds(map, plan, alive);
                 if (ratio >= s.overwhelmOdds)
                 {
                     plan.crossing = CrossingMode.Mass;
@@ -284,7 +284,7 @@ namespace HSKTacticalAI
             if (plan.crossing == CrossingMode.Attrition)
             {
                 int defs = Suppression.Defenders(map, plan.objective, 40f).Count;
-                float ratio = RawOdds(map, alive);
+                float ratio = RawOdds(map, plan, alive);
                 if (defs < plan.defendersAtCrossing || ratio >= s.overwhelmOdds)
                 {
                     plan.crossing = CrossingMode.Mass;
@@ -321,8 +321,8 @@ namespace HSKTacticalAI
                     }
                     NoApproach++;
                     plan.capability += "; no safe approach over " + plan.openCells + " open cells (odds " + ratio.ToString("0.0") + ":1 < " + s.boundOdds.ToString("0.0") + ")";
-                    if (Competence.PlannedWithdrawal(plan)) Withdrawal.Begin(map, lord, plan, alive, "no safe approach");
-                    else AssaultPlanner.ExitMap(lord, plan);
+                    if (Competence.PlannedWithdrawal(plan)) Withdrawal.Begin(map, lord, plan, alive, "no safe approach", WithdrawCause.NoWayIn);
+                    else AssaultPlanner.ExitMap(lord, plan, "no safe approach", WithdrawCause.NoWayIn);
                     lord.CurLordToil?.UpdateAllDuties();
                     return true;
                 }

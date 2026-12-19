@@ -20,7 +20,7 @@ namespace HSKTacticalAI
     {
         public static int Animals, Deliveries, Unloaded;
         [ThreadStatic] private static LordToil_Siege current;
-        private static readonly List<(Pawn animal, IntVec3 camp)> pending = new List<(Pawn, IntVec3)>();
+        internal static readonly List<(Pawn animal, IntVec3 camp)> pending = new List<(Pawn, IntVec3)>();
 
         public static void Begin(LordToil_Siege toil) => current = toil;
         public static void End() => current = null;
@@ -65,7 +65,7 @@ namespace HSKTacticalAI
             LordMaker.MakeNewLord(faction, new LordJob_TravelAndExit(camp), map, animals);
             foreach (var a in animals) pending.Add((a, camp));
             Deliveries++;
-            if (Prefs.DevMode) Log.Message("[HSK Tactical AI] siege supplies for " + faction.Name + " by " + animals.Count + " " + kind.label + " from " + entry);
+            if (TaiLog.Detailed) TaiLog.Detail("siege supplies for " + faction.Name + " by " + animals.Count + " " + kind.label + " from " + entry);
             return true;
         }
 
@@ -136,7 +136,7 @@ namespace HSKTacticalAI
         public static bool Prefix(IntVec3 dropCenter, Map map, List<List<Thing>> thingsGroups)
         {
             try { return !(thingsGroups != null && SiegeCaravan.TryDeliver(dropCenter, map, thingsGroups.SelectMany(g => g))); }
-            catch (Exception e) { Log.ErrorOnce("[HSK Tactical AI] siege caravan failed, using drop pods: " + e.Message, 0x48534B43); return true; }
+            catch (Exception e) { TaiLog.Caught("SiegeCaravan (siege caravan failed, using drop pods)", e, error: true); return true; }
         }
     }
 
@@ -146,7 +146,7 @@ namespace HSKTacticalAI
         public static bool Prefix(IntVec3 dropCenter, Map map, IEnumerable<Thing> things)
         {
             try { return !(things != null && SiegeCaravan.TryDeliver(dropCenter, map, things)); }
-            catch (Exception e) { Log.ErrorOnce("[HSK Tactical AI] siege caravan failed, using drop pods: " + e.Message, 0x48534B43); return true; }
+            catch (Exception e) { TaiLog.Caught("SiegeCaravan (siege caravan failed, using drop pods)", e, error: true); return true; }
         }
     }
 }

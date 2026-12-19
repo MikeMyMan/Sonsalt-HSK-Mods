@@ -60,6 +60,7 @@ namespace HSKTacticalAI
             Check("enabled");
             Check("tacticalCompetence");
             Num("competenceIntelWeight", 0f, 100f, 0, "%", 0.01f, "tacticalCompetence");
+            Check("competenceTechFloor", "tacticalCompetence");
             Check("competenceLossOfCommand", "tacticalCompetence");
             Check("competenceReadout", "tacticalCompetence");
             Check("hskItemsOnly");
@@ -84,8 +85,6 @@ namespace HSKTacticalAI
             Num("routeCostPerFire", 0f, 2000f, 0, "", 1f, "assaultPlanner");
             Check("syncedAssault", "assaultPlanner");
             Check("forceRatioCheck", "assaultPlanner");
-            Num("assaultOdds", 1f, 5f, 1, " : 1", 1f, "assaultPlanner", "forceRatioCheck");
-            Num("standoffTicks", 20f, 500f, 0, " s", 60f, "assaultPlanner");
             Check("avoidFunnels", "assaultPlanner");
             Check("openCrossing", "assaultPlanner");
             Check("flanking", "assaultPlanner");
@@ -151,19 +150,120 @@ namespace HSKTacticalAI
             Check("arrivalChoice", "raidMemory");
             Check("raidLetters");
             Check("raidGoals", "assaultPlanner");
-            Num("scoutShare", 0f, 1f, 2, "", 1f, "assaultPlanner", "raidGoals");
-            Num("sabotageShare", 0f, 1f, 2, "", 1f, "assaultPlanner", "raidGoals");
             Check("raidIntents", "assaultPlanner");
             Num("slavingShare", 0f, 1f, 2, "", 1f, "assaultPlanner", "raidIntents");
             Num("punitiveShare", 0f, 2f, 2, "", 1f, "assaultPlanner", "raidIntents");
             Check("operations", "assaultPlanner");
             Num("operationChance", 0f, 100f, 0, "%", 0.01f, "assaultPlanner", "operations");
 
+            // 0.5.0: when a raid commits, and when it gives up. assaultOdds, standoffTicks and the scout / sabotage weights
+            // moved here from "Raid planning" and "Memory".
+            Sec("Commitment");
+            Num("assaultOdds", 0.5f, 5f, 1, " : 1", 1f, "assaultPlanner", "forceRatioCheck");
+            Num("commitRatioTolerance", 50f, 100f, 0, "%", 0.01f, "assaultPlanner", "forceRatioCheck");
+            Num("hHourHysteresis", 30f, 100f, 0, "%", 0.01f, "assaultPlanner", "forceRatioCheck");
+            Num("forceUndraftedWeight", 0f, 100f, 0, "%", 0.01f, "assaultPlanner", "forceRatioCheck");
+            Num("forceUnarmedWeight", 0f, 100f, 0, "%", 0.01f, "assaultPlanner", "forceRatioCheck");
+            Num("forceTurretFarWeight", 0f, 100f, 0, "%", 0.01f, "assaultPlanner", "forceRatioCheck");
+            Num("forceTurretNearCells", 10f, 120f, 0, "", 1f, "assaultPlanner", "forceRatioCheck");
+            Num("forceArmourK", 1f, 20f, 1, "", 1f, "assaultPlanner", "forceRatioCheck");
+            Num("boundOdds", 0.5f, 3f, 1, " : 1", 1f, "assaultPlanner", "openCrossing");
+            Num("standoffTicks", 20f, 1000f, 0, " s", 60f, "assaultPlanner");
+            Num("standoffReassessTicks", 0f, 300f, 0, " s", 60f, "assaultPlanner");
+            Num("standoffCommitRatio", 50f, 200f, 0, "%", 0.01f, "assaultPlanner");
+            Num("funnelHoldTicks", 0f, 120f, 0, " s", 60f, "assaultPlanner", "funnelCaution");
+            Check("latentFire", "enableThreatMap");
+            Num("suppressionScale", 0.5f, 4f, 1, " x", 1f, "realSuppression");
+            Num("raiderSuppressionScale", 0.5f, 4f, 1, " x", 1f, "realSuppression");
+            Num("withdrawLossFraction", 20f, 100f, 0, "%", 0.01f, "assaultPlanner", "plannedWithdrawal");
+            Num("withdrawLossFractionLeaderDown", 20f, 100f, 0, "%", 0.01f, "assaultPlanner", "plannedWithdrawal");
+            Num("withdrawExchangeRatio", 0f, 2f, 2, "", 1f, "assaultPlanner", "plannedWithdrawal");
+            Num("withdrawHardLoss", 30f, 100f, 0, "%", 0.01f, "assaultPlanner", "plannedWithdrawal");
+            Check("ammoWithdraw", "assaultPlanner", "plannedWithdrawal");
+            Num("ammoWithdrawShare", 10f, 100f, 0, "%", 0.01f, "assaultPlanner", "plannedWithdrawal", "ammoWithdraw");
+            Num("ammoWithdrawMagFraction", 0.1f, 2f, 2, "", 1f, "assaultPlanner", "plannedWithdrawal", "ammoWithdraw");
+            Num("ammoWithdrawNearObjective", 0f, 40f, 0, "", 1f, "assaultPlanner", "plannedWithdrawal", "ammoWithdraw");
+            Num("plunderIdleWithdrawTicks", 10f, 600f, 0, " s", 60f, "assaultPlanner", "plunder");
+            Check("lootOnlyWhenWinning", "assaultPlanner", "plunder");
+            Num("plunderLooterLifetimeShare", 0f, 100f, 0, "%", 0.01f, "assaultPlanner", "plunder");
+            Num("slavingCaptiveDivisor", 1f, 20f, 0, "", 1f, "assaultPlanner", "raidIntents");
+            Num("slavingCaptiveWaitTicks", 10f, 300f, 0, " s", 60f, "assaultPlanner", "raidIntents");
+            Num("scoutShare", 0f, 1f, 2, "", 1f, "assaultPlanner", "raidGoals");
+            Num("sabotageShare", 0f, 1f, 2, "", 1f, "assaultPlanner", "raidGoals");
+            Num("scoutMaxRaid", 0f, 30f, 0, "", 1f, "assaultPlanner", "raidGoals");
+            Num("sabotageMaxRaid", 0f, 40f, 0, "", 1f, "assaultPlanner", "raidGoals");
+            Num("goalWeakFactor", 1f, 3f, 1, " x", 1f, "assaultPlanner", "raidGoals");
+            Num("goalUnknownFactor", 1f, 3f, 1, " x", 1f, "assaultPlanner", "raidGoals");
+            Check("holdVanillaExits", "assaultPlanner");
+            Check("satisfiedCreditAll", "assaultPlanner", "satisfiedHold");
+            Num("memoryFailWeight", 0f, 1f, 2, "", 1f, "raidMemory");
+            // targets of opportunity (Momentum): a raid that meets little or no resistance presses on
+            Check("pressOn", "assaultPlanner");
+            Num("pressOnDefendersDown", 10f, 100f, 0, "%", 0.01f, "assaultPlanner", "pressOn");
+            Num("pressOnQuietTicks", 5f, 120f, 0, " s", 60f, "assaultPlanner", "pressOn");
+            Num("pressOnBaseCells", 5f, 60f, 0, "", 1f, "assaultPlanner", "pressOn");
+            Num("pressOnForceFactor", 0f, 5f, 1, " x", 1f, "assaultPlanner", "pressOn", "forceRatioCheck");
+            Num("pressOnEscalateRatio", 50f, 200f, 0, "%", 0.01f, "assaultPlanner", "pressOn");
+            Num("pressOnCheckTicks", 1f, 20f, 0, " s", 60f, "assaultPlanner", "pressOn");
+            Num("pressOnLoseTicks", 0f, 60f, 0, " s", 60f, "assaultPlanner", "pressOn");
+            Num("pressOnMaxTicks", 30f, 1000f, 0, " s", 60f, "assaultPlanner", "pressOn");
+            Num("pressOnCaptiveFactor", 1f, 5f, 1, " x", 1f, "assaultPlanner", "pressOn", "raidIntents");
+            Num("pressOnReach", 10f, 120f, 0, "", 1f, "assaultPlanner", "pressOn", "plunder");
+            // 0.5.0, second half: turrets, power, roles (2026-12-17)
+            Sec("Turrets");
+            Check("antiTurret", "assaultPlanner");
+            Num("antiTurretCutters", 0f, 6f, 0, "", 1f, "assaultPlanner", "antiTurret");
+            Num("antiTurretHoldTicks", 0f, 120f, 0, " s", 60f, "assaultPlanner", "antiTurret");
+            Num("antiTurretBreacherShots", 0f, 6f, 0, "", 1f, "assaultPlanner", "antiTurret");
+            Num("antiTurretSmokeTicks", 0f, 120f, 0, " s", 60f, "assaultPlanner", "antiTurret");
+            Check("antiTurretEmp", "assaultPlanner", "antiTurret");
+            Check("antiTurretLauncherRounds", "assaultPlanner", "antiTurret");
+            Check("antiTurretKitNeedsMemory", "assaultPlanner", "antiTurret");
+            Check("siegeOnNoWayIn", "assaultPlanner");
+            Check("waveTemperament", "assaultPlanner");
+            Check("waveNeolithic", "assaultPlanner", "waveTemperament");
+            Check("mortarAmmoChoice", "siegeGuards");
+            Check("siegeCampDepth", "siegeGuards");
+            Num("siegePawnsPerGun", 2f, 20f, 0, "", 1f, "siegeGuards");
+            Num("siegeMaxGuns", 1f, 8f, 0, "", 1f, "siegeGuards");
+            Check("siegeDigIn", "siegeGuards");
+            Num("siegeMaxDays", 0f, 15f, 1, " d", 1f, "siegeGuards", "siegeDigIn");
+            Num("breachHoldTicks", 0f, 60f, 0, " s", 60f, "assaultPlanner");
+            Check("holdBackOutOfFire", "assaultPlanner");
+            Num("breachLauncherTeam", 1f, 5f, 0, "", 1f, "assaultPlanner");
+            Num("goWhenBleeding", 0f, 50f, 0, "%", 0.01f, "assaultPlanner");
+            Num("breachTeamReplacements", 0f, 5f, 0, "", 1f, "assaultPlanner");
+            Check("pushOnProgress", "assaultPlanner");
+            Num("siegeAssaultRatio", 0.5f, 2f, 2, "x", 1f, "siegeGuards");
+            Check("scoutCallIn", "raidGoals");
+            Num("scoutCallRatio", 1f, 8f, 1, ":1", 1f, "raidGoals", "scoutCallIn");
+            Num("scoutCallFortifiedRatio", 1f, 10f, 1, ":1", 1f, "raidGoals", "scoutCallIn");
+            Check("reinforcements", "assaultPlanner");
+            Num("reinforceMaxWaves", 0f, 6f, 0, "", 1f, "assaultPlanner", "reinforcements");
+            Num("reinforceBudget", 0f, 3f, 2, "", 1f, "assaultPlanner", "reinforcements");
+            Num("antiTurretRushers", 0f, 6f, 0, "", 1f, "assaultPlanner", "antiTurret");
+            Check("antiTurretShootLine", "assaultPlanner", "antiTurret");
+            Check("outworksFirst", "assaultPlanner");
+            Num("outworksHoldTicks", 0f, 120f, 0, " s", 60f, "assaultPlanner", "outworksFirst");
+            Num("forceTurretWeight", 50f, 300f, 0, "%", 0.01f, "assaultPlanner", "forceRatioCheck");
+            Num("forceTurretCoverBonus", 0f, 200f, 0, "%", 0.01f, "assaultPlanner", "forceRatioCheck");
+            Num("forceUndraftedGraceTicks", 0f, 120f, 0, " s", 60f, "assaultPlanner", "forceRatioCheck");
+            Check("handBackGuard", "assaultPlanner");
+            Num("hopelessRatio", 0f, 100f, 0, "%", 0.01f, "assaultPlanner", "forceRatioCheck");
+            Num("hopelessStandoffTicks", 20f, 1000f, 0, " s", 60f, "assaultPlanner");
+            Check("deathMemory", "assaultPlanner");
+            Num("deathMemoryTicks", 5f, 120f, 0, " s", 60f, "assaultPlanner", "deathMemory");
+            Num("deathRouteCost", 0f, 3000f, 0, "", 1f, "assaultPlanner", "deathMemory");
+            Check("assaultRoleCloseGuns", "assaultPlanner");
+            Check("leaderStaysBack", "assaultPlanner");
+            Num("medicsPer", 3f, 20f, 0, "", 1f, "assaultPlanner", "medics");
+            Check("medicsInWithdrawal", "assaultPlanner", "medics");
+
             foreach (var s in list)
                 foreach (var r in s.rows)
                 {
                     r.fi = typeof(TacticalAISettings).GetField(r.field, BindingFlags.Public | BindingFlags.Instance);
-                    if (r.fi == null) Log.Error("[HSK Tactical AI] settings window: no setting named " + r.field);
+                    if (r.fi == null) TaiLog.Error("settings window: no setting named " + r.field);
                 }
             foreach (var s in list) s.rows.RemoveAll(r => r.fi == null);
             return list;
@@ -244,6 +344,7 @@ namespace HSKTacticalAI
                 GUI.color = Color.white;
             }
             float y0 = top.yMax + 6f;
+            y0 = DrawSupportRow(s, inRect, y0);
 
             // patches that could not be applied at load (renamed after an update)
             if (TacticalAIMod.FailedPatches.Count > 0)
@@ -272,6 +373,44 @@ namespace HSKTacticalAI
             Widgets.EndScrollView();
             s.threatAdvance = s.focusFire;   // no checkbox of its own: the covered advance belongs to focus fire
         }
+
+        /// <summary>
+        /// Support (0.5.0, TaiLog): how much the mod writes to Player.log, and the button a player is asked to press before
+        /// he sends his log - it writes the start-up block and the last raids between two markers.
+        /// </summary>
+        private static float DrawSupportRow(TacticalAISettings s, Rect inRect, float y)
+        {
+            var row = new Rect(inRect.x, y, inRect.width, 28f);
+            string label = "HSKTAI_UI_LogLevel".Translate();
+            float labelW = Mathf.Min(Text.CalcSize(label).x + 10f, row.width - 520f);
+            Text.Anchor = TextAnchor.MiddleLeft;
+            Widgets.Label(new Rect(row.x, row.y, labelW, row.height), label);
+            Text.Anchor = TextAnchor.UpperLeft;
+            var pick = new Rect(row.x + labelW, row.y, 150f, row.height);
+            int cur = Mathf.Clamp(s.logLevel, 0, 3);
+            if (Widgets.ButtonText(pick, LevelLabel(cur)))
+            {
+                var options = new List<FloatMenuOption>();
+                for (int i = 0; i <= 3; i++)
+                {
+                    int l = i;
+                    options.Add(new FloatMenuOption(LevelLabel(l) + " - " + ("HSKTAI_UI_LogLevel" + l + "_Tip").Translate(), () => { s.logLevel = l; TaiLog.ApplyLevel(); }));
+                }
+                Find.WindowStack.Add(new FloatMenu(options));
+            }
+            TooltipHandler.TipRegion(new Rect(row.x, row.y, labelW + 150f, row.height),
+                "HSKTAI_UI_LogLevel_Tip".Translate() + "\n\n" + LevelLabel(cur) + ": " + ("HSKTAI_UI_LogLevel" + cur + "_Tip").Translate());
+            var report = new Rect(row.xMax - 250f, row.y, 250f, row.height);
+            if (Widgets.ButtonText(report, "HSKTAI_UI_SupportReport".Translate()))
+            {
+                int raids = TaiLog.SupportReport();
+                Messages.Message("HSKTAI_UI_SupportReportDone".Translate(raids.ToString()), MessageTypeDefOf.TaskCompletion, false);
+            }
+            TooltipHandler.TipRegion(report, "HSKTAI_UI_SupportReport_Tip".Translate());
+            return row.yMax + 6f;
+        }
+
+        private static string LevelLabel(int l) => ("HSKTAI_UI_LogLevel" + l).Translate();
 
         private static float DrawHeader(TacticalAISettings s, Section sec, float width, float y)
         {

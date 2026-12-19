@@ -90,7 +90,7 @@ namespace HSKTacticalAI
                 for (float f = 0f; f <= 1f - 15f / len; f += 0.05f, n++)
                 {
                     var p = new IntVec3(Mathf.RoundToInt(c.x + (centre.x - c.x) * f), 0, Mathf.RoundToInt(c.z + (centre.z - c.z) * f));
-                    if (p.InBounds(map)) sum += tm.FireAt(p);
+                    if (p.InBounds(map)) sum += tm.PlanFireAt(p);
                 }
                 float fire = n > 0 ? sum / n : 0f;
                 if (fire > worst) worst = fire;

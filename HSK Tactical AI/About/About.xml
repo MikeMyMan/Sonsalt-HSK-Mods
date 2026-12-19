@@ -3,7 +3,7 @@
   <name>HSK Tactical AI</name>
   <author>Sonsalt</author>
   <packageId>sonsalt.hsk.tacticalai</packageId>
-  <modVersion>0.4.0</modVersion>
+  <modVersion>0.5.0</modVersion>
   <url>https://github.com/MikeMyMan/Sonsalt-HSK-Mods</url>
   <supportedVersions>
     <li>1.6</li>
@@ -33,12 +33,12 @@
     <li>Krkr.rule56</li>
     <li>Funstab.RaidTactics</li>
   </incompatibleWith>
-  <description>A custom raid AI for Hardcore SK (0.4, test release).
+  <description>A custom raid AI for Hardcore SK (0.5, test release).
 
 Raiders plan their attack instead of walking into your guns:
 - Threat map: they know where your colonists and turrets can shoot (toggle the overlay with the crosshair button, bottom-right bar).
 - Killboxes and funnels: they avoid them and make their own way in, breaching several walls at once with charges, launchers, breach tools, fire, grenades on doors, or tunnels through rock.
-- Open ground: they take a covered route, rush only with 3:1 odds or behind smoke, flank, or snipe from out of range and leave when an attack is bound to fail.
+- Open ground: they take a covered route, rush only with 3:1 odds or behind smoke, flank, or snipe from out of range. Strength check: they weigh their strength against your defenders who can fight (drafted and armed in full, the rest in part) and attack at about 1.6:1; a weaker raid holds out of reach, looks again as the fight goes on, and leaves only when it is beaten or the wait runs out.
 - Combined arms: base of fire (machine guns, snipers) pins your defenders while the assault moves; overwatch on the breach; shield bearers lead and throw grenades; medics pull the wounded out; fire and movement inside each group; groups arrive together from several sides.
 - Fire discipline: aimed or snap shots, single, short bursts or full auto by range and role; realistic suppression (machine guns and explosives pin, armour does not stop the flinch).
 - Gas and fire against bunkers, arson, plunder (loot, livestock, wrecking) instead of chasing you into your corridors, planned withdrawals carrying the wounded, going prone under fire.

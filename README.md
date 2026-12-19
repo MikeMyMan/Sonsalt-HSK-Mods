@@ -6,7 +6,7 @@ RimWorld 1.7 (`1.7-super-unstable` branch). Each mod is one folder; copy the fol
 
 | Mod | packageId | Game version | Needs |
 |---|---|---|---|
-| [HSK Tactical AI](#hsk-tactical-ai) (0.4, test release) | `sonsalt.hsk.tacticalai` | 1.6, 1.7 | HSK, Harmony (Combat Extended recommended) |
+| [HSK Tactical AI](#hsk-tactical-ai) (0.5, test release) | `sonsalt.hsk.tacticalai` | 1.6, 1.7 | HSK, Harmony (Combat Extended recommended) |
 | [HSK Weapon Blueprints](#hsk-weapon-blueprints) (0.1, test release) | `sonsalt.hsk.weaponblueprints` | 1.6, 1.7 | Harmony; built for HSK and Combat Extended. New colony only |
 | [HSK Chemical Warfare](#hsk-chemical-warfare) (0.1, test release) | `sonsalt.hsk.chemicalwarfare` | 1.7 | Harmony, PalverZ's Custom Gas Framework; built for HSK and Combat Extended. Replaces PalverZ's Gas Pack (not with it) |
 | [Relation Based Trading](#relation-based-trading) (2.1, by TheLoneTec) | `thelonetec.relationbasedtrading` | 1.6, 1.7 (also contains 1.4-1.5 builds, untested) | Harmony |
@@ -40,7 +40,7 @@ the game's auto-sort). Put the compatibility fixes near the end.
 
 ## HSK Tactical AI
 
-A custom raid AI for HSK (0.4 is a test release for the dev team; see the [changelog](CHANGELOG.md) for the full list).
+A custom raid AI for HSK (0.5 is a test release for the dev team; see the [changelog](CHANGELOG.md) for the full list).
 Raiders plan their attack instead of walking into your guns:
 - they read where your guns can shoot (threat map) and avoid killboxes and funnels;
 - they breach several walls at once with what they carry (launchers, explosives, tools, fire, tunnels), and a raid
@@ -50,13 +50,21 @@ Raiders plan their attack instead of walking into your guns:
 - grenadiers lob explosive rounds over your walls, and bigger raids bring a crew-served gun (M240B, AGS ...) that a
   team carries, sets up near its full range and mans before the assault, and packs up (or wrecks) when the raid leaves;
 - sieges camp as far out as their guns reach; tribal and medieval sieges get their supplies by pack animal, not drop pod;
-- not every raid comes to take the colony: scouts watch from cover and leave, saboteurs set fires, kill livestock,
-  pick off a colonist alone outside and leave before your defence turns out;
+- strength check: before the assault a raid weighs its strength against your defenders who can fight (drafted and
+  armed colonists in full, undrafted and unarmed ones and far-off turrets in part) and attacks at about 1.6:1. A raid
+  too weak for that holds out of reach, weighs the odds again every hour of game time and attacks when they turn. It
+  withdraws when it is beaten in the fight or when that wait (15000 ticks) runs out;
+- not every raid comes to take the colony: small raids scout from cover and leave, small saboteur raids set fires,
+  kill livestock, pick off a colonist alone outside and leave before your defence turns out; big raids come to fight;
 - they cross open ground only in cover, behind smoke, with 3:1 odds or by fire and movement;
 - they fight as combined arms: base of fire, overwatch, shield bearers, medics, flanking, fire discipline by range;
   riflemen cover comrades who carry the wounded out of your fire, and raiders react when you step into sight;
 - under realistic suppression they go prone (drawn lying down, labelled "prone");
 - they plunder instead of chasing you through your corridors, and withdraw when the attack fails;
+- targets of opportunity: a raid that meets little or no resistance presses on instead of leaving. It carries off or
+  attacks colonists who are down, running or unarmed, kills your animals, goes after defenders holed up in rooms,
+  wrecks your valuable buildings and loots last; a raid that came to hold at range, scout, sabotage or besiege attacks
+  when it is strong enough. It still stays out of the fire of intact turrets and positions;
 - factions remember earlier raids (through survivors and prisoners who got away) and adapt their approach, loadout and
   arrival (the quiet side, drop pods for spacers); beaten factions come back bigger, sometimes for revenge, and the raid
   letter says why;
@@ -71,6 +79,13 @@ switch that removes every patch); by default raiders only get HSK, Combat Extend
 update renames something the mod hooks, only that feature switches off, with one log line saying which. The threat map
 overlay is the crosshair button in the bottom-right bar. Works with Combat Extended, Smarter Raid AI, Enemy Self Preservation and RunAndGun; not with CAI 5000 or Raid Tactics. Load after HSK and
 Combat Extended.
+
+**Reporting a problem.** Open the mod settings of HSK Tactical AI and press **Write support report** (best right after
+the raid that went wrong, before you quit the game), then send the file `Player.log`. On Windows it is at
+`%USERPROFILE%\AppData\LocalLow\Ludeon Studios\RimWorld by Ludeon Studios\Logs\Player.log`; the game overwrites it at
+the next start, so copy it first. The report holds the mod's version and settings, your related mods and what the last
+20 raids did and why. The mod writes a few lines per raid to that log by default ("Log detail" in the settings: Off,
+Summary, Detailed, Debug); leave it on Summary unless you are asked for more.
 
 ## HSK Weapon Blueprints
 

@@ -19,8 +19,8 @@ namespace HSKTacticalAI
     public static class Contact
     {
         public static int Contacts, Reactions, RescuesAborted;
-        private class Seen { public Pawn foe; public int since, reactAt = -1; public bool reacted; }
-        private static readonly Dictionary<Pawn, Seen> seen = new Dictionary<Pawn, Seen>();
+        internal class Seen { public Pawn foe; public int since, reactAt = -1; public bool reacted; }
+        internal static readonly Dictionary<Pawn, Seen> seen = new Dictionary<Pawn, Seen>();
 
         private static readonly HashSet<string> interruptible = new HashSet<string>
             { "Goto", "GotoWander", "Wait", "Wait_Wander", "Wait_MaintainPosture", "Ignite", "TakeInventory", "HaulToCell", "Steal",
@@ -57,7 +57,8 @@ namespace HSKTacticalAI
                 int delay = Mathf.RoundToInt((1f - Mathf.Clamp01(plan.competence)) * 120f);
                 foreach (var r in plan.members)
                 {
-                    if (r == null || !r.Spawned || r.Downed || r.Dead || r.Map != map || !Ranged(r, out Verb v)) { seen.Remove(r); continue; }
+                    if (r == null) continue;   // Dictionary.Remove(null) throws
+                    if (!r.Spawned || r.Downed || r.Dead || r.Map != map || !Ranged(r, out Verb v)) { seen.Remove(r); continue; }
                     float range = v.verbProps.range;
                     Pawn foe = null;
                     float bd = float.MaxValue;

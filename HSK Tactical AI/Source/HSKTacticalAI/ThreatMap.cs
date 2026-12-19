@@ -10,6 +10,12 @@ namespace HSKTacticalAI
     /// Where the player's shooters and turrets can put direct fire, and how much.
     /// Built in cycles: at cycle start the sources are collected; each tick a few sources are shadowcast into the
     /// back buffer within a CPU budget; when all are done the buffers swap. Readers always see a complete grid.
+    /// 0.5.0: two grids. Fire (FireAt) is what can shoot now: drafted colonists, colonists shooting at a hostile, colony
+    /// mechs and animals with a gun, turrets that are powered and manned. Latent fire is what could: armed colonists who
+    /// are not drafted, turrets without power or gunner (they counted as fire, so any cell one of them could see was
+    /// "under fire": crossings read as unsafe, raids left with "no safe approach"). PlanFireAt is both together and is
+    /// read only where a plan is made - route prices, funnel detection, staging, standoff and scout positions, the
+    /// arrival edge - so a killbox whose crew is not drafted yet is still planned around.
     /// </summary>
     public class ThreatMap
     {
@@ -19,11 +25,13 @@ namespace HSKTacticalAI
             public float range;
             public float minRange;
             public float weight;
+            public bool latent;   // cannot fire now (not drafted, no power, no gunner): planning weight only
         }
 
         private readonly Map map;
         private readonly int sizeX, sizeZ;
         private float[] front, back;
+        private float[] latentFront, latentBack;
         private byte[] sightFront, sightBack;
         private readonly int[] blockStamp;
         private readonly bool[] blockVal;
@@ -46,6 +54,31 @@ namespace HSKTacticalAI
         public double LastTickMs { get; private set; }
         public event Action Swapped;
 
+        // ---------------- where raiders just went down (0.5.0; Smarter Raid AI / CAI 5000 do the same) ----------------
+
+        private readonly List<(IntVec3 cell, int tick)> deaths = new List<(IntVec3, int)>();
+
+        /// <summary>A raider went down here: routes avoid the spot for deathMemoryTicks, fading.</summary>
+        public void NoteDeath(IntVec3 c)
+        {
+            if (!TacticalAIMod.Settings.deathMemory || !c.IsValid) return;
+            deaths.Add((c, Find.TickManager.TicksGame));
+            if (deaths.Count > 200) deaths.RemoveAt(0);
+        }
+
+        /// <summary>The recent down spots with their weight (1 just now, 0 after deathMemoryTicks).</summary>
+        public IEnumerable<(IntVec3 cell, float weight)> RecentDeaths()
+        {
+            var s = TacticalAIMod.Settings;
+            int now = Find.TickManager.TicksGame, span = Math.Max(1, s.deathMemoryTicks);
+            foreach (var d in deaths)
+            {
+                int age = now - d.tick;
+                if (age < 0 || age >= span) continue;
+                yield return (d.cell, 1f - age / (float)span);
+            }
+        }
+
         public ThreatMap(Map map)
         {
             this.map = map;
@@ -54,6 +87,8 @@ namespace HSKTacticalAI
             int n = sizeX * sizeZ;
             front = new float[n];
             back = new float[n];
+            latentFront = new float[n];
+            latentBack = new float[n];
             sightFront = new byte[n];
             sightBack = new byte[n];
             blockStamp = new int[n];
@@ -69,6 +104,19 @@ namespace HSKTacticalAI
             if (c.x < 0 || c.z < 0 || c.x >= sizeX || c.z >= sizeZ) return 0f;
             return front[c.z * sizeX + c.x];
         }
+
+        /// <summary>Fire plus latent fire (defenders who could shoot once drafted, powered or manned): for planning only.</summary>
+        public float PlanFireAt(int index) => front[index] + latentFront[index];
+
+        public float PlanFireAt(IntVec3 c)
+        {
+            if (c.x < 0 || c.z < 0 || c.x >= sizeX || c.z >= sizeZ) return 0f;
+            int i = c.z * sizeX + c.x;
+            return front[i] + latentFront[i];
+        }
+
+        /// <summary>Sources of the last completed cycle that could not fire (Lab / overlay readout).</summary>
+        public int LastLatentCount { get; private set; }
 
         public void Tick()
         {
@@ -128,6 +176,7 @@ namespace HSKTacticalAI
             nextSource = 0;
             stamp++;
             Array.Clear(back, 0, back.Length);
+            Array.Clear(latentBack, 0, latentBack.Length);
             Array.Clear(sightBack, 0, sightBack.Length);
             CollectSources();
         }
@@ -136,13 +185,16 @@ namespace HSKTacticalAI
         {
             building = false;
             (front, back) = (back, front);
+            (latentFront, latentBack) = (latentBack, latentFront);
             (sightFront, sightBack) = (sightBack, sightFront);
             float max = 0f;
             for (int i = 0; i < front.Length; i++) if (front[i] > max) max = front[i];
             MaxFire = max;
             LastSourceCount = sources.Count;
             SourcePositions.Clear();
-            foreach (var src in sources) SourcePositions.Add(src.pos);
+            int latent = 0;
+            foreach (var src in sources) { SourcePositions.Add(src.pos); if (src.latent) latent++; }   // the objective follows all of them
+            LastLatentCount = latent;
             LastCycleMs = cycleMsAccum;
             CompletedCycles++;
             Swapped?.Invoke();
@@ -158,31 +210,50 @@ namespace HSKTacticalAI
                 if (p.Dead || p.Downed) continue;
                 Verb v = p.equipment?.PrimaryEq?.PrimaryVerb;
                 if (v == null || v.IsMeleeAttack || v.ProjectileFliesOverhead()) continue;
-                float w = (p.drafter != null && p.drafter.Drafted) ? s.weightDrafted : s.weightUndrafted;
+                bool drafted = p.drafter != null && p.drafter.Drafted;
+                float w = drafted ? s.weightDrafted : s.weightUndrafted;
                 if (!p.RaceProps.Humanlike) w *= 0.6f;
-                Add(p.Position, v, w);
+                // a colonist who is not drafted is no fire source - unless he is shooting at a hostile right now (threat
+                // response "attack"); colony mechs and animals with a gun fight without being drafted
+                bool latent = s.latentFire && !drafted && p.RaceProps.Humanlike && !ShootingAtHostile(p, player);
+                Add(p.Position, v, w, latent);
             }
             var buildings = map.listerBuildings.allBuildingsColonist;
             for (int i = 0; i < buildings.Count; i++)
             {
                 if (!(buildings[i] is Building_Turret t)) continue;
                 Verb v;
-                try { v = t.AttackVerb; } catch { continue; }
+                try { v = t.AttackVerb; } catch (System.Exception caughtEx) { TaiLog.Caught("ThreatMap (turret AttackVerb)", caughtEx); continue; }
                 if (v == null || v.IsMeleeAttack || v.ProjectileFliesOverhead()) continue;
                 float w = s.weightTurret;
-                if (t is Building_TurretGun tg && !tg.Active) w *= 0.25f;
+                bool off = false;
+                if (t is Building_TurretGun tg && !tg.Active) { w *= 0.25f; off = true; }
                 var man = t.TryGetComp<CompMannable>();
-                if (man != null && !man.MannedNow) w *= 0.3f;
-                Add(t.Position, v, w);
+                if (man != null && !man.MannedNow) { w *= 0.3f; off = true; }
+                // CE's turrets are not Building_TurretGun: ask the power comp itself (0.4.1 never did, so a dark CE turret
+                // counted as a full fire source)
+                if (!off)
+                {
+                    var power = t.TryGetComp<CompPowerTrader>();
+                    if (power != null && !power.PowerOn) { w *= 0.25f; off = true; }
+                }
+                Add(t.Position, v, w, s.latentFire && off);
             }
         }
 
-        private void Add(IntVec3 pos, Verb v, float w)
+        private static bool ShootingAtHostile(Pawn p, Faction player)
+        {
+            if (!(p.stances?.curStance is Stance_Busy busy) || busy.verb == null || busy.verb.IsMeleeAttack) return false;
+            Thing target = busy.focusTarg.Thing;
+            return target != null && target.HostileTo(player);
+        }
+
+        private void Add(IntVec3 pos, Verb v, float w, bool latent = false)
         {
             float range;
-            try { range = v.EffectiveRange; } catch { range = v.verbProps.range; }
+            try { range = v.EffectiveRange; } catch (System.Exception caughtEx) { TaiLog.Caught("ThreatMap (verb EffectiveRange)", caughtEx); range = v.verbProps.range; }
             if (range < 1.5f || w <= 0f) return;
-            sources.Add(new Source { pos = pos, range = Math.Min(range, 75f), minRange = v.verbProps.minRange, weight = w });
+            sources.Add(new Source { pos = pos, range = Math.Min(range, 75f), minRange = v.verbProps.minRange, weight = w, latent = latent });
         }
 
         // ---------------- shadowcasting (recursive, 8 octants) ----------------
@@ -219,6 +290,7 @@ namespace HSKTacticalAI
             float f = d / cur.range;
             float falloff = 1f - 0.6f * f * f;
             int i = z * sizeX + x;
+            if (cur.latent) { latentBack[i] += cur.weight * falloff; return; }
             back[i] += cur.weight * falloff;
             if (sightBack[i] < 255) sightBack[i]++;
         }

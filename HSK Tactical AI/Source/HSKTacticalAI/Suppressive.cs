@@ -23,7 +23,11 @@ namespace HSKTacticalAI
     /// - volume of fire: automatic weapons x1.2 (bursts of 3+), machine guns x suppressionAuto (bursts of 8+);
     /// - arrows and bolts x suppressionArrow (quiet, slow);
     /// - explosions (grenades, shells, charges) x suppressionExplosive.
-    /// Game-wide (both sides), switchable.
+    /// Switchable. Up to 0.4.1 game-wide (both sides); 0.5.0: this model, x suppressionScale, is for the player's side
+    /// being suppressed. Everyone else (raiders above all) gets raiderSuppressionScale: at its default 1 that is Combat
+    /// Extended's own calculation and decay, untouched - colonists and turrets pinned raiders for longer than the raiders'
+    /// duties could cope with (pinned raiders do nothing, which fed the idle clock). Any other value puts raiders under
+    /// this model too, x that value (2.5 = the 0.4.1 behaviour).
     /// </summary>
     [HarmonyPatch]
     public static class Patch_RealSuppression
@@ -70,7 +74,7 @@ namespace HSKTacticalAI
         public static int Applied;
 
         // the armour stat walks the whole body and gear (the most expensive part of a near miss): cached per pawn for 250 ticks
-        private static readonly System.Collections.Generic.Dictionary<Pawn, (float armour, int tick)> armourCache = new System.Collections.Generic.Dictionary<Pawn, (float, int)>();
+        internal static readonly System.Collections.Generic.Dictionary<Pawn, (float armour, int tick)> armourCache = new System.Collections.Generic.Dictionary<Pawn, (float, int)>();
 
         private static float Armour(Pawn pawn)
         {
@@ -86,6 +90,10 @@ namespace HSKTacticalAI
         public static readonly System.Collections.Generic.Dictionary<string, float> ByClass = new System.Collections.Generic.Dictionary<string, float>();
         private static FieldInfo fTicksUntilDecay, fCurrent, fIsSuppressed;
 
+        /// <summary>CE's own suppression for this pawn: not of the player's faction, and raiderSuppressionScale left at 1.</summary>
+        public static bool VanillaFor(Pawn pawn, TacticalAISettings s) =>
+            pawn != null && pawn.Faction != Faction.OfPlayer && Mathf.Abs(s.raiderSuppressionScale - 1f) < 0.005f;
+
         public static bool Prefix(Thing __instance, Pawn pawn, float suppressionMultiplier)
         {
             var s = TacticalAIMod.Settings;
@@ -94,6 +102,8 @@ namespace HSKTacticalAI
             try
             {
                 if (pawn == null) return false;
+                Plunder.NoteFight(pawn, default(DamageInfo));   // a near miss (turret fire too): a raid under fire is not idle (0.4.1)
+                if (VanillaFor(pawn, s)) return true;   // raiders: CE's own calculation (0.5.0)
                 var props = __instance.def.projectile;
                 if (props == null || !tPropsCE.IsInstanceOfType(props)) return true;
                 float suppFactor = (float)fSuppFactor.GetValue(props), airFactor = (float)fAirFactor.GetValue(props);
@@ -159,7 +169,7 @@ namespace HSKTacticalAI
                     amount *= Mathf.Clamp01(1f - (dx * dx + dz * dz) / (r * r)) * (launched ? s.suppressionLauncher : s.suppressionExplosive);
                     cls = launched ? "launcher" : "grenade";
                 }
-                amount *= s.suppressionScale;
+                amount *= pawn.Faction == Faction.OfPlayer ? s.suppressionScale : s.raiderSuppressionScale;
                 if (amount <= 0f) return false;
                 fAmount?.SetValue(__instance, amount);
                 mAdd.Invoke(sup, new object[] { amount, origin });
@@ -175,7 +185,7 @@ namespace HSKTacticalAI
             }
             catch (Exception e)
             {
-                Log.ErrorOnce("[HSK Tactical AI] real suppression failed, using CE's: " + e, 0x48534B51);
+                TaiLog.Caught("Patch_RealSuppression (real suppression failed, using CE's)", e, error: true);
                 return true;
             }
             finally { Perf.Stop("ce.suppression", t0); }
@@ -214,6 +224,7 @@ namespace HSKTacticalAI
         {
             var s = TacticalAIMod.Settings;
             if (s == null || !s.realSuppression || __state <= 0f) return;
+            if (Patch_RealSuppression.VanillaFor(__instance.parent as Pawn, s)) return;   // raiders: CE's own decay (0.5.0)
             long t0 = Perf.Start();
             try { Decay(__instance, delta, __state, s); } finally { Perf.Stop("ce.suppressionDecay", t0); }
         }

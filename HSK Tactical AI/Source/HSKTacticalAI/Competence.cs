@@ -117,13 +117,13 @@ namespace HSKTacticalAI
             SkillRecord sk = p.skills?.GetSkill(SkillDefOf.Intellectual);
             float level = sk == null ? 5f : sk.TotallyDisabled ? 0f : sk.Level;
             float learn = 1f;
-            try { learn = p.GetStatValue(StatDefOf.GlobalLearningFactor); } catch { }
+            try { learn = p.GetStatValue(StatDefOf.GlobalLearningFactor); } catch (System.Exception caughtEx) { TaiLog.Caught("Competence.Intelligence (learning factor)", caughtEx); }
             // traits and genes through the learning factor: too smart +6, slow learner -6, dumb -4 (and -3 Intellectual),
             // volatile genius +2.4, dunce -2 (and -4 Intellectual)
             float points = level + 8f * (learn - 1f);
             float iq = PointsToIntelligence.Evaluate(points);
             float cons = 1f;
-            try { cons = p.health?.capacities?.GetLevel(PawnCapacityDefOf.Consciousness) ?? 1f; } catch { }
+            try { cons = p.health?.capacities?.GetLevel(PawnCapacityDefOf.Consciousness) ?? 1f; } catch (System.Exception caughtEx) { TaiLog.Caught("Competence.Intelligence (consciousness)", caughtEx); }
             iq = Mathf.Clamp01(iq * Mathf.Clamp(cons, 0.2f, 1f));
             why = p.LabelShort + ": Intellectual " + (sk == null ? "-" : sk.TotallyDisabled ? "incapable" : sk.Level.ToString()) +
                   ", learning x" + learn.ToString("0.00") + (cons < 0.99f ? ", consciousness " + Mathf.RoundToInt(cons * 100f) + "%" : "");
@@ -133,7 +133,20 @@ namespace HSKTacticalAI
         public static float Combine(float ceiling, float iq)
         {
             float w = Mathf.Clamp01(TacticalAIMod.Settings.competenceIntelWeight);
-            return Mathf.Clamp01(ceiling * ((1f - w) + w * iq));
+            return Mathf.Clamp01(Mathf.Max(TechFloor(ceiling), ceiling * ((1f - w) + w * iq)));
+        }
+
+        /// <summary>
+        /// The least a faction of this tech level knows, whoever leads (Martin 2026-12-18: "different tech levels also have
+        /// different tactical understanding ... the spacer level should be especially advanced"; Lab tech matrix: a
+        /// Brotherhood raid under an Intellectual-0 leader fell to 0.37 and walked in like a tribe). Drill and doctrine of
+        /// the faction: Neolithic 0.10, Medieval 0.25, Industrial 0.40, Spacer 0.70, Ultra and up 0.80 (by the tech ceiling).
+        /// The leader moves the raid between this floor and the ceiling.
+        /// </summary>
+        public static float TechFloor(float ceiling)
+        {
+            if (!TacticalAIMod.Settings.competenceTechFloor) return 0f;
+            return ceiling >= 1f ? 0.70f : ceiling >= 0.85f ? 0.40f : ceiling >= 0.70f ? 0.25f : ceiling >= 0.55f ? 0.10f : 0f;
         }
 
         /// <summary>The raid's leader (also the role leader): faction leader > leader kind > royal title > highest combat power.</summary>
@@ -170,7 +183,8 @@ namespace HSKTacticalAI
             plan.competenceBase = Combine(plan.techCeiling, plan.leaderIntel);
             if (s.competenceOverride >= 0f) { plan.competenceBase = Mathf.Clamp01(s.competenceOverride); why += ", override"; }
             plan.competence = plan.competenceBase;
-            plan.competenceWhy = tech + " ceiling " + plan.techCeiling.ToString("0.00") + ", " + why + " -> intelligence " + plan.leaderIntel.ToString("0.00");
+            plan.wave = Temperament.IsWave(lord.faction);
+            plan.competenceWhy = (plan.wave ? "human-wave faction, " : "") + tech + " ceiling " + plan.techCeiling.ToString("0.00") + ", " + why + " -> intelligence " + plan.leaderIntel.ToString("0.00");
             // raid memory: survivors told of the traps that downed their comrades - a command that listens watches for them
             var mem = s.raidMemory ? FactionMemory.Read(lord.faction) : null;
             if (mem != null && mem.intel >= s.memoryIntelMin && mem.hitTrap >= 1f && Knows(plan, Doctrine.Memory))
@@ -182,7 +196,7 @@ namespace HSKTacticalAI
             if (s.competenceReadout)
             {
                 string txt = "HSKTAI_M_Competence".Translate(lord.faction?.Name ?? "Raid", Pct(plan.competence), plan.competenceWhy).ToString();
-                Log.Message("[HSK Tactical AI] " + txt);
+                TaiLog.Msg(txt);
                 if (Current.ProgramState == ProgramState.Playing && !AILab.Active)
                     Messages.Message(txt, leader != null ? new LookTargets(leader) : LookTargets.Invalid, MessageTypeDefOf.NeutralEvent, false);
             }
@@ -194,7 +208,9 @@ namespace HSKTacticalAI
             var s = TacticalAIMod.Settings;
             if (!Enabled || !s.competenceLossOfCommand || plan.commandLost) return;
             Pawn l = plan.competenceLeader;
-            if (l == null || !(l.Dead || l.Downed || l.Destroyed || !l.Spawned || l.GetLord() != lord)) return;
+            // dead, downed or captured (0.4.1): a leader who left the lord another way (carrying loot off, Enemy Self
+            // Preservation, the hammer group) is no loss of command
+            if (l == null || !AssaultPlanner.Casualty(plan, l)) return;
             plan.commandLost = true;
             CommandLosses++;
             Pawn next = alive.Where(p => p != l && p.RaceProps.Humanlike)
@@ -208,7 +224,8 @@ namespace HSKTacticalAI
             plan.competenceWhy += "; leader " + (l.Dead ? "dead" : l.Downed ? "down" : "gone") + " -> " + (next != null ? why : "nobody") + " takes over";
             PublishTrapRatio(plan);
             string txt = "HSKTAI_M_LeaderLost".Translate(lord.faction?.Name ?? "Raid", l.LabelShort, Pct(before), Pct(plan.competence)).ToString();
-            if (Prefs.DevMode || s.competenceReadout) Log.Message("[HSK Tactical AI] " + txt);
+            if (TaiLog.Summary) TaiLog.Raid(plan, "leader lost: " + l.LabelShort + " " + (l.Dead ? "dead" : l.Downed ? "down" : "gone") + ", " + (next != null ? next.LabelShort : "nobody")
+                                                   + " takes over, competence " + Pct(before) + " -> " + Pct(plan.competence) + " (" + TaiLog.Band(plan.competence) + ")");
             if (s.competenceReadout && Current.ProgramState == ProgramState.Playing && !AILab.Active)
                 Messages.Message(txt, next != null ? new LookTargets(next) : LookTargets.Invalid, MessageTypeDefOf.NeutralEvent, false);
         }
@@ -228,6 +245,7 @@ namespace HSKTacticalAI
         public static bool Knows(AssaultPlan plan, Doctrine d)
         {
             if (plan == null) return true;
+            if (plan.wave && Temperament.WaveSkips(d)) return false;   // human wave: no weighing of odds, no orderly retreat
             Vector2 b = Bands[(int)d];
             return Smooth(b.x, b.y, Of(plan)) > (Enabled ? plan.competenceRoll : OffCompetence);
         }
@@ -237,7 +255,7 @@ namespace HSKTacticalAI
 
         // ---------------- lords without a plan of ours (sieges: converted plans, or HSK's own siege raids) ----------------
 
-        private static readonly Dictionary<int, (float c, float roll)> lordCompetence = new Dictionary<int, (float, float)>();
+        internal static readonly Dictionary<int, (float c, float roll)> lordCompetence = new Dictionary<int, (float, float)>();
 
         /// <summary>A plan handed its raid to another lord (siege, exit): the new lord keeps the plan's competence and roll.</summary>
         public static void RegisterConverted(Lord newLord, AssaultPlan plan)
@@ -296,10 +314,11 @@ namespace HSKTacticalAI
             Mathf.Min(0.95f, 0.95f * Smooth(0.2f, 0.95f, plan == null ? 1f : !Enabled ? OffCompetence : plan.competence) + (plan?.trapMemoryBonus ?? 0f));
 
         /// <summary>Required odds x this: dull commanders attack at worse odds (overconfidence).</summary>
-        public static float OddsFactor(AssaultPlan plan) => Mathf.Lerp(0.55f, 1f, Of(plan));
+        public static float OddsFactor(AssaultPlan plan) => (plan != null && plan.wave ? 0.5f : 1f) * Mathf.Lerp(0.55f, 1f, Of(plan));
 
         /// <summary>Withdrawal thresholds: dull commanders keep going long after the attack has failed.</summary>
-        public static float WithdrawLoss(AssaultPlan plan, float smart, float dull) => Mathf.Lerp(dull, smart, Of(plan));
+        public static float WithdrawLoss(AssaultPlan plan, float smart, float dull) =>
+            plan != null && plan.wave ? Mathf.Min(0.95f, Mathf.Max(dull, smart) + TacticalAIMod.Settings.waveExtraLoss) : Mathf.Lerp(dull, smart, Of(plan));
 
         public static int SyncTimeout(AssaultPlan plan, int ticks) => Mathf.RoundToInt(ticks * Mathf.Lerp(0.5f, 1f, Of(plan)));
 
@@ -348,7 +367,7 @@ namespace HSKTacticalAI
             {
                 if (!(all[i] is Building_Trap trap) || !trap.Spawned) continue;
                 bool knows;
-                try { knows = trap.KnowsOfTrap(rep); } catch { continue; }
+                try { knows = trap.KnowsOfTrap(rep); } catch (System.Exception caughtEx) { TaiLog.Caught("Competence.KnownTrapCells (KnowsOfTrap)", caughtEx); continue; }
                 if (!knows) continue;
                 foreach (IntVec3 c in trap.OccupiedRect()) if (c.InBounds(map)) into.Add(map.cellIndices.CellToIndex(c));
             }
@@ -368,7 +387,12 @@ namespace HSKTacticalAI
 
         public static bool TryTrapRatio(int lordId, out float r) => trapRatio.TryGetValue(lordId, out r);
 
-        public static void ResetForNewGame() => trapRatio = new Dictionary<int, float>();
+        /// <summary>New game or load (GameComponent_RaidMemory.ResetStaticState): lord ids start again.</summary>
+        public static void ResetForNewGame()
+        {
+            trapRatio = new Dictionary<int, float>();
+            lordCompetence.Clear();
+        }
 
         // ---------------- helpers ----------------
 

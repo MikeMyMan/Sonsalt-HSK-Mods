@@ -37,7 +37,7 @@ namespace HSKTacticalAI
                 {
                     plan.fieldFight = true;
                     Starts++;
-                    if (Prefs.DevMode) Log.Message("[HSK Tactical AI] field fight: " + plan.fieldEnemies.Count + " defenders out of their base");
+                    if (TaiLog.Detailed) TaiLog.RaidDetail(plan, "field fight: " + plan.fieldEnemies.Count + " defenders out of their base");
                 }
                 plan.fieldLastSeen = now;
             }

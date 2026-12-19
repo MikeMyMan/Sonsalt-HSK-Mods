@@ -107,7 +107,7 @@ namespace HSKTacticalAI
             bool mg = role == RaidRole.Support && burstSize >= 8;
             int pellets = 1;
             if (pelletCount != null && tProjPropsCE != null && tProjPropsCE.IsInstanceOfType(proj))
-                try { pellets = (int)pelletCount.GetValue(proj); } catch { }
+                try { pellets = (int)pelletCount.GetValue(proj); } catch (System.Exception caughtEx) { TaiLog.Caught("FireDoctrine (CE pellet count)", caughtEx); }
 
             int aim;
             int[] fire;   // fire modes in order of preference (the first the weapon has is used)
@@ -177,7 +177,7 @@ namespace HSKTacticalAI
                         why += "-lowammo";
                     }
                 }
-                catch { }
+                catch (System.Exception caughtEx) { TaiLog.Caught("FireDoctrine.Optimize (ammo left)", caughtEx); }
             }
 
             int fireSet;
@@ -186,7 +186,7 @@ namespace HSKTacticalAI
                 aim = Set(modes, availAim, curAim, tAim, AimFallback[aim]);
                 fireSet = Set(modes, availFire, curFire, tFire, fire);
             }
-            catch (Exception e) { return Skip("setFailed:" + e.GetType().Name); }
+            catch (Exception e) { TaiLog.Caught("FireDoctrine.Optimize (setting the CE fire mode)", e); return Skip("setFailed:" + e.GetType().Name); }
             // short bursts on guns without a burst mode (nearly all HSK guns): full auto capped - MGs at range fire short
             // bursts (more hits per round, less ammo); rifles fire 3-round bursts. Suppression and close quarters: uncapped.
             int cap = 0;
@@ -210,7 +210,7 @@ namespace HSKTacticalAI
         private static readonly int[][] AimFallback = { new[] { Aimed, Snap }, new[] { Suppress, Snap, Aimed }, new[] { Snap, Aimed } };
 
         /// <summary>Decision per pawn for the burst being started; counted only when the cast really starts.</summary>
-        private static readonly Dictionary<Pawn, string> pending = new Dictionary<Pawn, string>();
+        internal static readonly Dictionary<Pawn, string> pending = new Dictionary<Pawn, string>();
 
         public static void CastStarted(Pawn p, bool started)
         {
@@ -249,7 +249,7 @@ namespace HSKTacticalAI
                 rounds = Convert.ToInt32(curMag.GetValue(ammo)) + Convert.ToInt32(magsLeft.GetValue(ammo)) * Mathf.Max(1, mag);
                 return mag > 0;
             }
-            catch { return false; }
+            catch (System.Exception caughtEx) { TaiLog.Caught("FireDoctrine.AmmoLeft (CE magazine)", caughtEx); return false; }
         }
 
         /// <summary>A pawn behind something that stops bullets (fill ≥ 0.4) on the shooter's side.</summary>
@@ -306,10 +306,14 @@ namespace HSKTacticalAI
     [HarmonyPatch]
     public static class Patch_FireDoctrine_Optimize
     {
-        public static bool Prepare() => AccessTools.TypeByName("CombatExtended.CompFireSelection") != null;
+        // CE 1.7 has the comp in CombatExtended.AI (0.4.1: only the old name was looked up, so the patch was skipped and CE
+        // chose the fire mode again after every burst); older CE builds have it in CombatExtended
+        private static Type FireSelection() =>
+            AccessTools.TypeByName("CombatExtended.AI.CompFireSelection") ?? AccessTools.TypeByName("CombatExtended.CompFireSelection");
 
-        public static MethodBase TargetMethod() =>
-            AccessTools.Method(AccessTools.TypeByName("CombatExtended.CompFireSelection"), "OptimizeModes");
+        public static bool Prepare() => FireSelection() != null && AccessTools.Method(FireSelection(), "OptimizeModes") != null;
+
+        public static MethodBase TargetMethod() => AccessTools.Method(FireSelection(), "OptimizeModes");
 
         public static bool Prefix(Verb verb)
         {
@@ -339,6 +343,105 @@ namespace HSKTacticalAI
             Pawn p = __instance?.CasterPawn;
             if (p == null || Convert.ToInt32(mode) != FireDoctrine.Auto || !FireDoctrine.burstCap.TryGetValue(p, out int cap) || cap <= 0) return;
             if (__result > cap) { __result = cap; FireDoctrine.CappedBursts++; }
+        }
+    }
+
+    /// <summary>
+    /// Start-up self-test (0.4.1). Most of the Combat Extended members this mod uses are looked up by name the first time
+    /// they are needed; one that CE renamed gives null and its feature switches itself off without a word (ammunition
+    /// withdrawal, launcher rounds, reading suppression). With CE loaded, every such name is resolved once at start-up
+    /// and the log gets one line: "CE bindings: N/M resolved", and the missing names as a warning.
+    /// "A|B" = either name will do (old and new CE).
+    /// </summary>
+    public static class CEBindings
+    {
+        public static int Resolved, Total;
+        public static readonly List<string> Missing = new List<string>();
+
+        private static readonly string[] Names =
+        {
+            // FireDoctrine: fire modes, ammunition left, pellets, burst length
+            "CompFireModes.AvailableAimModes", "CompFireModes.AvailableFireModes", "CompFireModes.CurrentAimMode", "CompFireModes.CurrentFireMode",
+            "AimMode", "FireMode",
+            "CompAmmoUser.CurMagCount", "CompAmmoUser.MagsLeftReadOnly|CompAmmoUser.MagsLeft", "CompAmmoUser.MagSize",
+            "ProjectilePropertiesCE.pelletCount",
+            "AI.CompFireSelection.OptimizeModes|CompFireSelection.OptimizeModes", "Verb_ShootCE.ShotsPerBurstFor",
+            // Launchers and FactionMemory: the loaded round, switching and using up ammunition
+            "Verb_LaunchProjectileCE.Projectile",
+            "CompAmmoUser.CurrentAmmo", "CompAmmoUser.SelectedAmmo", "CompAmmoUser.Props", "CompAmmoUser.TryUnload", "CompAmmoUser.TryMakeReloadJob",
+            "CompAmmoUser.TryReduceAmmoCount|CompAmmoUser.Notify_ShotFired",
+            "CompProperties_AmmoUser.ammoSet", "CompProperties_AmmoUser.magazineSize", "AmmoSetDef.ammoTypes", "AmmoLink.ammo", "AmmoLink.projectile",
+            // Suppressive, Roles, Posture: suppression
+            "ProjectileCE.OriginIV3", "ProjectileCE.equipmentDef", "ProjectileCE.launcher", "ProjectileCE.landed", "ProjectileCE.suppressionAmount",
+            "ProjectileCE.ExactPosition", "ProjectileCE.ApplySuppression",
+            "ProjectilePropertiesCE.suppressionFactor", "ProjectilePropertiesCE.airborneSuppressionFactor", "ProjectilePropertiesCE.armorPenetrationSharp",
+            "CompProperties_ExplosiveCE.explosiveRadius", "CompProperties_ExplosiveCE.damageAmountBase",
+            "CompSuppressable.IgnoreSuppresion", "CompSuppressable.AddSuppression", "CompSuppressable.CompTickInterval",
+            "CompSuppressable.ticksUntilDecay", "CompSuppressable.currentSuppression", "CompSuppressable.isSuppressed", "CompSuppressable.IsHunkering",
+            "CE_Utility.GetCollisionBodyFactors",
+            // Evasion: incoming shells
+            "ProjectileCE.Destination", "ProjectileCE.startingTicksToImpact", "ProjectileCE.Launch", "CompExplosiveCE",
+            // SiegeGuard: siege guns
+            "Building_TurretGunCE.TryFindNewTarget",
+        };
+
+        private static readonly List<Assembly> ceAssemblies = new List<Assembly>();
+
+        public static bool CELoaded()
+        {
+            ceAssemblies.Clear();
+            foreach (var a in AppDomain.CurrentDomain.GetAssemblies())
+                if (a.GetName().Name == "CombatExtended") ceAssemblies.Add(a);
+            return ceAssemblies.Count > 0;
+        }
+
+        // CE's own assembly first (a search by name over every loaded mod is slow in a big mod list), then anywhere
+        private static Type CEType(string name, bool anywhere)
+        {
+            foreach (var a in ceAssemblies) { Type t = a.GetType("CombatExtended." + name, false); if (t != null) return t; }
+            return anywhere ? AccessTools.TypeByName("CombatExtended." + name) : null;
+        }
+
+        public static void SelfTest()
+        {
+            Resolved = Total = 0;
+            Missing.Clear();
+            try
+            {
+                if (!CELoaded()) { TaiLog.CEBindingsResult = "not run (Combat Extended is not loaded)"; return; }
+                foreach (string entry in Names)
+                {
+                    Total++;
+                    bool ok = false;
+                    foreach (string name in entry.Split('|'))
+                    {
+                        try { if (Exists(name)) { ok = true; break; } }
+                        catch (System.Exception caughtEx) { TaiLog.Caught("CEBindings.SelfTest (a type that cannot be loaded counts as missing)", caughtEx); }   // a type that cannot be loaded counts as missing
+                    }
+                    if (ok) Resolved++; else Missing.Add(entry);
+                }
+                // the count goes into the start-up block (TaiLog.Startup); the missing names are a warning of their own
+                TaiLog.CEBindingsResult = Resolved + "/" + Total + " resolved" + (Missing.Count > 0 ? ", MISSING: " + string.Join(", ", Missing) : "");
+                if (Missing.Count > 0)
+                    TaiLog.Warn("CE bindings not found (renamed or removed in this Combat Extended build; the features that use them are off): "
+                                + string.Join(", ", Missing));
+            }
+            catch (Exception e) { TaiLog.CEBindingsResult = "self-test failed: " + e.GetType().Name + ": " + e.Message; TaiLog.Caught("CEBindings.SelfTest", e); }
+        }
+
+        /// <summary>"Type" or "Type.member" in the CombatExtended namespace; members of any kind, declared on the type or a base type.</summary>
+        private static bool Exists(string name)
+        {
+            int dot = name.LastIndexOf('.');
+            Type t = CEType(name, dot < 0);
+            if (t != null) return true;
+            if (dot < 0) return false;
+            t = CEType(name.Substring(0, dot), true);
+            string member = name.Substring(dot + 1);
+            const BindingFlags flags = BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Instance | BindingFlags.Static | BindingFlags.DeclaredOnly;
+            for (; t != null; t = t.BaseType)
+                if (t.GetMember(member, flags).Length > 0) return true;
+            return false;
         }
     }
 }

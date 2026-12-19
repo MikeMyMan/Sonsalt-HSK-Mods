@@ -18,13 +18,13 @@ namespace HSKTacticalAI
     {
         public static int Carries, Tends, Smokes;
         private static JobDef carryDef;
-        private static readonly HashSet<Pawn> smoked = new HashSet<Pawn>();
+        internal static readonly HashSet<Pawn> smoked = new HashSet<Pawn>();
 
         protected override Job TryGiveJob(Pawn pawn)
         {
             var s = TacticalAIMod.Settings;
             AssaultPlan plan = AssaultPlanner.PlanOf(pawn);
-            if (!s.medics || plan == null || plan.phase == PlanPhase.Withdraw) return null;
+            if (!s.medics || plan == null || (plan.phase == PlanPhase.Withdraw && !s.medicsInWithdrawal)) return null;
             if (!plan.roleOf.TryGetValue(pawn, out var role) || role != RaidRole.Medic) return null;
             Map map = pawn.Map;
             var tm = MapComponent_TacticalAI.For(map)?.Threat;

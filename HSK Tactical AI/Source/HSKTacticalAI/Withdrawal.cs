@@ -21,8 +21,8 @@ namespace HSKTacticalAI
         /// <summary>
         /// Withdraw when the attack is failing, not merely when it hurts: our own casualties (members downed or dead -
         /// the vanilla lord counter also counts raiders who flee in pain) at the threshold AND a poor exchange (the
-        /// defenders' share down below exchangeRatio x ours); or at the hard limit regardless. A downed leader lowers
-        /// the threshold.
+        /// defenders' share down - of the colonists remembered at planning, 0.5.0 - below exchangeRatio x ours); or at the
+        /// hard limit regardless. A downed leader lowers the threshold.
         /// </summary>
         public static int AmmoWithdrawals;
 
@@ -31,54 +31,65 @@ namespace HSKTacticalAI
         {
             var tm = MapComponent_TacticalAI.For(map)?.Threat;
             if (tm == null || tm.CompletedCycles == 0 || tm.FireAt(c) <= TacticalAIMod.Settings.safeFire) return false;
-            try { if (map.gasGrid.DensityAt(c, GasType.BlindSmoke) > 0) return false; } catch { }
+            try { if (map.gasGrid.DensityAt(c, GasType.BlindSmoke) > 0) return false; } catch (System.Exception caughtEx) { TaiLog.Caught("Withdrawal (gas grid)", caughtEx); }
             return true;
         }
 
-        public static bool ShouldWithdraw(Lord lord, AssaultPlan plan, out string why)
+        public static bool ShouldWithdraw(Lord lord, AssaultPlan plan, out string why, out WithdrawCause cause)
         {
             var s = TacticalAIMod.Settings;
             why = null;
+            cause = WithdrawCause.None;
             // a dull command doesn't plan a withdrawal: vanilla's panic run (Patch_NoPanicWhilePlanned lets it through)
             if (!Competence.PlannedWithdrawal(plan) || plan.members.Count == 0) return false;
             if (plan.intent == RaidIntent.Punitive) return false;   // revenge doesn't break off (RaidIntel)
-            float lost = plan.members.Count(p => p.Dead || p.Downed || p.Destroyed) / (float)plan.members.Count;
-            int defNow = Suppression.Defenders(lord.Map, plan.objective, 40f).Count;
-            float defLost = plan.defendersAtStart > 0 ? 1f - defNow / (float)plan.defendersAtStart : 0f;
+            float lost = AssaultPlanner.LostShare(lord, plan);   // dead or downed; looters gone with their loot are no loss (0.4.1)
+            // the exchange (0.5.0): over the defenders remembered at planning, dead or downed - not a head count near the objective
+            float defLost = AssaultPlanner.DefendersDownShare(plan);
             bool leaderDown = plan.leader != null && (plan.leader.Dead || plan.leader.Downed);
             bool failing = defLost < lost * s.withdrawExchangeRatio;
             // competence: sharp commanders cut their losses in time, middling ones keep going longer
             float threshold = leaderDown ? Competence.WithdrawLoss(plan, s.withdrawLossFractionLeaderDown, 0.65f) : Competence.WithdrawLoss(plan, s.withdrawLossFraction, 0.75f);
             float hardLoss = Competence.WithdrawLoss(plan, s.withdrawHardLoss, 0.9f);
-            // running dry (playtest: "Also when they run low on ammunition"): most gunners down to under a magazine
-            if (s.ammoWithdraw)
+            // running dry (playtest: "Also when they run low on ammunition"). 0.5.0: only once the assault is on (the base of
+            // fire and the attrition before H-hour burn ammunition by design), at ammoWithdrawShare (0.75, was 0.5) of the
+            // gunners under ammoWithdrawMagFraction (half, was one) of a magazine, and neither while the raid is winning the
+            // exchange nor while it is in among the defenders (a third of it within ammoWithdrawNearObjective cells).
+            if (s.ammoWithdraw && plan.phase == PlanPhase.Assault)
             {
-                int gunners = 0, dry = 0;
+                int gunners = 0, dry = 0, standing = 0, close = 0;
                 foreach (var p in plan.members)
                 {
-                    if (p.Dead || p.Downed || !p.Spawned || p.equipment?.Primary == null || !p.equipment.Primary.def.IsRangedWeapon) continue;
+                    if (p == null || p.Dead || p.Downed || !p.Spawned) continue;
+                    standing++;
+                    if (p.Position.DistanceTo(plan.objective) <= s.ammoWithdrawNearObjective) close++;
+                    if (p.equipment?.Primary == null || !p.equipment.Primary.def.IsRangedWeapon) continue;
                     if (!FireDoctrine.AmmoLeft(p, out int rounds, out int mag)) continue;
                     gunners++;
-                    if (rounds < mag) dry++;
+                    if (rounds < mag * s.ammoWithdrawMagFraction) dry++;
                 }
-                if (gunners >= 2 && dry >= gunners * s.ammoWithdrawShare)
+                if (gunners >= 2 && dry >= gunners * s.ammoWithdrawShare
+                    && close * 3 < standing && !AssaultPlanner.Winning(lord, plan) && !Momentum.HoldsExit(plan))
                 {
-                    why = "low on ammunition (" + dry + "/" + gunners + " gunners under a magazine)";
+                    why = "low on ammunition (" + dry + "/" + gunners + " gunners under " + s.ammoWithdrawMagFraction.ToString("0.##") + " of a magazine)";
                     AmmoWithdrawals++;
+                    cause = WithdrawCause.Ammo;
                     return true;
                 }
             }
             if ((lost >= threshold && failing) || lost >= hardLoss)
             {
                 why = Mathf.RoundToInt(lost * 100f) + "% lost, defenders " + Mathf.RoundToInt(defLost * 100f) + "% down" + (leaderDown ? ", leader down" : "");
+                cause = WithdrawCause.CombatLoss;
                 return true;
             }
             return false;
         }
 
-        public static void Begin(Map map, Lord lord, AssaultPlan plan, List<Pawn> alive, string why)
+        public static void Begin(Map map, Lord lord, AssaultPlan plan, List<Pawn> alive, string why, WithdrawCause cause)
         {
             var s = TacticalAIMod.Settings;
+            AssaultPlanner.LogLeaving(lord, plan, why, cause);   // before the phase changes: the line names the phase it left from
             plan.phase = PlanPhase.Withdraw;
             plan.withdrawTick = Find.TickManager.TicksGame;
             plan.hHourReason = "withdraw: " + why;
@@ -105,7 +116,7 @@ namespace HSKTacticalAI
             Grenades.OrderScreen(map, plan, alive);
             if (plan.csw.Count > 0) CrewWeapons.OnWithdraw(map, plan);   // pack the guns up or wreck them
             Started++;
-            if (Prefs.DevMode) Verse.Log.Message("[HSK Tactical AI] withdrawal: " + why + " exit=" + plan.exitCell + " route=" + plan.withdrawRoute.Count);
+            if (TaiLog.Detailed) TaiLog.RaidDetail(plan, "planned withdrawal: " + why + ", exit " + plan.exitCell + ", route waypoints " + plan.withdrawRoute.Count + ", " + alive.Count + " raiders in two elements");
         }
 
         /// <summary>Edge cell nearest where the raid came in, reachable from the group.</summary>

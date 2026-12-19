@@ -58,6 +58,9 @@ namespace HSKTacticalAI
         private static readonly Stopwatch sw = new Stopwatch();
         private static int lastTick = -1;
 
+        /// <summary>New game or load: the tick counter starts elsewhere (0.4.1; a load back in time left the check waiting for the old tick).</summary>
+        internal static void Reset() { lastTick = -1; Load = 1; }
+
         public static void Tick()
         {
             int now = Find.TickManager.TicksGame;
@@ -84,6 +87,10 @@ namespace HSKTacticalAI
 
         public static void Prefix(out long __state) { __state = Perf.Start(); }
 
-        public static void Postfix(object __instance, long __state) { Perf.Stop("giver." + __instance.GetType().Name.Replace("JobGiver_HSKTAI_", ""), __state); }
+        public static void Postfix(object __instance, long __state)
+        {
+            if (__state == 0L) return;   // profiling off: no string is built (0.4.1; this runs on every job-giver call)
+            Perf.Stop("giver." + __instance.GetType().Name.Replace("JobGiver_HSKTAI_", ""), __state);
+        }
     }
 }

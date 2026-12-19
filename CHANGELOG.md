@@ -1,5 +1,190 @@
 # Changelog
 
+## 1.11.0 (2026-12-17): HSK Tactical AI 0.5.0
+
+**HSK Tactical AI 0.5.0** (tuning release): raids commit and fight. Up to now most raids looked at your base, held
+back and left. They still do not walk into a killbox, but they withdraw only when they are beaten. Every number below
+is a setting (mod settings, new section "Advanced: raid commitment"). If you never changed a setting you get the new
+default; a value you set yourself is kept.
+
+- **Strength check counts who can fight.** A raid weighs its strength against your defenders. Drafted, armed
+  colonists count in full, undrafted ones half, unarmed ones a fifth; turrets count only with power and (if they need
+  one) a gunner, and half when they stand far from the raid's way in. Worn armour now counts on both sides (under
+  Combat Extended it never did). The odds a raid wants went from 3:1 to 1.6:1, and a raid that already planned its
+  attack turns back at the last moment only if the odds fell well below that.
+- **Holding at range is no longer the end of the raid.** A raid too weak to attack holds out of reach for up to 15000
+  ticks (was 6000) and weighs the odds again every 2500 ticks. When your defence has thinned, it attacks.
+- **Funnels:** raiders who would not follow your colonists into a corridor used to stand at its mouth for good. They
+  now wait a short time, the raid looks for a wall to breach instead, and if there is none they go in.
+- **Colonists at work are not a firing line.** Undrafted colonists and turrets without power or gunner no longer make
+  the ground around them "under fire". The raid still plans its route around them, but it does not hide from them.
+- **Suppression:** the mod's stronger, longer suppression now applies to your side only. Raiders are suppressed the
+  way Combat Extended does it, so the mod no longer pins raiders harder and longer than Combat Extended itself would.
+  (Setting "Suppression of raiders": 2.5 gives the old behaviour.)
+- **Scouting and sabotage are for small raids.** Only raids of 6 or fewer scout, only raids of 10 or fewer come for
+  sabotage, and both are rarer. A big raid comes to fight.
+- **Out of ammunition:** a raid leaves for that only during the assault, when three quarters of its gunners are under
+  half a magazine, and not while it is winning or already at your door.
+- **"Losing the exchange"** is judged over your defenders as they stood when the raid planned, wherever they are now.
+  Before, colonists who walked away from the fight made the raid think it was losing.
+- **The game's own "take something and go" and "grab somebody and go" are held back** while a planned raid is still
+  approaching or attacking and one of your defenders still stands. What the raid burns or wrecks in that time does
+  not count towards "we have done enough" either.
+- **Raid memory is fairer.** Only a raid beaten in the fight counts as a failed approach for its faction, and one
+  bad raid weighs less. Raids that left with their loot, their captives or their job done are no failure.
+- **Looting waits for the win.** During the approach and the assault nobody carries loot away unless the raid is
+  winning, and over the whole raid at most 15 % of the raiders leave with loot. Slavers no longer all leave with the
+  first captive: a raid of 24 stays for three.
+- **Targets of opportunity.** A raid that goes well presses on. When half of your defenders are down, when none of
+  those still standing holds a weapon, when nobody has shot at the raiders for 1500 ticks while they stand at your
+  base, or when the raid is far stronger than it needs to be, it no longer goes home with what it has. It takes what
+  is there, in this order: your downed colonists (carried off) and those who run or stand unarmed, and your animals;
+  then the defenders holed up in rooms (it goes in after them, or breaks the door); then your valuable buildings;
+  loot last. A raid holding at range, a scouting party, saboteurs or a siege turn into an assault when they are
+  strong enough, and slavers stay for twice as many captives. Raiders still keep out of the fire of turrets and
+  positions that are intact, a killbox entrance still keeps them out, and a raid that starts losing withdraws as
+  before. A raid presses on for at most 20000 ticks. A raid that pressed on to the end and was not beaten counts as a
+  success for its faction. The log says when a raid starts and stops pressing on, and why. (Setting "Targets of
+  opportunity: press on when it goes well", on by default; the thresholds are below it.)
+- **Settings:** new section "Advanced: raid commitment" with all the values above and the withdrawal thresholds.
+- **Support log.** The mod now writes what each raid did and why to the game's log: its arrival, its plan and the
+  odds behind it, the start of the assault, changes of plan, the withdrawal with its cause, and the result (losses on
+  both sides, damage, what the faction remembers). That is 5 to 15 lines per raid. At start-up it writes its version,
+  the Combat Extended version, patches that failed, related mods and every setting you changed. "Log detail" at the
+  top of the mod settings chooses Off, Summary (default), Detailed or Debug. Errors the mod used to swallow are
+  logged once each.
+- **Reporting a problem:** press **Write support report** at the top of the mod settings (best right after the raid
+  that went wrong), then send `Player.log`. On Windows:
+  `%USERPROFILE%\AppData\LocalLow\Ludeon Studios\RimWorld by Ludeon Studios\Logs\Player.log`. The game overwrites
+  the file at the next start, so copy it first. In dev mode the debug action "Dump raid state to log" (category
+  "HSK Tactical AI") prints the full plan of every raid on the map.
+- **AI Lab (dev):** defenders can be sized like a colony (8 colonists, 4 turrets, gear tier) instead of a third of
+  the raid, and the defence can collapse mid-raid (`defenderCollapseTick`) to measure pressing on; see the comment at
+  the top of AILab.cs for the JSON fields.
+
+**Second half (tested in the AI Lab against realistic bases).** New section in the mod settings: "Advanced: turrets,
+power and roles".
+
+- **Raids deal with your turrets.** Before the assault, raiders go after the turrets that cover their way in:
+  - launchers, rockets and grenade weapons fire at them from cover;
+  - frags are thrown at them;
+  - crew-served guns (AGS, TOW, Javelin, heavy MGs) are turned on them;
+  - two raiders follow a turret's power line back to its battery or generator and break the part they can reach
+    without walking into your fire.
+
+  The attack waits for this for a short time only, and only while it is actually going on.
+- **Turrets count for more in the strength check**, and more again behind sandbags, walls or embrasures. Against a
+  turret-heavy base a raid is more likely to lay siege or hold at range than to walk into the turrets' fire.
+- **A raid that arrives before you have drafted anybody** no longer counts your armed colonists as half a fighter:
+  for the first ~40 seconds after it plans they count in full. Raids had been attacking far stronger colonies than
+  they believed.
+- **Hopeless raids:** a raid with less than half the strength it needs takes what lies outside your fire (animals,
+  fields, outbuildings, loot) with half its men, then leaves after 6000 ticks instead of standing in front of your
+  base for 15000.
+- **Standing off safely:** a raid that holds at range now walks there on a route out of your fire. It used to walk
+  the straight way past your turrets and lose men before it stood anywhere.
+- **No blind attack when the breach plan fails:** if all its breaches failed, a raid falls back to the game's own
+  breaching only if it is not losing. Otherwise it withdraws.
+- **Raiders avoid the spots where their comrades just fell**, for about 30 seconds, so they stop feeding the same
+  doorway.
+- **Roles:**
+  - raiders with SMGs, machine pistols and shotguns are the entry team at a breach;
+  - the raid leader fights from the support positions instead of in the first wave;
+  - a raid has one medic per 8 raiders;
+  - medics keep carrying and tending the wounded during a withdrawal.
+- **HSK Chemical Warfare:** its grenades, 40x46mm rounds and mortar shells are now recognised as gas. The mod used to
+  take them for smoke, so it never held them back in the open and never threw them in a gas raid. With "Extra
+  equipment for raiders" on, a gas raid hands out deathbreath and barbsmoke grenades.
+- **"Pressing on" while quiet at your base** now counts only once the assault has started, not while the raid is
+  still lining up.
+- **Fixes:**
+  - the "best-armoured" spearhead and the raid memory's armour reading now see worn armour (under Combat Extended
+    they saw only natural armour, the same for everybody);
+  - a standoff that is never shot at no longer counts as "pressing on" unless it is strong enough to attack.
+- **AI Lab (dev):**
+  - castle scenario (double wall, ring corridor, outworks);
+  - colonists at work with a delayed alert;
+  - raid from any edge;
+  - batteries in a roofed power room with conduits;
+  - solar and wind generators;
+  - HSK turret mixes (early, industrial, spacer, fallout) and 2x2 / 3x3 turrets;
+  - `raidRecord`, for the same raid in every variant of an A/B test.
+**Third part (2026-12-18, from playtest feedback).** Every item is a setting in the mod settings.
+
+- **Against turrets, smarter:**
+  - Grenade launchers fire smoke and EMP rounds at turrets from range.
+  - Smoke carriers smoke the turret itself.
+  - EMP carriers close in and stun it, and nearby raiders then rush a stunned turret and break it or its power cable.
+  - The anti-turret kit (EMP, smoke/EMP rounds, an HE crew gun such as the AGS-30) only comes once a faction has
+    learned of your turrets: survivors of an earlier raid, or its scouts, reported them.
+- **Raids keep a base of power:** turret-aware strength check; raids hold out of your fire until the way in is open;
+  breach teams of up to 3 launcher men, replaced from the raid if they fall; the raid goes in at once if it bleeds
+  while waiting; a breach whose inside is a killing ground is held at the opening with grenade volleys.
+- **Assessment before giving up:** a raid that is getting somewhere (breach open or 60 % through, a quarter of your
+  defenders down, odds at 80 %) pushes on instead of falling back. One with no way in falls back to a siege (factions
+  that can besiege).
+- **Sieges:**
+  - They dig in while they have rations and their guns stand; no more assault on the first wounded besieger.
+  - After about two hours of shelling they weigh the odds again and breach once your defence is softened.
+  - Mortars fire the right shell for the target: HE at walls, EMP at turrets, incendiary at wood, gas only at
+    people.
+  - More siege guns for bigger sieges, mortars and direct-fire guns mixed, the most modern of each kind for the
+    faction's tech level (no catapults once mortars exist).
+  - Mortar-only sieges camp further back.
+  - Leaving sieges wreck their guns, and crew guns are packed up or wrecked by any raider within 40 cells.
+- **Tech level and temperament:**
+  - Every tech level has a least competence (drill and doctrine), so a Spacer raid no longer acts like a tribe under
+    a dull leader.
+  - Low-tech armies and factions of low intelligence in the lore are human waves: every tribal faction, plus the
+    ferals, the Norbal tribe, the Horax cult and the ogre mutants. They attack whatever the odds and charge on when
+    their way in fails.
+- **Reinforcements and scouts:**
+  - While its commander lives and sees a chance, a raid calls in up to 3 reinforcement waves: drop pods for Spacer
+    factions, from the edge for Industrial ones.
+  - Scouts who watch your base unhurt call in a full raid sized 3:1 (5:1 against a fortified base) with the kit for
+    what they saw. Drive them off and no raid comes.
+- **Fixes:** per-game state is cleared when a new game or a save is loaded in the same session; a crash placing crew
+  guns at the map edge; drop-pod reinforcements joining before they landed.
+- **AI Lab** (testing only): raid record/replay, batches of runs in one game launch, a minimal mod list, and new
+  measures (blind / stunned turret seconds, casualty records).
+## 1.10.1 (2026-12-17): HSK Tactical AI 0.4.1
+
+**HSK Tactical AI 0.4.1** (bug-fix release): raids that left too early or stood still. No balance values changed.
+
+- **Raids no longer freeze after loading a save.** A raid that was on the map when you saved is planned again right
+  after the load and carries on: its timers, its losses so far and what it was doing (attacking, holding at range,
+  withdrawing) are kept. Before, walk-in raids stood where they were until they gave up hours later.
+- **New game or another save in the same session:** nothing of the previous game's raids is left over. Before, a fresh
+  raid could inherit an old raid's plan (and turn round on arrival) or arrive without its breaching kit until you
+  restarted RimWorld.
+- **Plunder no longer sends a fighting raid home.** One raider with nothing to loot used to start a 30-second clock
+  for the whole raid, firefight or not. Now the clock belongs to the raid and starts again whenever any raider loots,
+  shoots, is hit or hits something (your turrets count). A raider with nothing to take moves on and attacks instead
+  of standing and waiting.
+- **Casualties are counted properly.** Only raiders who are dead, downed or captured count as losses. Looters who
+  carried their loot off the map, the siege group of a hammer-and-anvil raid and raiders who run from pain (Enemy
+  Self Preservation) are no longer read as casualties. That stops false "too many casualties", "too weak to attack",
+  "leader lost" and "breach team lost" decisions.
+- **Holding at range** now lasts its full time from the moment the raid decides on it. A raid that decided late used
+  to leave at once.
+- **A breach that keeps failing** hands the raid back to the game's own breaching instead of holding back and leaving.
+  The same when the breachers walked off without being hit.
+- **Target inside a wall:** the point a raid aims for is moved to the nearest spot it can stand on and reach. Before,
+  it could land in a wall or a sealed room, and the raid thought it had no way in on foot.
+- **Sieges can end in an attack.** A siege that turned into an assault could be turned into a new siege again and
+  again. It now attacks or holds at range.
+- **Combat Extended 1.7:** the fire-mode choice for raiders works again (CE moved the part it hooks), rounds lobbed
+  over walls are taken from the magazine through CE's own call, and the log says at start-up how many of the CE
+  features the mod relies on were found ("CE bindings: N/M resolved") and names any that are missing.
+- **Why did the raid leave?** The log gets one line per raid that turns for home, with the reason and the numbers
+  behind it (mode, phase, force ratio, casualties, time since the plan). If the planner fails for a raid and the game
+  takes over, the log says so once for that raid.
+- Finished raids are forgotten instead of being kept until you quit (memory, and a little speed in long sessions).
+- A small cost on every AI decision of every pawn is gone while the built-in profiler is off.
+- The two crew-served weapon settings (heaviest gun, how long H-hour waits for the guns) are saved now; they reset on
+  every start.
+- The start-up message for skipped patches says what it means: the part of another mod it hooks was not found.
+
 ## 1.10.0 (2026-10-31): HSK Tactical AI 0.4.0
 
 **HSK Tactical AI 0.4.0** (test release): feedback from the HSK dev team on dependencies, performance and the settings.

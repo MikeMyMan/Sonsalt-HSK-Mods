@@ -28,8 +28,8 @@ namespace HSKTacticalAI
         // performance (Lab: a plunder search up to 24 ms on a big colony): the burnable and wreckable things are listed
         // once per map every 250 ticks (stats such as flammability and market value are the expensive part), and each
         // plunderer picks from the lists
-        private class Targets { public int tick = -9999; public List<Thing> burn = new List<Thing>(); public List<(Building b, float value)> wreck = new List<(Building, float)>(); }
-        private static readonly Dictionary<Map, Targets> targets = new Dictionary<Map, Targets>();
+        internal class Targets { public int tick = -9999; public List<Thing> burn = new List<Thing>(); public List<(Building b, float value)> wreck = new List<(Building, float)>(); }
+        internal static readonly Dictionary<Map, Targets> targets = new Dictionary<Map, Targets>();
 
         // performance (pf6: approach.plunder up to 21 ms): flammability once per def and stuff, not a stat per building per rebuild
         private static readonly Dictionary<(ThingDef, ThingDef), bool> flammable = new Dictionary<(ThingDef, ThingDef), bool>();
@@ -80,12 +80,14 @@ namespace HSKTacticalAI
             return tm != null && tm.CompletedCycles > 0 && tm.FireAt(c) > TacticalAIMod.Settings.safeFire;
         }
 
-        public static Job KillJob(Pawn p, IntVec3 anchor, float radius)
+        /// <summary>Kill the nearest of the colony's animals in reach and out of its fire - or, with `which`, the nearest of
+        /// the colony's pawns it picks (Momentum: colonists who are no part of the defence).</summary>
+        public static Job KillJob(Pawn p, IntVec3 anchor, float radius, System.Func<Pawn, bool> which = null)
         {
             Map map = p.Map;
             // nearest first, reachability only until one passes
             Pawn best = map.mapPawns.SpawnedPawnsInFaction(Faction.OfPlayer)
-                .Where(a => a.RaceProps.Animal && !a.Dead && !a.Downed && a.Position.DistanceTo(anchor) <= radius && !Exposed(map, a.Position))
+                .Where(a => !a.Dead && (which != null ? which(a) : a.RaceProps.Animal && !a.Downed) && a.Position.DistanceTo(anchor) <= radius && !Exposed(map, a.Position))
                 .OrderBy(a => a.Position.DistanceToSquared(p.Position))
                 .FirstOrDefault(a => p.CanReach(a, PathEndMode.Touch, Danger.Deadly));
             if (best == null) return null;
@@ -116,9 +118,35 @@ namespace HSKTacticalAI
             return j;
         }
 
+        public static int LootHeldBack, LootCapped;
+
+        /// <summary>
+        /// Carrying loot off is leaving the map for good (the vanilla Steal job). 0.5.0: nobody does while the fight is
+        /// undecided - only once the raid is winning (a defender down, and the defenders' share down at least the raid's
+        /// own; or no defender left) - and over the whole raid at most plunderLooterLifetimeShare (15 %) of those who came
+        /// ever do. Up to 0.4.1 a third of the raid could be carrying at any one time, a sixth from the first minute, and
+        /// the next third qualified as they left.
+        /// </summary>
+        public static bool MayLoot(Pawn p, AssaultPlan plan)
+        {
+            var s = TacticalAIMod.Settings;
+            if (plan == null) return true;
+            if (plan.looters.Contains(p)) return true;   // he is one of them already (a second trip never happens: he is gone)
+            if (plan.looters.Count >= Mathf.Max(1, Mathf.FloorToInt(plan.startCount * s.plunderLooterLifetimeShare))) { LootCapped++; return false; }
+            // a raid pressing on in its assault is winning by definition (Momentum): the rule below is not asked again
+            if (plan.phase == PlanPhase.Assault && Momentum.High(plan)) return true;
+            if (s.lootOnlyWhenWinning && (plan.phase == PlanPhase.Approach || plan.phase == PlanPhase.Assault))
+            {
+                var lord = p.GetLord();
+                if (lord == null || !AssaultPlanner.Winning(lord, plan, needProgress: true)) { LootHeldBack++; return false; }
+            }
+            return true;
+        }
+
         public static Job LootJob(Pawn p, AssaultPlan plan, int maxLooters, IntVec3 anchor, float radius)
         {
             Map map = p.Map;
+            if (!MayLoot(p, plan)) return null;
             int looting = map.mapPawns.SpawnedPawnsInFaction(p.Faction).Count(o => o.CurJobDef == JobDefOf.Steal && plan.members.Contains(o));
             if (looting >= maxLooters) return null;
             if (!RCellFinder.TryFindBestExitSpot(p, out IntVec3 exit)) return null;
@@ -128,6 +156,7 @@ namespace HSKTacticalAI
             j.targetB = exit;
             j.count = Mathf.Max(1, Mathf.Min(item.stackCount, (int)(p.GetStatValue(StatDefOf.CarryingCapacity) / Mathf.Max(0.001f, item.def.VolumePerUnit))));
             LootJobs++;
+            plan.looters.Add(p);
             LootValue += item.MarketValue * j.count;
             return j;
         }
@@ -178,6 +207,13 @@ namespace HSKTacticalAI
             var order = new List<Task> { first };
             foreach (Task t in new[] { Task.Kill, Task.Loot, Task.Wreck, Task.Burn })
                 if (t != first) order.Add(t);
+            // pressing on (Momentum): livestock, then the valuable buildings and fires, loot last - carrying loot off is
+            // leaving, and the raid is not done here
+            if (plan.phase == PlanPhase.Assault && Momentum.High(plan))
+            {
+                bool wreckFirst = first != Task.Burn;
+                order = new List<Task> { Task.Kill, wreckFirst ? Task.Wreck : Task.Burn, wreckFirst ? Task.Burn : Task.Wreck, Task.Loot };
+            }
             foreach (var t in order)
             {
                 if (t == Task.Loot && plan.intent == RaidIntent.Punitive) continue;   // revenge takes nothing
@@ -188,6 +224,39 @@ namespace HSKTacticalAI
                 if (j != null) { plan.lastPlunderJobTick = Find.TickManager.TicksGame; return j; }
             }
             return null;
+        }
+
+        /// <summary>
+        /// Planner tick, every 60 ticks during the assault (0.4.1): nothing left to take and the defenders stay holed up - leave
+        /// with what we have (cp3 killbox: nothing to plunder at all left the raid waiting out the whole run - idle counts
+        /// from the start). One clock for the raid: any member's plunder job, shot fired, or damage taken or dealt (a turret
+        /// hitting a raider counts) starts it again, and some raider must still be finding nothing to take.
+        /// </summary>
+        public static bool IdleWithdraw(Map map, Lord lord, AssaultPlan plan, List<Pawn> alive, int now)
+        {
+            var s = TacticalAIMod.Settings;
+            if (!s.plunder || plan.plunderStartTick < 0 || plan.intent == RaidIntent.Punitive || alive.Count == 0) return false;
+            if (now - plan.plunderIdleSeenTick > 600) return false;   // nobody idle lately: the raid is busy
+            int lastActive = Mathf.Max(Mathf.Max(plan.lastPlunderJobTick, plan.plunderStartTick), Mathf.Max(plan.lastShotTick, plan.lastHarmTick));
+            if (now - lastActive <= s.plunderIdleWithdrawTicks) return false;
+            if (Momentum.HoldsIdleExit(map, plan)) return false;   // pressing on: not while a colonist still stands (0.5.0)
+            string why = plan.lastPlunderJobTick >= 0 ? "plundered, defenders holed up" : "nothing to take, defenders holed up";
+            if (!Competence.PlannedWithdrawal(plan)) { AssaultPlanner.ExitMap(lord, plan, why, WithdrawCause.PlunderSatisfied); return true; }
+            Withdrawal.Begin(map, lord, plan, alive, why, WithdrawCause.PlunderSatisfied);
+            Withdrawals++;
+            lord.CurLordToil?.UpdateAllDuties();
+            return true;
+        }
+
+        /// <summary>A member of a planned raid was hit, or hit somebody (0.4.1): the raid is in a fight, not idle.</summary>
+        public static void NoteFight(Pawn victim, DamageInfo dinfo)
+        {
+            if (victim == null || AssaultPlanner.Plans.Count == 0) return;
+            AssaultPlan plan = AssaultPlanner.PlanOf(victim);
+            // Momentum: a member hit or suppressed by somebody not of the raid - the raid is meeting resistance
+            if (plan != null && !(dinfo.Instigator is Pawn own && own.Faction == victim.Faction)) plan.lastTakenFireTick = Find.TickManager.TicksGame;
+            if (plan == null && dinfo.Instigator is Pawn by && by != victim) plan = AssaultPlanner.PlanOf(by);
+            if (plan != null) plan.lastHarmTick = Find.TickManager.TicksGame;
         }
 
         public static Job WreckJob(Pawn p, IntVec3 anchor, float radius)
@@ -252,41 +321,55 @@ namespace HSKTacticalAI
             var s = TacticalAIMod.Settings;
             AssaultPlan plan = AssaultPlanner.PlanOf(pawn);
             if (!s.plunder || plan == null || plan.phase != PlanPhase.Assault) return null;
-            if (plan.intent == RaidIntent.Slaving) return null;   // after people, not goods: no looting, no burning
+            bool press = Momentum.High(plan);   // little or no resistance: targets of opportunity (0.5.0)
+            if (plan.intent == RaidIntent.Slaving && !press) return null;   // after people, not goods: no looting, no burning
             if (ShieldWall.IsBearer(plan, pawn) || ShieldWall.BearerOf(plan, pawn) != null) return null;
             if (plan.funnelHoldOf.ContainsKey(pawn)) return null;   // watching a funnel mouth
-            Pawn enemy = ShieldWall.NearestEnemy(pawn, 80f);
+            Pawn enemy = ShieldWall.NearestEnemy(pawn, press ? 250f : 80f);
             Verb verb = pawn.equipment?.PrimaryEq?.PrimaryVerb;
             if (enemy != null && verb != null && !verb.IsMeleeAttack && enemy.Position.DistanceTo(pawn.Position) <= verb.verbProps.range && verb.CanHitTarget(enemy))
                 return null;   // a shot: fight
-            // a dull command doesn't hold back from the funnel: it chases (vanilla-like)
+            // a dull command doesn't hold back from the funnel: it chases (vanilla-like). A sharp one holds back only while
+            // the hold at that funnel's mouth runs (0.5.0: for as long as the funnel existed, so nobody ever went in)
             bool chase = enemy != null && enemy.Position.DistanceTo(pawn.Position) <= s.plunderChaseDist
-                         && pawn.CanReach(enemy, PathEndMode.Touch, Danger.Deadly) && (!Competence.Knows(plan, Doctrine.FunnelCaution) || Funnels.FunnelTo(pawn, enemy) == null);
+                         && pawn.CanReach(enemy, PathEndMode.Touch, Danger.Deadly)
+                         && (!s.funnelCaution || !Competence.Knows(plan, Doctrine.FunnelCaution) || !Funnels.HoldRunning(plan, Funnels.FunnelTo(pawn, enemy), Find.TickManager.TicksGame));
             if (chase) return null;
 
             int now = Find.TickManager.TicksGame;
-            if (plan.plunderStartTick < 0) plan.plunderStartTick = now;
+            if (plan.plunderStartTick < 0 && plan.intent != RaidIntent.Slaving) plan.plunderStartTick = now;   // slavers have no plunder clock
+            if (press)
+            {
+                // 1) people and animals in reach, out of fire: captives, colonists who are no part of the defence, livestock
+                Job oj = Momentum.PeopleJob(pawn, plan);
+                if (oj != null) return oj;
+                // 2) the defenders holed up. One he can reach: after him, at any distance - the nodes below (range keeping,
+                //    grenades, advance, nearest hostile) take him there - but not through a funnel that is held or under
+                //    fire. One he cannot reach: the door of his room.
+                if (enemy != null)
+                {
+                    if (pawn.CanReach(enemy, PathEndMode.Touch, Danger.Deadly))
+                    {
+                        if (!Momentum.HotWay(pawn, plan, enemy, now)) { Momentum.Chases++; return null; }
+                    }
+                    else
+                    {
+                        Job dj = Momentum.DoorJob(pawn, plan, enemy);
+                        if (dj != null) return dj;
+                    }
+                }
+                if (plan.intent == RaidIntent.Slaving) return null;   // slavers press on for people, still not for goods
+                // 3) buildings and fires, 4) loot: the plunder below, in that order while pressing on
+            }
             int alive = plan.members.Count(m => m.Spawned && !m.Dead && !m.Downed);
             Job pj = Plunder.TryPlunder(pawn, plan, pawn.Position, 45f, Mathf.Max(1, Mathf.FloorToInt(alive * s.plunderLooterShare)));
             if (pj != null) return pj;
-            // nothing left to take and the defenders stay holed up: leave with what we have
-            // (cp3 killbox: nothing to plunder at all left the raid waiting out the whole run - idle counts from the start)
-            int lastActive = Mathf.Max(plan.lastPlunderJobTick, plan.plunderStartTick);
-            if (now - lastActive > s.plunderIdleWithdrawTicks && plan.intent != RaidIntent.Punitive)
-            {
-                Lord lord = pawn.GetLord();
-                var live = lord?.ownedPawns.Where(x => x.Spawned && !x.Downed).ToList();
-                if (lord != null && live.Count > 0 && !Competence.PlannedWithdrawal(plan)) { AssaultPlanner.ExitMap(lord, plan); return null; }
-                if (lord != null && live.Count > 0)
-                {
-                    Withdrawal.Begin(pawn.Map, lord, plan, live, plan.lastPlunderJobTick >= 0 ? "plundered, defenders holed up" : "nothing to take, defenders holed up");
-                    Plunder.Withdrawals++;
-                    lord.CurLordToil?.UpdateAllDuties();
-                    return null;
-                }
-            }
-            // idle: take cover, out of fire, and wait for the defenders to come out
-            return JobMaker.MakeJob(JobDefOf.Wait_Combat, 90, true);
+            // nothing to take for this raider (0.4.1): he reports it and goes on down his duty (keep range, fight, advance, go for
+            // the nearest hostile). He used to get a wait job here, so nothing after this node ever ran for him, and his own
+            // clock sent the whole raid home after plunderIdleWithdrawTicks, mid-fight or not. Whether the raid leaves is the
+            // planner's call, once per raid (Plunder.IdleWithdraw).
+            plan.plunderIdleSeenTick = now;
+            return null;
         }
     }
 }

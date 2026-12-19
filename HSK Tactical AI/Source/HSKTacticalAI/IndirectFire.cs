@@ -26,8 +26,8 @@ namespace HSKTacticalAI
     public static class IndirectFire
     {
         public static int Lobs, Reloads, NoTarget;
-        private static readonly Dictionary<Pawn, int> nextLob = new Dictionary<Pawn, int>();
-        private static readonly List<(IntVec3 c, int tick)> impacts = new List<(IntVec3, int)>();
+        internal static readonly Dictionary<Pawn, int> nextLob = new Dictionary<Pawn, int>();
+        internal static readonly List<(IntVec3 c, int tick)> impacts = new List<(IntVec3, int)>();
         public static ThingDef LobbedDef => DefDatabase<ThingDef>.GetNamedSilentFail("HSKTAI_LobbedRound");
 
         public static bool Knows(Pawn p, AssaultPlan plan) =>
@@ -126,8 +126,8 @@ namespace HSKTacticalAI
             if (pp == null) return;
             dmgDef = pp.damageDef;
             radius = Mathf.Max(0.9f, pp.explosionRadius);
-            try { dmg = pp.GetDamageAmount((Thing)null); } catch { }
-            try { ap = pp.GetArmorPenetration((Thing)null); } catch { }
+            try { dmg = pp.GetDamageAmount((Thing)null); } catch (System.Exception caughtEx) { TaiLog.Caught("IndirectFire (projectile damage)", caughtEx); }
+            try { ap = pp.GetArmorPenetration((Thing)null); } catch (System.Exception caughtEx) { TaiLog.Caught("IndirectFire (projectile penetration)", caughtEx); }
         }
 
         public override void ExposeData()

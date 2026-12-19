@@ -40,7 +40,7 @@ namespace HSKTacticalAI
     public static class BreachKit
     {
         public static int ChargesPlanted, ChargesGiven, ToolsGiven;
-        private static readonly HashSet<int> equippedLords = new HashSet<int>();
+        internal static readonly HashSet<int> equippedLords = new HashSet<int>();
 
         public static void EquipOnce(Lord lord, bool force = false)
         {
@@ -100,8 +100,8 @@ namespace HSKTacticalAI
         }
 
         public static int GearCarriers;
-        private static readonly HashSet<int> meansChecked = new HashSet<int>();
-        private static readonly Dictionary<int, string> gearOf = new Dictionary<int, string>();   // lord -> what it brought (a re-made plan keeps the note)
+        internal static readonly HashSet<int> meansChecked = new HashSet<int>();
+        internal static readonly Dictionary<int, string> gearOf = new Dictionary<int, string>();   // lord -> what it brought (a re-made plan keeps the note)
 
         /// <summary>Anything of its own that opens a wall: a charge, a wall-breaking launcher round, thrown explosives, a breach or
         /// digging tool. A stone-age pickaxe or hammer alone is too slow to count (the raid still brings its kit; the tools
@@ -398,7 +398,7 @@ namespace HSKTacticalAI
         public static void Postfix(LordToil_AssaultColonyBreaching __instance)
         {
             try { BreachKit.EquipOnce(__instance.lord); }
-            catch (System.Exception e) { Log.ErrorOnce("[HSK Tactical AI] breach kit failed: " + e, 0x48534B32); }
+            catch (System.Exception e) { TaiLog.Caught("BreachKit (breach kit failed)", e, error: true); }
         }
     }
 

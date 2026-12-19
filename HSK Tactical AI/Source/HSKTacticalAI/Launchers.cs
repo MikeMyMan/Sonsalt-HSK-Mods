@@ -21,7 +21,7 @@ namespace HSKTacticalAI
     {
         public static int GasHeld, FunnelDoorShots;
         private static readonly Dictionary<ThingDef, bool> gasCache = new Dictionary<ThingDef, bool>();
-        private static readonly Dictionary<Pawn, int> lastOrder = new Dictionary<Pawn, int>();
+        internal static readonly Dictionary<Pawn, int> lastOrder = new Dictionary<Pawn, int>();
 
         /// <summary>A gas or other non-lethal area weapon by its own projectile (thrown grenades), not smoke.</summary>
         public static bool IsAreaGas(ThingDef d)
@@ -45,6 +45,9 @@ namespace HSKTacticalAI
             bool gasExt = false;
             if (proj.modExtensions != null)
                 foreach (var ext in proj.modExtensions) if (ext != null && ext.GetType().Name.Contains("Gas")) gasExt = true;
+            // a releaser spawned on impact that vents gas (HSK Chemical Warfare: Smoke damage, radius 0.9, then
+            // PalverZGasRework.GasReleaser with a GasReleaseExtension - looked like smoke before, 2026-12-17)
+            if (!gasExt && GasReleaser(pp.postExplosionSpawnSingleThingDef ?? pp.postExplosionSpawnThingDef)) gasExt = true;
             string dmg = pp.damageDef?.defName ?? "";
             bool smokeOnly = !gasExt && (pp.postExplosionGasType == GasType.BlindSmoke || (dmg == "Smoke" && pp.postExplosionGasType == null))
                              && !proj.defName.Contains("Tox") && !proj.defName.Contains("Gas");
@@ -53,6 +56,11 @@ namespace HSKTacticalAI
             gasCache[proj] = g;
             return g;
         }
+
+        /// <summary>A thing that vents gas once it lands: its class or one of its mod extensions is a gas one.</summary>
+        public static bool GasReleaser(ThingDef d) =>
+            d != null && ((d.thingClass?.Name.Contains("Gas") ?? false)
+                          || (d.modExtensions != null && d.modExtensions.Any(e => e != null && e.GetType().Name.Contains("Gas"))));
 
         private static bool ceResolved;
         private static System.Type ceVerbType;
@@ -71,7 +79,7 @@ namespace HSKTacticalAI
             {
                 if (ceProjectile != null && ceVerbType.IsInstanceOfType(v)) return ceProjectile.GetValue(v) as ThingDef;
             }
-            catch { }
+            catch (System.Exception caughtEx) { TaiLog.Caught("Launchers.Projectile (CE verb projectile)", caughtEx); }
             return v.GetProjectile();
         }
 
@@ -102,7 +110,7 @@ namespace HSKTacticalAI
         private static System.Type ammoUserType;
         private static System.Reflection.PropertyInfo pCurrentAmmo, pSelectedAmmo, pProps;
         private static System.Reflection.FieldInfo fAmmoSet, fAmmoTypes, fLinkAmmo, fLinkProj;
-        private static System.Reflection.MethodInfo mUnload, mMakeReload, mReduce;
+        private static System.Reflection.MethodInfo mUnload, mMakeReload, mReduce, mShotFired;
         private static System.Reflection.PropertyInfo pCurMag;
         public static int AmmoSwitches;
 
@@ -118,6 +126,7 @@ namespace HSKTacticalAI
             mUnload = AccessTools.Method(ammoUserType, "TryUnload", new[] { typeof(bool) });
             mMakeReload = AccessTools.Method(ammoUserType, "TryMakeReloadJob");
             mReduce = AccessTools.Method(ammoUserType, "TryReduceAmmoCount");
+            mShotFired = AccessTools.Method(ammoUserType, "Notify_ShotFired", new[] { typeof(int) });   // CE 1.7: no TryReduceAmmoCount
             pCurMag = AccessTools.Property(ammoUserType, "CurMagCount");
             fAmmoSet = AccessTools.Field(AccessTools.TypeByName("CombatExtended.CompProperties_AmmoUser"), "ammoSet");
             fAmmoTypes = AccessTools.Field(AccessTools.TypeByName("CombatExtended.AmmoSetDef"), "ammoTypes");
@@ -144,7 +153,7 @@ namespace HSKTacticalAI
                 if (set == null || !(fAmmoTypes?.GetValue(set) is System.Collections.IEnumerable links)) return list;
                 foreach (object l in links) list.Add((fLinkAmmo.GetValue(l) as ThingDef, fLinkProj.GetValue(l) as ThingDef));
             }
-            catch { }
+            catch (System.Exception caughtEx) { TaiLog.Caught("Launchers.AmmoLinks (CE ammo set)", caughtEx); }
             return list;
         }
 
@@ -155,7 +164,7 @@ namespace HSKTacticalAI
             var pp = proj?.projectile;
             if (pp?.damageDef == null || IsGasProjectile(proj) || !pp.damageDef.harmsHealth) return false;
             int dmg = 0;
-            try { dmg = pp.GetDamageAmount((Thing)null); } catch { }
+            try { dmg = pp.GetDamageAmount((Thing)null); } catch (System.Exception caughtEx) { TaiLog.Caught("Launchers (projectile damage)", caughtEx); }
             return dmg >= 40;
         }
 
@@ -178,7 +187,7 @@ namespace HSKTacticalAI
             if (v == null) return false;
             ThingComp comp = AmmoUser(v.EquipmentSource);
             ThingDef cur = null;
-            if (comp != null) try { cur = pCurrentAmmo.GetValue(comp) as ThingDef; } catch { }
+            if (comp != null) try { cur = pCurrentAmmo.GetValue(comp) as ThingDef; } catch (System.Exception caughtEx) { TaiLog.Caught("Launchers (CE current ammo)", caughtEx); }
             if (comp == null || cur == null) return BreachRound(CurrentProjectile(v));   // no CE ammo: the gun's own projectile
             foreach (var l in AmmoLinks(comp)) if (l.ammo == cur) return BreachRound(l.proj);
             return BreachRound(CurrentProjectile(v));
@@ -215,7 +224,7 @@ namespace HSKTacticalAI
         /// round of the same ammo set (no extra gear, same budget); a quarter stays gas for an enclosed room. Once per pawn.
         /// </summary>
         public static int GasRoundsSwapped;
-        private static readonly HashSet<Pawn> swapped = new HashSet<Pawn>();
+        internal static readonly HashSet<Pawn> swapped = new HashSet<Pawn>();
 
         public static void SwapGasAmmo(List<Pawn> pawns)
         {
@@ -271,7 +280,7 @@ namespace HSKTacticalAI
                     }
                     return first;
                 }
-                catch { return null; }
+                catch (System.Exception caughtEx) { TaiLog.Caught("Launchers.BreachAmmo (CE ammo set)", caughtEx); return null; }
             }
             return null;
         }
@@ -281,7 +290,7 @@ namespace HSKTacticalAI
         {
             ThingComp comp = AmmoUser(v?.EquipmentSource);
             if (comp == null || pCurMag == null) return -1;
-            try { return (int)pCurMag.GetValue(comp); } catch { return -1; }
+            try { return (int)pCurMag.GetValue(comp); } catch (System.Exception caughtEx) { TaiLog.Caught("Launchers.MagCount (CE magazine)", caughtEx); return -1; }
         }
 
         /// <summary>Take one round from the magazine (CE); true without CE ammo.</summary>
@@ -292,9 +301,12 @@ namespace HSKTacticalAI
             try
             {
                 if (mReduce != null) { var ps = mReduce.GetParameters(); object r = mReduce.Invoke(comp, ps.Length == 0 ? null : new object[] { 1 }); return !(r is bool b) || b; }
+                // CE 1.7 (0.4.1): Notify_ShotFired takes the round out of the magazine, as a shot does (it logs an error on an
+                // empty magazine, so that is checked first)
+                if (mShotFired != null && pCurMag != null) { int n = (int)pCurMag.GetValue(comp); if (n <= 0) return false; mShotFired.Invoke(comp, new object[] { 1 }); return true; }
                 if (pCurMag != null && pCurMag.CanWrite) { int n = (int)pCurMag.GetValue(comp); if (n <= 0) return false; pCurMag.SetValue(comp, n - 1); return true; }
             }
-            catch { }
+            catch (System.Exception caughtEx) { TaiLog.Caught("Launchers.ConsumeRound (CE magazine)", caughtEx); }
             return false;
         }
 
@@ -302,7 +314,7 @@ namespace HSKTacticalAI
         public static Job ReloadJob(Verb v)
         {
             ThingComp comp = AmmoUser(v?.EquipmentSource);
-            try { return comp != null ? mMakeReload?.Invoke(comp, null) as Job : null; } catch { return null; }
+            try { return comp != null ? mMakeReload?.Invoke(comp, null) as Job : null; } catch (System.Exception caughtEx) { TaiLog.Caught("Launchers.ReloadJob (CE reload job)", caughtEx); return null; }
         }
 
         /// <summary>Still able to breach: ready with a breaching round, or carrying one to reload.</summary>
@@ -327,6 +339,102 @@ namespace HSKTacticalAI
             return ammo != null ? SwitchJob(comp, ammo) : null;
         }
 
+        // ---------------- turret guns' ammo (MortarAmmo) ----------------
+
+        private static ThingComp TurretAmmoUser(Building_Turret t) => AmmoUser(t?.AttackVerb?.EquipmentSource);
+
+        /// <summary>(ammo, projectile) pairs of a turret's gun (CE); empty without CE ammo.</summary>
+        public static List<(ThingDef ammo, ThingDef proj)> GunAmmoLinks(Building_Turret t)
+        {
+            ThingComp c = TurretAmmoUser(t);
+            return c != null ? AmmoLinks(c) : new List<(ThingDef, ThingDef)>();
+        }
+
+        /// <summary>(ammo, projectile) pairs of a turret gun def's ammo set (CE CompProperties_AmmoUser).</summary>
+        public static List<(ThingDef ammo, ThingDef proj)> GunDefAmmoLinks(ThingDef gunDef)
+        {
+            var list = new List<(ThingDef, ThingDef)>();
+            ResolveAmmo();
+            if (gunDef?.comps == null || fAmmoTypes == null) return list;
+            foreach (var cp in gunDef.comps)
+            {
+                if (cp.GetType().Name != "CompProperties_AmmoUser") continue;
+                try
+                {
+                    object set = fAmmoSet.GetValue(cp);
+                    if (set == null || !(fAmmoTypes.GetValue(set) is System.Collections.IEnumerable links)) return list;
+                    foreach (object l in links) list.Add((fLinkAmmo.GetValue(l) as ThingDef, fLinkProj.GetValue(l) as ThingDef));
+                }
+                catch (System.Exception caughtEx) { TaiLog.Caught("Launchers.GunDefAmmoLinks (CE ammo set)", caughtEx); }
+            }
+            return list;
+        }
+
+        public static ThingDef SelectedAmmo(Building_Turret t)
+        {
+            ThingComp c = TurretAmmoUser(t);
+            try { return c != null ? pSelectedAmmo.GetValue(c) as ThingDef : null; } catch (System.Exception caughtEx) { TaiLog.Caught("Launchers.SelectedAmmo", caughtEx); return null; }
+        }
+
+        public static void SetSelectedAmmo(Building_Turret t, ThingDef ammo)
+        {
+            ThingComp c = TurretAmmoUser(t);
+            try { if (c != null) pSelectedAmmo.SetValue(c, ammo); } catch (System.Exception caughtEx) { TaiLog.Caught("Launchers.SetSelectedAmmo", caughtEx); }
+        }
+
+        // ---------------- smoke / EMP rounds against turrets (Martin 2026-12-18) ----------------
+
+        public static bool IsSmokeRound(ThingDef proj)
+        {
+            var pp = proj?.projectile;
+            return pp != null && (pp.damageDef?.defName == "Smoke" || pp.postExplosionGasType == GasType.BlindSmoke);
+        }
+
+        public static bool IsEmpRound(ThingDef proj) => proj?.projectile?.damageDef == DamageDefOf.EMP;
+
+        /// <summary>A reusable launcher (not one-use) whose CE ammo set has a round of this kind (smoke, EMP).</summary>
+        public static bool TakesRound(Pawn p, System.Func<ThingDef, bool> kind, out Verb v)
+        {
+            v = p.equipment?.PrimaryEq?.PrimaryVerb;
+            if (v == null || v.IsMeleeAttack || (v.verbProps.verbClass?.Name.Contains("OneUse") ?? false)) return false;
+            ThingComp comp = AmmoUser(v.EquipmentSource);
+            return comp != null && AmmoLinks(comp).Any(l => l.ammo != null && kind(l.proj));
+        }
+
+        /// <summary>Loaded with a round of this kind (CE current ammo).</summary>
+        public static bool LoadedWith(Verb v, System.Func<ThingDef, bool> kind)
+        {
+            ThingComp comp = AmmoUser(v?.EquipmentSource);
+            if (comp == null) return false;
+            ThingDef cur = null;
+            try { cur = pCurrentAmmo.GetValue(comp) as ThingDef; } catch (System.Exception caughtEx) { TaiLog.Caught("Launchers.LoadedWith", caughtEx); }
+            return cur != null && LoadedRounds(v) > 0 && AmmoLinks(comp).Any(l => l.ammo == cur && kind(l.proj));
+        }
+
+        /// <summary>Carries rounds of this kind for the gun.</summary>
+        public static bool Carries(Pawn p, Verb v, System.Func<ThingDef, bool> kind) => CarriedRound(p, AmmoUser(v?.EquipmentSource), kind) != null;
+
+        /// <summary>Switch to a carried round of this kind: CE's reload job (null if none carried).</summary>
+        public static Job SwitchTo(Pawn p, Verb v, System.Func<ThingDef, bool> kind)
+        {
+            ThingComp comp = AmmoUser(v?.EquipmentSource);
+            ThingDef ammo = CarriedRound(p, comp, kind);
+            return ammo != null ? SwitchJob(comp, ammo) : null;
+        }
+
+        /// <summary>Kit: n rounds of this kind of the gun's own ammo set into the raider's pack. Returns the rounds given.</summary>
+        public static int GiveRounds(Pawn p, Verb v, System.Func<ThingDef, bool> kind, int n)
+        {
+            ThingComp comp = AmmoUser(v?.EquipmentSource);
+            if (comp == null || n <= 0 || p.inventory?.innerContainer == null) return 0;
+            ThingDef ammo = AmmoLinks(comp).Where(l => l.ammo != null && kind(l.proj)).Select(l => l.ammo).FirstOrDefault();
+            if (ammo == null) return 0;
+            Thing t = ThingMaker.MakeThing(ammo);
+            t.stackCount = Mathf.Min(n, ammo.stackLimit);
+            int given = t.stackCount;
+            return p.inventory.innerContainer.TryAdd(t) ? given : 0;
+        }
+
         private static Job SwitchJob(ThingComp comp, ThingDef ammo)
         {
             try
@@ -337,7 +445,7 @@ namespace HSKTacticalAI
                 if (j != null) AmmoSwitches++;
                 return j;
             }
-            catch { return null; }
+            catch (System.Exception caughtEx) { TaiLog.Caught("Launchers.SwitchAmmo (CE ammo switch)", caughtEx); return null; }
         }
 
         /// <summary>

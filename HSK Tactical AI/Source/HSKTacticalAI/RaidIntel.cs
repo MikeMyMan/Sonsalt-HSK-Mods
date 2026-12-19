@@ -27,8 +27,8 @@ namespace HSKTacticalAI
     {
         public static int Escalated, Letters, Informants, IntentsRolled;
         public static string LastLetterLine = "";
-        private static readonly Dictionary<int, (RaidIntent intent, int tick)> pending = new Dictionary<int, (RaidIntent, int)>();
-        private static readonly HashSet<IncidentParms> scaled = new HashSet<IncidentParms>();
+        internal static readonly Dictionary<int, (RaidIntent intent, int tick)> pending = new Dictionary<int, (RaidIntent, int)>();
+        internal static readonly HashSet<IncidentParms> scaled = new HashSet<IncidentParms>();
 
         private static bool Applies(IncidentParms parms) =>
             parms?.faction != null && parms.target is Map map && map.IsPlayerHome && parms.faction.HostileTo(Faction.OfPlayer)
@@ -83,9 +83,15 @@ namespace HSKTacticalAI
 
         public static RaidIntent PeekIntent(Faction f) => f != null && pending.TryGetValue(f.loadID, out var p) ? p.intent : RaidIntent.Plunder;
 
-        private static readonly Dictionary<int, RaidIntent> byLord = new Dictionary<int, RaidIntent>();
-        private static readonly Dictionary<int, int> noDefendersSince = new Dictionary<int, int>();
+        internal static readonly Dictionary<int, RaidIntent> byLord = new Dictionary<int, RaidIntent>();
+        internal static readonly Dictionary<int, int> noDefendersSince = new Dictionary<int, int>();
         public static int Captives, PunitiveExits, KidnapJobs, PunitiveTransitionsRemoved, SlavingTransitionsRemoved, KidnapNoExit, KidnapNoVictim, KidnapInFire;
+
+        /// <summary>A raid planned again after a load keeps the intent it was saved with (0.4.1).</summary>
+        public static void Resume(Verse.AI.Group.Lord lord, RaidIntent intent)
+        {
+            if (lord != null) byLord[lord.loadID] = intent;
+        }
 
         /// <summary>The raid's intent, the same on every re-plan of the same lord.</summary>
         public static RaidIntent IntentFor(Verse.AI.Group.Lord lord)
@@ -122,20 +128,33 @@ namespace HSKTacticalAI
         }
 
         /// <summary>
-        /// Every 60 ticks per planned raid: a slaving raid leaves once it has a captive; a punitive raid leaves only when no
-        /// defender has stood for 40 s, or after a day.
+        /// Every 60 ticks per planned raid: a slaving raid leaves once it has its captives (0.5.0: one per eight raiders, not
+        /// the first one); a punitive raid leaves only when no defender has stood for 40 s, or after a day.
         /// </summary>
         public static void Tick(Map map, Verse.AI.Group.Lord lord, AssaultPlan plan, List<Pawn> alive, int now)
         {
             if (plan.phase != PlanPhase.Approach && plan.phase != PlanPhase.Assault) return;
-            if (plan.intent == RaidIntent.Slaving && !plan.captiveTaken
-                && alive.Any(p => p.carryTracker?.CarriedThing is Pawn c && c.Faction == Faction.OfPlayer))
+            if (plan.intent == RaidIntent.Slaving && !plan.captiveTaken)
             {
+                // 0.5.0: slavers stay for max(1, startCount / slavingCaptiveDivisor) captives - one per eight who came - not
+                // for the first one. With at least one in hand and no other taken for slavingCaptiveWaitTicks they settle
+                // for what they have.
+                var s = TacticalAIMod.Settings;
+                foreach (Pawn p in alive)
+                    if (p.carryTracker?.CarriedThing is Pawn c && c.Faction == Faction.OfPlayer && plan.captives.Add(c)) { Captives++; plan.lastCaptiveTick = now; }
+                int want = Mathf.Max(1, plan.startCount / Mathf.Max(1, s.slavingCaptiveDivisor));
+                // pressing on (Momentum): nobody stops them - they stay for pressOnCaptiveFactor (2) x as many, and do not
+                // settle for fewer while it lasts
+                bool press = Momentum.High(plan);
+                if (press) want = Mathf.Max(want, Mathf.CeilToInt(want * s.pressOnCaptiveFactor));
+                bool enough = plan.captives.Count >= want;
+                bool settle = !press && plan.captives.Count > 0 && now - plan.lastCaptiveTick > s.slavingCaptiveWaitTicks;
+                if (press && !enough && plan.captives.Count > 0) Momentum.HeldExits++;
+                if (!enough && !settle) return;
                 plan.captiveTaken = true;
-                Captives++;
-                plan.hHourReason = "slaving: captive taken";
-                if (Competence.PlannedWithdrawal(plan)) Withdrawal.Begin(map, lord, plan, alive, "got a captive");
-                else AssaultPlanner.ExitMap(lord, plan);
+                plan.hHourReason = "slaving: " + plan.captives.Count + " of " + want + " captives taken";
+                if (Competence.PlannedWithdrawal(plan)) Withdrawal.Begin(map, lord, plan, alive, "got " + plan.captives.Count + " captive(s)", WithdrawCause.SlavingDone);
+                else AssaultPlanner.ExitMap(lord, plan, "got " + plan.captives.Count + " captive(s)", WithdrawCause.SlavingDone);
                 lord.CurLordToil?.UpdateAllDuties();
                 return;
             }
@@ -149,7 +168,7 @@ namespace HSKTacticalAI
                 {
                     PunitiveExits++;
                     plan.hHourReason = done ? "punitive: nobody left standing" : "punitive: a day has passed";
-                    AssaultPlanner.ExitMap(lord, plan);
+                    AssaultPlanner.ExitMap(lord, plan, done ? "punitive raid done: no defender left standing" : "punitive raid: a day has passed", WithdrawCause.GoalComplete);
                 }
             }
         }
@@ -236,7 +255,8 @@ namespace HSKTacticalAI
         public static void Postfix(IncidentParms parms)
         {
             try { RaidIntel.BeforeGenerate(parms); RaidArrival.Choose(parms); }
-            catch (Exception e) { Log.ErrorOnce("[HSK Tactical AI] raid escalation / arrival failed: " + e.Message, 0x48534B44); }
+            catch (Exception e) { TaiLog.Caught("Patch_RaidEscalation (raid escalation / arrival choice)", e, error: true); }
+            if (TaiLog.Summary) TaiLog.NoteIncoming(parms);   // strategy, arrival mode and points for the raid's arrival line
         }
     }
 
@@ -251,7 +271,7 @@ namespace HSKTacticalAI
                 string line = RaidIntel.LetterLine(parms.faction);
                 if (!line.NullOrEmpty()) __result += "\n\n" + line;
             }
-            catch (Exception e) { Log.ErrorOnce("[HSK Tactical AI] raid letter line failed: " + e.Message, 0x48534B45); }
+            catch (Exception e) { TaiLog.Caught("Patch_RaidLetterWhy (raid letter line)", e, error: true); }
         }
     }
 
@@ -261,7 +281,7 @@ namespace HSKTacticalAI
         public static void Prefix(Pawn __instance)
         {
             try { RaidIntel.Informant(__instance); }
-            catch (Exception e) { Log.ErrorOnce("[HSK Tactical AI] informant failed: " + e.Message, 0x48534B46); }
+            catch (Exception e) { TaiLog.Caught("Patch_PrisonerInformant (informant)", e, error: true); }
         }
     }
 }

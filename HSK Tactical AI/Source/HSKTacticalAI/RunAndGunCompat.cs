@@ -55,7 +55,7 @@ namespace HSKTacticalAI
                         isEnabled.SetValue(comp, want);
                         if (want) Enabled++; else Disabled++;
                     }
-                    catch { }
+                    catch (System.Exception caughtEx) { TaiLog.Caught("RunAndGunCompat.Tick (isEnabled)", caughtEx); }
                 }
             }
         }
