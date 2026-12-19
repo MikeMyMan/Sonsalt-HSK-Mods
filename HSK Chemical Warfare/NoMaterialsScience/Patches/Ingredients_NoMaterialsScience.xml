@@ -1,0 +1,61 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Loaded only without Vile's Materials Science (LoadFolders.xml). Its chemicals are replaced by Hardcore SK's own of the same value: chlorine by sulfur, isopropyl alcohol by chemfuel, lye by twice the nitre. Where the stand-in is in the recipe already, the amounts are added up. Keep in step with tools/ChemicalWarfare/gen_defs.py. -->
+<Patch>
+  <Operation Class="PatchOperationReplace">
+    <xpath>Defs/ThingDef[defName="PGR_Canister_HerbicideGas"]/costList/Chlorine</xpath>
+    <value><Sulfur>3</Sulfur></value>
+  </Operation>
+  <Operation Class="PatchOperationReplace">
+    <xpath>Defs/ThingDef[defName="PGR_Canister_PesticideGas"]/costList/Sulfur</xpath>
+    <value><Sulfur>4</Sulfur></value>
+  </Operation>
+  <Operation Class="PatchOperationRemove">
+    <xpath>Defs/ThingDef[defName="PGR_Canister_PesticideGas"]/costList/Chlorine</xpath>
+  </Operation>
+  <Operation Class="PatchOperationReplace">
+    <xpath>Defs/ThingDef[defName="PGP_Canister_TearGas"]/costList/Sulfur</xpath>
+    <value><Sulfur>8</Sulfur></value>
+  </Operation>
+  <Operation Class="PatchOperationRemove">
+    <xpath>Defs/ThingDef[defName="PGP_Canister_TearGas"]/costList/Chlorine</xpath>
+  </Operation>
+  <Operation Class="PatchOperationReplace">
+    <xpath>Defs/ThingDef[defName="PGP_Canister_FearGas"]/costList/Chemfuel</xpath>
+    <value><Chemfuel>5</Chemfuel></value>
+  </Operation>
+  <Operation Class="PatchOperationRemove">
+    <xpath>Defs/ThingDef[defName="PGP_Canister_FearGas"]/costList/IsopropylAlcohol</xpath>
+  </Operation>
+  <Operation Class="PatchOperationReplace">
+    <xpath>Defs/ThingDef[defName="PGP_Canister_RageGas"]/costList/Chemfuel</xpath>
+    <value><Chemfuel>8</Chemfuel></value>
+  </Operation>
+  <Operation Class="PatchOperationRemove">
+    <xpath>Defs/ThingDef[defName="PGP_Canister_RageGas"]/costList/IsopropylAlcohol</xpath>
+  </Operation>
+  <Operation Class="PatchOperationReplace">
+    <xpath>Defs/ThingDef[defName="PGP_Canister_RageGas"]/costList/Lye</xpath>
+    <value><Nitre>12</Nitre></value>
+  </Operation>
+  <Operation Class="PatchOperationReplace">
+    <xpath>Defs/ThingDef[defName="PGP_Canister_AcidGas"]/costList/Sulfur</xpath>
+    <value><Sulfur>14</Sulfur></value>
+  </Operation>
+  <Operation Class="PatchOperationRemove">
+    <xpath>Defs/ThingDef[defName="PGP_Canister_AcidGas"]/costList/Chlorine</xpath>
+  </Operation>
+  <Operation Class="PatchOperationReplace">
+    <xpath>Defs/ThingDef[defName="PGP_Canister_SleepGas"]/costList/Chemfuel</xpath>
+    <value><Chemfuel>8</Chemfuel></value>
+  </Operation>
+  <Operation Class="PatchOperationRemove">
+    <xpath>Defs/ThingDef[defName="PGP_Canister_SleepGas"]/costList/IsopropylAlcohol</xpath>
+  </Operation>
+  <Operation Class="PatchOperationReplace">
+    <xpath>Defs/ThingDef[defName="PGP_Canister_AntibugGas"]/costList/Chemfuel</xpath>
+    <value><Chemfuel>11</Chemfuel></value>
+  </Operation>
+  <Operation Class="PatchOperationRemove">
+    <xpath>Defs/ThingDef[defName="PGP_Canister_AntibugGas"]/costList/IsopropylAlcohol</xpath>
+  </Operation>
+</Patch>

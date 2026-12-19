@@ -42,6 +42,8 @@ def color(c):
     return f"({c[0]:.2f}, {c[1]:.2f}, {c[2]:.2f})"
 
 
+# Without Materials Science or New 130mm Rocket Missiles, NoMaterialsScience/ and NoWhitePhosphorus/ put Hardcore SK
+# ingredients in their place (written by hand): change those two patches too when a canister's costs change here.
 # Ingredients that come from a DLC: MayRequire drops them from the cost list when that DLC is off.
 # The same for ingredients from other mods (0.2.1): a cost naming an item that doesn't exist stops the game from loading.
 MAY_REQUIRE = {"SignalChip": "Ludeon.RimWorld.Biotech", "PowerfocusChip": "Ludeon.RimWorld.Biotech",
