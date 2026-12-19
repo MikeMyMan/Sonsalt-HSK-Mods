@@ -133,6 +133,9 @@ namespace HSKTacticalAI
 
         public static Faction ForcedFaction;
         public static string ForcedPlace = "";
+        // the ambush map is made in a queued long event, after TryExecute has returned: the parms object tells the letter
+        private static IncidentParms revengeParms;
+        public static bool IsRevenge(IncidentParms parms) => parms != null && ReferenceEquals(parms, revengeParms);
 
         private static void Fire(Pending p)
         {
@@ -143,6 +146,7 @@ namespace HSKTacticalAI
             parms.points *= 1.25f;
             ForcedFaction = p.faction;
             ForcedPlace = p.placeLabel;
+            revengeParms = parms;
             try { if (def.Worker.TryExecute(parms)) Fired++; }
             finally { ForcedFaction = null; }
         }

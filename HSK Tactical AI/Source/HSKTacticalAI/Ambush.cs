@@ -550,26 +550,41 @@ namespace HSKTacticalAI
 
         public static bool Prefix(IncidentWorker_Ambush __instance, IncidentParms parms, List<Pawn> generatedEnemies, ref bool __result)
         {
+            Map map = null;
             try
             {
                 var s = TacticalAIMod.Settings;
                 if (s == null || !s.enabled || !s.ambushes || !(__instance is IncidentWorker_Ambush_EnemyFaction) || !(parms.target is Caravan caravan) || parms.faction == null
                     || generatedEnemies.NullOrEmpty() || !generatedEnemies.Any(p => p.RaceProps.Humanlike)) return true;
                 // the map and the caravan as vanilla makes them; the enemy group is taken off again and laid in ambush
-                Map map = CaravanIncidentUtility.SetupCaravanAttackMap(caravan, generatedEnemies, sendLetterIfRelatedPawns: false);
+                map = CaravanIncidentUtility.SetupCaravanAttackMap(caravan, generatedEnemies, sendLetterIfRelatedPawns: false);
                 foreach (Pawn p in generatedEnemies) if (p.Spawned) p.DeSpawn();
                 var mine = map.mapPawns.SpawnedPawnsInFaction(Faction.OfPlayer).ToList();
                 IntVec3 at = mine.Count > 0 ? new IntVec3((int)mine.Average(p => p.Position.x), 0, (int)mine.Average(p => p.Position.z)) : map.Center;
                 Ambush.Setup(map, generatedEnemies, parms.faction, at);
                 TaggedString label = __instance.def.letterLabel, text = __instance.def.letterText.Formatted(caravan.Name, parms.faction.def.pawnsPlural, parms.faction.NameColored).Resolve();
                 PawnRelationUtility.Notify_PawnsSeenByPlayer_Letter(generatedEnemies, ref label, ref text, "LetterRelatedPawnsGroupGeneric".Translate(Faction.OfPlayer.def.pawnsPlural), true, true);
-                string revenge = GameComponent_Revenge.ForcedFaction != null ? "\n\n" + "HSKTAI_RevengeLine".Translate(parms.faction.NameColored, GameComponent_Revenge.ForcedPlace) : "";
+                string revenge = GameComponent_Revenge.IsRevenge(parms) ? "\n\n" + "HSKTAI_RevengeLine".Translate(parms.faction.NameColored, GameComponent_Revenge.ForcedPlace) : "";
                 Find.LetterStack.ReceiveLetter(label, text + "\n\n" + "HSKTAI_AmbushTypeLine".Translate(Ambush.TypeLabel(Ambush.LastType)) + revenge, __instance.def.letterDef, new LookTargets(generatedEnemies), parms.faction);
                 Find.TickManager.Notify_GeneratedPotentiallyHostileMap();
                 __result = true;
                 return false;
             }
-            catch (Exception e) { TaiLog.Caught("Patch_AmbushExecute (vanilla ambush instead)", e); return true; }
+            catch (Exception e)
+            {
+                TaiLog.Caught("Patch_AmbushExecute (vanilla ambush instead)", e);
+                if (map == null) return true;
+                // the caravan is on the ambush map already: vanilla must not make a second one. Its plain attack instead
+                var loose = generatedEnemies.Where(p => !p.Dead && !p.Destroyed && p.GetLord() == null).ToList();
+                foreach (Pawn p in loose.Where(p => !p.Spawned))
+                {
+                    CellFinder.TryFindRandomEdgeCellWith(c => c.Standable(map), map, 0f, out IntVec3 edge);
+                    GenSpawn.Spawn(p, edge, map);
+                }
+                if (loose.Count > 0) LordMaker.MakeNewLord(parms.faction, new LordJob_AssaultColony(parms.faction, canKidnap: true, canTimeoutOrFlee: false), map, loose);
+                __result = true;
+                return false;
+            }
         }
     }
 }
