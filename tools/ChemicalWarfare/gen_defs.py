@@ -43,8 +43,12 @@ def color(c):
 
 
 # Ingredients that come from a DLC: MayRequire drops them from the cost list when that DLC is off.
+# The same for ingredients from other mods (0.2.1): a cost naming an item that doesn't exist stops the game from loading.
 MAY_REQUIRE = {"SignalChip": "Ludeon.RimWorld.Biotech", "PowerfocusChip": "Ludeon.RimWorld.Biotech",
-               "NanostructuringChip": "Ludeon.RimWorld.Biotech"}
+               "NanostructuringChip": "Ludeon.RimWorld.Biotech",
+    "Chlorine": "vitech.materialsscience", "Lye": "vitech.materialsscience", "IsopropylAlcohol": "vitech.materialsscience",
+    "WhitePhosphorus": "hsk.watcher.content.new130mmrocketmissiles",
+}
 
 
 def costs(d, indent):
