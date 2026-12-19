@@ -49,13 +49,24 @@ namespace HSKTacticalAI
             var todo = pending.ToList();
             pending.Clear();
             inside = true;
+            long t0 = Perf.Start();
             try { foreach (var p in todo) Fortify(p.map, p.rect, p.faction); }
             catch (Exception e) { TaiLog.Caught("BaseFortify", e); }
+            finally { inside = false; Perf.Stop("gen.fortify", t0); }
+        }
+
+        /// <summary>A settlement built from another mod's layout: only additions, nothing of the layout is moved or removed.</summary>
+        internal static void FortifyForeign(Map map, CellRect rect, Faction f)
+        {
+            if (inside) return;
+            inside = true;
+            try { Fortify(map, rect, f, foreign: true); }
             finally { inside = false; }
         }
 
-        private static void Fortify(Map map, CellRect rect, Faction f)
+        private static void Fortify(Map map, CellRect rect, Faction f, bool foreign = false)
         {
+            SiteDefence.handled.Add(map.uniqueID);
             var s = TacticalAIMod.Settings;
             TechLevel tech = f.def.techLevel;
             var defenders = map.mapPawns.SpawnedPawnsInFaction(f).Where(p => p.RaceProps.Humanlike && rect.ExpandedBy(6).Contains(p.Position)).ToList();
@@ -82,7 +93,20 @@ namespace HSKTacticalAI
             int mortarCap = kind == Kind.City ? Mathf.FloorToInt(3 * s.fortifyScale) : kind == Kind.Town ? 1 : 0;
             int trapCap = kind == Kind.City ? Mathf.RoundToInt(30 * s.fortifyScale) : kind == Kind.Town ? 15 : 8;
             int campKit = 0;
-            if (kind == Kind.Camp)
+            if (foreign)
+            {
+                // the layout's own emplacements count towards the kind's limits; none is taken away
+                int haveGuns = map.listerBuildings.allBuildingsNonColonist.Count(b => b.Faction == f && b is Building_Turret && b.TryGetComp<CompMannable>() != null && b.def.building?.IsMortar != true && rect.ExpandedBy(10).Contains(b.Position));
+                int haveM = map.listerBuildings.allBuildingsNonColonist.Count(b => b.Faction == f && b.def.building?.IsMortar == true && rect.ExpandedBy(10).Contains(b.Position));
+                gunCap = Math.Max(0, gunCap - haveGuns); mortarCap = Math.Max(0, mortarCap - haveM);
+                bare = false;
+                if (gunCap > 0 && tech >= TechLevel.Medieval && n >= s.fortifyMinDefendersForGuns)
+                    guns = PlaceGuns(map, rect, f, defenders, Mathf.Clamp(Mathf.CeilToInt(s.fortifyScale * n / Mathf.Max(1f, s.fortifyPawnsPerGun)), 1, gunCap));
+                if (mortarCap > 0 && tech >= TechLevel.Medieval)
+                    mortars = PlaceMortars(map, rect, f, Mathf.Clamp(Mathf.FloorToInt(s.fortifyScale * n / Mathf.Max(1f, s.fortifyPawnsPerMortar)), 0, mortarCap));
+                traps = PlaceTraps(map, rect, f, Mathf.Clamp(Mathf.RoundToInt(s.fortifyScale * n * s.fortifyTrapsPerPawn * (kind == Kind.City ? 1f : 0.75f)), 0, trapCap));
+            }
+            else if (kind == Kind.Camp)
             {
                 // a camp: no emplacements (turrets, mortars go), but what a mobile camp sets up quickly - mines around it,
                 // a few sandbag arcs, guard animals - and its people (Martin 2026-12-18)
@@ -106,7 +130,7 @@ namespace HSKTacticalAI
                 traps = PlaceTraps(map, rect, f, Mathf.Clamp(Mathf.RoundToInt(s.fortifyScale * n * s.fortifyTrapsPerPawn * trapShare * Mathf.Min(1f, worth)), kind == Kind.City ? 4 : 0, trapCap));
             }
             LastKind = kind.ToString();
-            if (!bare) EdgeTurretsInside(map, rect, f);
+            if (!bare && !foreign) EdgeTurretsInside(map, rect, f);
             // CE guns are generated empty: the base's guns start loaded, and every crew gun and mortar has a stack of its own
             // ammo beside it (vanilla's manned mortar shells are often missing under CE: Martin's screenshot, mortars idle)
             foreach (Building b in map.listerBuildings.allBuildingsNonColonist.ToList())
@@ -545,7 +569,7 @@ namespace HSKTacticalAI
             if (s == null || !s.baseFortify) return;
             foreach (Lord lord in map.lordManager.lords.ToList())
             {
-                if (!(lord.LordJob is LordJob_DefendBase) || lord.faction == null || !lord.faction.HostileTo(Faction.OfPlayer)) continue;
+                if (lord.faction == null || !lord.faction.HostileTo(Faction.OfPlayer) || !DefenceLords.IsDefence(lord)) continue;
                 try { Keep(map, lord); } catch (Exception e) { TaiLog.Caught("CrewKeeper", e); }
             }
         }
@@ -573,7 +597,7 @@ namespace HSKTacticalAI
             // ammo within 8 cells, using that ammo up
             foreach (Thing g in guns) if (crewed.Contains(g)) { if (Reload((Building_Turret)g, map)) Reloads++; }
             // which guns get crews first: mortars while the attackers are still far off, direct-fire guns once they are close
-            IntVec3 home = HarmonyLib.Traverse.Create(defend.LordJob).Field("baseCenter").GetValue<IntVec3>();
+            IntVec3 home = DefenceLords.Center(defend);
             float nearest = map.mapPawns.SpawnedPawnsInFaction(Faction.OfPlayer).Where(p => !p.Downed && !p.Dead && (p.RaceProps.Humanlike || p.RaceProps.IsMechanoid))
                                 .Select(p => home.IsValid ? p.Position.DistanceTo(home) : 999f).DefaultIfEmpty(999f).Min();
             bool far = nearest > 30f;

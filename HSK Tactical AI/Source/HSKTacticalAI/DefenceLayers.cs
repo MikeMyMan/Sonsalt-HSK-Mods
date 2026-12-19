@@ -73,7 +73,7 @@ namespace HSKTacticalAI
             if (s == null || !s.defenceLayers) return;
             foreach (Lord lord in map.lordManager.lords.ToList())
             {
-                if (!(lord.LordJob is LordJob_DefendBase) || lord.faction == null || !lord.faction.HostileTo(Faction.OfPlayer)) continue;
+                if (lord.faction == null || !lord.faction.HostileTo(Faction.OfPlayer) || !DefenceLords.IsDefence(lord)) continue;
                 try { Step(map, lord); } catch (Exception e) { TaiLog.Caught("DefenceLayers", e); }
             }
         }
@@ -81,8 +81,7 @@ namespace HSKTacticalAI
         private static BaseState StateFor(Map map, Lord lord)
         {
             if (states.TryGetValue(lord.loadID, out var st)) return st;
-            IntVec3 c = HarmonyLib.Traverse.Create(lord.LordJob).Field("baseCenter").GetValue<IntVec3>();
-            if (!c.IsValid) c = lord.CurLordToil?.FlagLoc ?? IntVec3.Invalid;
+            IntVec3 c = DefenceLords.Center(lord);
             if (!c.IsValid) return null;
             var able = lord.ownedPawns.Where(p => p.Spawned && !p.Downed && !p.Dead).ToList();
             float ring = 0f;
@@ -139,7 +138,8 @@ namespace HSKTacticalAI
                 return;
             }
 
-            // ---- reinforcements ----
+            // ---- reinforcements ---- (a base's; the few guards of a quest or event site have nobody to call)
+            if (!(lord.LordJob is LordJob_DefendBase)) return;
             if (lord.faction.def.techLevel < TechLevel.Industrial || Temperament.IsWave(lord.faction) || !Competence.KnowsLord(lord, Doctrine.ForceCheck)) return;
             if (st.calls >= s.defenceReinforceWaves || now - st.contactTick < s.defenceReinforceDelay || now - st.lastCall < s.defenceReinforceDelay) return;
             if (st.leader == null || st.leader.Dead || st.leader.Downed || !st.leader.Spawned) return;   // no one left to call

@@ -954,7 +954,7 @@ namespace HSKTacticalAI
         }
 
         /// <summary>AI variant for A/B tests: overrides TacticalAISettings fields by name for this run (not saved).</summary>
-        internal static void ApplyVariantStatic(LabConfig cfg) => new GameComponent_AILab(Current.Game).ApplyVariant(cfg);
+        internal static void ApplyVariantStatic(LabConfig cfg) { new GameComponent_AILab(Current.Game).ApplyVariant(cfg); Perf.On = true; }
         private void ApplyVariant(LabConfig cfg)
         {
             AILab.SnapshotOrRestoreSettings();   // a batch: each run starts from the settings the first one found
@@ -2453,7 +2453,7 @@ namespace HSKTacticalAI
                 ["siegeArtilleryLeft"] = SiegeDigIn.ArtilleryLeft,
                 ["mortarAmmoKept"] = MortarAmmo.Kept,
                 ["mortarLastPick"] = MortarAmmo.LastPick,
-                ["siegeMixedDrops"] = MortarAmmo.MixedDrops,
+                ["siegeMixedDrops"] = MortarAmmo.MixedDrops, ["gasSieges"] = SiegeGas.GasSieges, ["gasShellsSent"] = SiegeGas.ShellsSent, ["gasSiegeWhy"] = SiegeGas.LastWhy, ["mortarLastPick"] = MortarAmmo.LastPick,
                 ["reinforcePawns"] = Reinforcements.Pawns,
                 ["reinforceLastWhy"] = Reinforcements.LastWhy,
                 ["heCrewGuns"] = CrewWeapons.HeGunsPicked,

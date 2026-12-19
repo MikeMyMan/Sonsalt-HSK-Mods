@@ -35,7 +35,7 @@ namespace HSKTacticalAI
         private static bool Applies(Lord lord)
         {
             var s = TacticalAIMod.Settings;
-            return s != null && s.defenceHold && lord?.faction != null && lord.LordJob is LordJob_DefendBase && lord.CurLordToil is LordToil_DefendBase
+            return s != null && s.defenceHold && lord?.faction != null && DefenceLords.MayCharge(lord) && lord.CurLordToil is LordToil_DefendBase
                    && lord.Map != null && lord.faction.HostileTo(Faction.OfPlayer)   // DefendBase is only a base or site defending its own ground (the Lab builds one on its home map)
                    && !Temperament.IsWave(lord.faction) && Competence.KnowsLord(lord, Doctrine.ForceCheck);
         }
@@ -69,8 +69,10 @@ namespace HSKTacticalAI
 
         internal static bool Prefix(Lord lord, ref bool __result)
         {
+            long t0 = Perf.Start();
             try { if (Hold(lord)) { Held++; __result = false; return false; } }
             catch (Exception e) { TaiLog.Caught("DefenceHold", e); }
+            finally { Perf.Stop("base.hold", t0); }
             return true;
         }
     }
@@ -92,7 +94,7 @@ namespace HSKTacticalAI
     {
         public static bool Prefix(Lord lord, TriggerSignal signal, ref bool __result)
         {
-            if (signal.type != TriggerSignalType.Tick || !(lord?.LordJob is LordJob_DefendBase)) return true;
+            if (signal.type != TriggerSignalType.Tick || !DefenceLords.MayCharge(lord)) return true;
             return DefenceHold.Prefix(lord, ref __result);
         }
     }

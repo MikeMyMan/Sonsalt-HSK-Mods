@@ -339,6 +339,18 @@
   <HSKTAI_S_scoutCallFortifiedRatio_Tip>The same against a fortified base: 2 or more ready turrets, or walls around it.</HSKTAI_S_scoutCallFortifiedRatio_Tip>
   <HSKTAI_S_waveNeolithic>Human waves: every tribal faction</HSKTAI_S_waveNeolithic>
   <HSKTAI_S_waveNeolithic_Tip>Every Neolithic faction fights as a human wave (as well as the factions named in the list). Off: only the named ones.</HSKTAI_S_waveNeolithic_Tip>
+  <HSKTAI_S_siegeGasShells>Sieges can bring gas shells (HSK Chemical Warfare)</HSKTAI_S_siegeGasShells>
+  <HSKTAI_S_siegeGasShells_Tip>Needs HSK Chemical Warfare. Some sieges fire one kind of gas shell at your people, mostly tear gas, sleeping gas or fear gas, rarely deadly gas. A third of their HE shells is replaced, so they do not get more shells. A letter warns you.</HSKTAI_S_siegeGasShells_Tip>
+  <HSKTAI_S_siegeGasChanceTox>Gas sieges: chance for wasters and other toxic factions</HSKTAI_S_siegeGasChanceTox>
+  <HSKTAI_S_siegeGasChanceTox_Tip>How often a siege by a waster or other toxic faction brings gas shells.</HSKTAI_S_siegeGasChanceTox_Tip>
+  <HSKTAI_S_siegeGasChance>Gas sieges: chance for other factions</HSKTAI_S_siegeGasChance>
+  <HSKTAI_S_siegeGasChance_Tip>How often a siege by any other faction, Industrial or later, brings gas shells.</HSKTAI_S_siegeGasChance_Tip>
+  <HSKTAI_S_siteDefence>Quest and event sites defend themselves</HSKTAI_S_siteDefence>
+  <HSKTAI_S_siteDefence_Tip>Hostile people at quest and event sites get what a camp has: mines, a few sandbags and guard animals. They fight from cover and fall back when they are losing.</HSKTAI_S_siteDefence_Tip>
+  <HSKTAI_S_siteAmbushes>Ambushes: at quest and event sites</HSKTAI_S_siteAmbushes>
+  <HSKTAI_S_siteAmbushes_Tip>When your people walk into a hidden ambush at a quest or event site, the enemy lies in cover around them, as in a caravan ambush, instead of appearing and charging. Ambushes by animals or mechanoids are not changed.</HSKTAI_S_siteAmbushes_Tip>
+  <HSKTAI_S_fillGroups>Fill enemy groups that come out nearly empty</HSKTAI_S_fillGroups>
+  <HSKTAI_S_fillGroups_Tip>Some factions, mostly pirates and wasters, sometimes send one person or nobody although they have the strength for a whole group. With this on, such a group is picked again so that it uses its full strength. Groups that come out normally are not changed.</HSKTAI_S_fillGroups_Tip>
   <HSKTAI_S_hiddenTraps>Enemy mines and traps are hidden</HSKTAI_S_hiddenTraps>
   <HSKTAI_S_hiddenTraps_Tip>Mines, IEDs and traps of hostile factions are not shown on the map until one of your colonists spots one nearby (a chance by sight and skill, within 5 cells) or it goes off. Once spotted it is shown and your colonists path round it.</HSKTAI_S_hiddenTraps_Tip>
   <HSKTAI_S_trapSpotChance>Hidden traps: spot chance</HSKTAI_S_trapSpotChance>

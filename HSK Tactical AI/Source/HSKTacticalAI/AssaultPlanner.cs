@@ -246,6 +246,7 @@ namespace HSKTacticalAI
             var s = TacticalAIMod.Settings;
             return s != null && s.enabled && s.assaultPlanner && lord?.faction != null && lord.faction != Faction.OfPlayer
                    && lord.faction.HostileTo(Faction.OfPlayer) && lord.Map != null && lord.Map.IsPlayerHome
+                   && !(lord.LordJob is LordJob_HSKTAI_Ambush)   // an ambush that presses in is no raid to be planned and staged (the Lab lays them on its home map: the planner sent the rush back to a start line)
                    && !(lord.LordJob is LordJob_DefendBase);   // a base defending itself is DefenceHold/Posts/Layers' business, not a raid (the Lab builds one on a home map)
         }
 

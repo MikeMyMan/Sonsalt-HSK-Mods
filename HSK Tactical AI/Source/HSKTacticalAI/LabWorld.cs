@@ -25,14 +25,14 @@ namespace HSKTacticalAI
     {
         public const string SaveName = "TAI_Lab_worldchain";
         public static bool Active => AILab.Active && AILab.Config.scenario == "worldchain";
-        private enum Step { Start, Sites, Attack, Fight, Saved, Loaded, Left, Pending, Ambushed, Done, Quitting }
+        private enum Step { Start, Surprise, SurpriseWait, SiteAmbush, Sites, Attack, Fight, Saved, Loaded, Left, Pending, Ambushed, Done, Quitting }
         private static Step step = Step.Start;
         private static bool busy;
         private static int stepTick, frames, siteIndex, settlementTile = -1, factionId = -1;
         private static string before = "", outcome = "";
         private static readonly List<string> checks = new List<string>();
         private static readonly Dictionary<string, object> result = new Dictionary<string, object>();
-        private static readonly string[] siteDefs = { "WorkSite_Logging", "BanditCamp", "Outpost" };
+        private static readonly string[] siteDefs = { "WorkSite_Logging", "BanditCamp", "Outpost", "Guards" };
 
         public GameComponent_LabWorld(Game game) { }
 
@@ -64,6 +64,9 @@ namespace HSKTacticalAI
             switch (step)
             {
                 case Step.Start: Later(Start); break;
+                case Step.Surprise: Later(Surprise); break;
+                case Step.SurpriseWait: SurpriseWait(inStep); break;
+                case Step.SiteAmbush: Later(SiteAmbush); break;
                 case Step.Sites: Later(NextSite); break;
                 case Step.Attack: Later(Attack); break;
                 case Step.Fight:
@@ -116,13 +119,77 @@ namespace HSKTacticalAI
             if (!f.HostileTo(Faction.OfPlayer)) Faction.OfPlayer.TryAffectGoodwillWith(f, -200, false, false);
             factionId = f.loadID;
             result["faction"] = f.def.defName;
+            Go(Step.Surprise);
+        }
+
+        // ---------------- Raid Extension: do its surprise attacks end up planned by us? ----------------
+
+        private static readonly string[] surprises = { "SrPoachingSurprise", "SrLoggingSurprise", "SrHositleTravelerSurprise", "SrHositleCaravanPassingSurprise" };
+        private static int surpriseIndex;
+        private static Lord surpriseLord;
+
+        private static void Surprise()
+        {
+            if (surpriseIndex >= surprises.Length) { Go(Step.SiteAmbush); return; }
+            string name = surprises[surpriseIndex++];
+            IncidentDef def = DefDatabase<IncidentDef>.GetNamedSilentFail(name);
+            if (def == null) { Check("surprise " + name, true, "Raid Extension not loaded, skipped"); return; }
+            Map home = Find.AnyPlayerHomeMap;
+            var had = home.lordManager.lords.ToList();
+            var parms = StorytellerUtility.DefaultParmsNow(IncidentCategoryDefOf.ThreatBig, home);
+            parms.faction = Enemy; parms.points = Math.Max(800f, AILab.Config.points); parms.forced = true;
+            bool ran = def.Worker.TryExecute(parms);
+            surpriseLord = home.lordManager.lords.FirstOrDefault(l => !had.Contains(l) && l.faction != null && l.faction.HostileTo(Faction.OfPlayer));
+            if (!ran || surpriseLord == null) { Check("surprise " + name, true, "could not run on this map, skipped (ran " + ran + ")"); return; }
+            result["surprise_" + name] = surpriseLord.LordJob.GetType().Name + ", " + surpriseLord.ownedPawns.Count + " pawns, planned at the start: " + AssaultPlanner.Plans.ContainsKey(surpriseLord.loadID);
+            // their own debug switch: the attack starts 10 ticks from now instead of hours later
+            Type timer = AccessTools.TypeByName("SR.ModRimWorld.RaidExtension.SurpriseTimer");
+            if (timer != null) AccessTools.Field(timer, "debug")?.SetValue(null, true);
+            Go(Step.SurpriseWait);
+        }
+
+        private static void SurpriseWait(int inStep)
+        {
+            string name = surprises[surpriseIndex - 1];
+            Lord l = surpriseLord;
+            bool attacking = l?.CurLordToil is LordToil_AssaultColony || l?.CurLordToil is LordToil_AssaultColonyBreaching;
+            bool planned = l != null && AssaultPlanner.Plans.ContainsKey(l.loadID);
+            if (!(attacking && planned) && inStep < 4000 && l != null && l.ownedPawns.Count > 0) return;
+            string what = planned ? AssaultPlanner.Plans[l.loadID].mode + "/" + AssaultPlanner.Plans[l.loadID].phase : "no plan";
+            Check("surprise " + name, planned, "after " + inStep + " ticks in " + (l?.CurLordToil?.GetType().Name ?? "no toil") + ": " + what);
+            if (l != null) foreach (Pawn p in l.ownedPawns.ToList()) { l.RemovePawn(p); if (p.Spawned) p.DeSpawn(); }
+            Go(Step.Surprise);
+        }
+
+        // ---------------- an ambush at a quest site ----------------
+
+        private static void SiteAmbush()
+        {
             Go(Step.Sites);
+            SitePartDef stash = DefDatabase<SitePartDef>.GetNamedSilentFail("ItemStash"), amb = DefDatabase<SitePartDef>.GetNamedSilentFail("AmbushHidden");
+            if (amb == null) { Check("site ambush", false, "no AmbushHidden site part"); return; }
+            Site site = SiteMaker.MakeSite(new[] { amb }, NearTile(), Enemy, threatPoints: AILab.Config.points);
+            Find.WorldObjects.Add(site);
+            Map m = GetOrGenerateMapUtility.GetOrGenerateMap(site.Tile, null);
+            var trap = m.listerThings.AllThings.OfType<SignalAction_Ambush>().FirstOrDefault();
+            if (trap == null) { Check("site ambush", false, "no ambush trigger on the map"); return; }
+            trap.ambushType = SignalActionAmbushType.Normal;   // vanilla rolls people, beasts or machines: this run wants people
+            for (int i = 0; i < 4; i++)
+            {
+                Pawn p = PawnGenerator.GeneratePawn(new PawnGenerationRequest(PawnKindDefOf.Colonist, Faction.OfPlayer, mustBeCapableOfViolence: true));
+                GenSpawn.Spawn(p, CellFinder.RandomClosewalkCellNear(trap.Position, m, 5), m);
+                GameComponent_LabBaseAssault.ArmForLab(p, AILab.Config.defenderTier, i);
+            }
+            Find.SignalManager.SendSignal(new Signal(trap.signalTag));
+            var foes = m.mapPawns.SpawnedPawnsInFaction(Enemy);
+            Check("site ambush", Patch_SiteAmbush.Laid > 0 && foes.Any(p => p.GetLord()?.LordJob is LordJob_HSKTAI_Ambush), foes.Count + " on the map | " + Ambush.LastWhy);
         }
 
         private static void NextSite()
         {
             if (siteIndex >= siteDefs.Length) { Go(Step.Attack); return; }
             string name = siteDefs[siteIndex++];
+            if (name == "Guards") { Guards(); return; }
             SitePartDef def = DefDatabase<SitePartDef>.GetNamedSilentFail(name);
             if (def == null) { Check("site " + name, false, "no such site part"); return; }
             Site site = null;
@@ -140,6 +207,34 @@ namespace HSKTacticalAI
             }
             catch (Exception e) { TaiLog.Error("AI Lab (worldchain) site " + name + ": " + e); Check("site " + name, false, e.GetType().Name + " " + e.Message); }
             // the site stays: removing a map that was never drawn throws inside vanilla (MapDrawer.Dispose)
+        }
+
+        /// <summary>A quest's or another mod's guards (LordJob_DefendPoint, LordJob_SitePawns) on a site map: the kit, and posts once we come.</summary>
+        private static void Guards()
+        {
+            foreach (bool point in new[] { true, false })
+            {
+                Site site = SiteMaker.MakeSite(new[] { DefDatabase<SitePartDef>.GetNamed("AmbushHidden") }, NearTile(), Enemy, threatPoints: AILab.Config.points);
+                Find.WorldObjects.Add(site);
+                Map m = GetOrGenerateMapUtility.GetOrGenerateMap(site.Tile, null);
+                CellFinder.TryFindRandomCellNear(m.Center, m, 30, c => c.Standable(m) && !c.Roofed(m) && m.reachability.CanReachMapEdge(c, TraverseParms.For(TraverseMode.PassDoors)), out IntVec3 at);
+                var pawns = PawnGroupMakerUtility.GeneratePawns(new PawnGroupMakerParms { groupKind = PawnGroupKindDefOf.Combat, faction = Enemy, points = AILab.Config.points, tile = m.Tile, generateFightersOnly = true }).ToList();
+                foreach (Pawn p in pawns) GenSpawn.Spawn(p, CellFinder.RandomClosewalkCellNear(at, m, 5), m);
+                LordMaker.MakeNewLord(Enemy, point ? (LordJob)new LordJob_DefendPoint(at) : new LordJob_SitePawns(Enemy, at, 25000), m, pawns);
+                string what = point ? "quest guards (DefendPoint)" : "site pawns (SitePawns)";
+                int sitesBefore = SiteDefence.Sites;
+                SiteDefence.AfterMap(m);
+                Check(what + ": kit", SiteDefence.Sites > sitesBefore, SiteDefence.LastWhy + " | " + Stands(m, Enemy));
+                for (int i = 0; i < 3; i++)
+                {
+                    Pawn p = PawnGenerator.GeneratePawn(new PawnGenerationRequest(PawnKindDefOf.Colonist, Faction.OfPlayer, mustBeCapableOfViolence: true));
+                    GenSpawn.Spawn(p, CellFinder.RandomClosewalkCellNear((at.ToVector3() + Vector3.right * 45f).ToIntVec3().ClampInsideMap(m), m, 6), m);
+                }
+                int posts = DefencePosts.Assigned;
+                DefencePosts.Tick(m);
+                Check(what + ": posts", DefencePosts.Assigned > posts, (DefencePosts.Assigned - posts) + " sent to posts | " + DefencePosts.LastWhy);
+                Check(what + ": holds", DefenceLords.Holding(m.lordManager.lords.First(l => l.faction == Enemy)), m.lordManager.lords.First(l => l.faction == Enemy).CurLordToil.GetType().Name);
+            }
         }
 
         private static void Attack()
@@ -268,6 +363,8 @@ namespace HSKTacticalAI
                 result["runId"] = cfg.runId; result["scenario"] = cfg.scenario; result["seed"] = cfg.seed; result["outcome"] = outcome;
                 result["passed"] = checks.Count(c => c.StartsWith("PASS")); result["failed"] = checks.Count(c => c.StartsWith("FAIL"));
                 result["checks"] = checks.ToList();
+                result["groupsFilled"] = Patch_GroupFill.Refilled; result["groupFillWhy"] = Patch_GroupFill.LastWhy;
+                Perf.AddTo(result, Find.TickManager.TicksGame);
                 Directory.CreateDirectory(cfg.outDir);
                 string path = Path.Combine(cfg.outDir, cfg.runId + ".json");
 #if RW16

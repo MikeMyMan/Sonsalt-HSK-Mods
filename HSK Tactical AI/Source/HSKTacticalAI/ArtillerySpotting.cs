@@ -115,7 +115,7 @@ namespace HSKTacticalAI
             if (s == null || !s.artillerySpotting || !Resolve()) return;
             foreach (Lord lord in map.lordManager.lords)
             {
-                if (!(lord.LordJob is LordJob_DefendBase) || lord.faction == null || !lord.faction.HostileTo(Faction.OfPlayer)) continue;
+                if (lord.faction == null || !lord.faction.HostileTo(Faction.OfPlayer) || !DefenceLords.IsDefence(lord)) continue;
                 bool hasMortar = map.listerBuildings.allBuildingsNonColonist.Any(b => b.Faction == lord.faction && b.def.building?.IsMortar == true);
                 if (!hasMortar) continue;
                 var eyes = lord.ownedPawns.Where(p => p.Spawned && !p.Downed && !p.Dead && p.RaceProps.Humanlike)
@@ -153,7 +153,7 @@ namespace HSKTacticalAI
             {
                 // a base's mortar with nothing marked holds its fire rather than throw its 20 shells at a 100-cell scatter
                 // (Lab: base mortars firing at 106-139 cells, every shot unmarked) - a siege keeps up its harassment
-                if (result.IsValid && map.lordManager.lords.Any(l => l.faction == turret.Faction && l.LordJob is LordJob_DefendBase))
+                if (result.IsValid && map.lordManager.lords.Any(l => l.faction == turret.Faction && DefenceLords.IsDefence(l)))
                 {
                     IntVec3 c = result.Cell;
                     if (c.DistanceTo(turret.Position) > 75f || !GenSight.LineOfSight(turret.Position, c, map, true)) { result = LocalTargetInfo.Invalid; HeldUnmarked++; }
@@ -176,7 +176,9 @@ namespace HSKTacticalAI
         }
         public static void Postfix(Building_Turret __instance, ref LocalTargetInfo __result)
         {
+            long t0 = Perf.Start();
             try { ArtillerySpotting.Prefer(__instance, ref __result); } catch (Exception e) { TaiLog.Caught("Patch_MortarPrefersMarked", e); }
+            finally { Perf.Stop("base.mortarPick", t0); }
         }
     }
 }

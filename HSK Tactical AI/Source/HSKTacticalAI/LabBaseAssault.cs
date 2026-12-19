@@ -436,6 +436,8 @@ namespace HSKTacticalAI
                 ["notes"] = notes,
             };
             foreach (var kv in LabMortarAim.Result()) r[kv.Key] = kv.Value;
+            r["groupsFilled"] = Patch_GroupFill.Refilled; r["groupFillWhy"] = Patch_GroupFill.LastWhy;
+            Perf.AddTo(r, Find.TickManager.TicksGame - startTick);
             Directory.CreateDirectory(cfg.outDir);
             string path = Path.Combine(cfg.outDir, cfg.runId + ".json");
 #if RW16

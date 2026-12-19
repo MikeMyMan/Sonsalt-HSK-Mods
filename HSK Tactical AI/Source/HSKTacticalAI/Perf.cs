@@ -36,7 +36,21 @@ namespace HSKTacticalAI
             if (ms > 2.0) a.spikes++;
         }
 
-        public static double TotalMs => acc.Values.Sum(a => a.ms);
+        /// <summary>The whole game tick (Lab): not the AI's own time, so not in TotalMs.</summary>
+        public const string GameTick = "game.tick";
+        public static double TotalMs => acc.Where(kv => kv.Key != GameTick).Sum(kv => kv.Value.ms);
+
+        /// <summary>For the Lab scenarios with their own result file: AI time, game tick time and the sections.</summary>
+        public static void AddTo(Dictionary<string, object> r, long ticks)
+        {
+            acc.TryGetValue(GameTick, out var g);
+            long n = g?.calls ?? 0;
+            r["perfTicks"] = n;
+            r["gameMsPerTick"] = n > 0 ? Math.Round(g.ms / n, 4) : 0;
+            r["gameMaxTickMs"] = g == null ? 0 : Math.Round(g.max, 1);
+            r["aiMsPerTick"] = n > 0 ? Math.Round(TotalMs / n, 4) : 0;
+            r["perfBreakdown"] = Report(n > 0 ? n : Math.Max(1, ticks));
+        }
 
         /// <summary>"section=ms per tick (calls, max ms after the first call, calls over 2 ms)", most expensive first.</summary>
         public static string Report(long ticks)
@@ -73,6 +87,14 @@ namespace HSKTacticalAI
             lastTick = now;
             sw.Restart();
         }
+    }
+
+    /// <summary>Times the whole game tick while the profiler is on (the Lab's share figures).</summary>
+    [HarmonyPatch(typeof(TickManager), nameof(TickManager.DoSingleTick))]
+    public static class Patch_PerfGameTick
+    {
+        public static void Prefix(out long __state) { __state = Perf.Start(); }
+        public static void Postfix(long __state) { if (__state != 0L) Perf.Stop(Perf.GameTick, __state); }
     }
 
     /// <summary>Times every HSK job giver's TryGiveJob.</summary>

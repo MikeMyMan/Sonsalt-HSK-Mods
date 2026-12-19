@@ -38,6 +38,15 @@
   <HSKTAI_AmbushType_Area>an area ambush: one on you and another further down the route</HSKTAI_AmbushType_Area>
   <HSKTAI_AmbushType_Ford>an ambush at a ford, catching you in the water</HSKTAI_AmbushType_Ford>
   <HSKTAI_AmbushType_Kidnap>a kidnapping ambush: they close in to grab someone and run</HSKTAI_AmbushType_Kidnap>
+  <HSKTAI_AmbushType_Decoy>a decoy: a few of them in the open as bait, the others hidden on the flank and behind</HSKTAI_AmbushType_Decoy>
+  <HSKTAI_AmbushType_DecoySeen>Only a small group can be seen so far, ahead in the open.</HSKTAI_AmbushType_DecoySeen>
+  <HSKTAI_DecoySprung>It was a decoy: {0} more of {1} come out of cover.</HSKTAI_DecoySprung>
+  <HSKTAI_AmbushType_Night>a night ambush: they crept up close on three sides and mean to rush you in the dark</HSKTAI_AmbushType_Night>
+  <HSKTAI_NightAmbushDawn>It is getting light: {0} break off the ambush.</HSKTAI_NightAmbushDawn>
+  <HSKTAI_GasSiegeLabel>Gas shells in the siege camp</HSKTAI_GasSiegeLabel>
+  <HSKTAI_GasSiegeText>{0} have brought gas shells for their mortars: {1}.
+
+They will fire them at your people in the open. Gas masks help, and so does staying indoors with the doors shut.</HSKTAI_GasSiegeText>
   <HSKTAI_TollTitle>Roadblock</HSKTAI_TollTitle>
   <HSKTAI_TollDemand>{0} block the road. Their guns are on you. They want {1} silver to let the caravan pass (you carry {2}).</HSKTAI_TollDemand>
   <HSKTAI_TollPay>Pay {0} silver</HSKTAI_TollPay>

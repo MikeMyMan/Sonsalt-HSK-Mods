@@ -31,10 +31,10 @@ namespace HSKTacticalAI
             if (s == null || !s.defencePosts) return;
             foreach (Lord lord in map.lordManager.lords.ToList())
             {
-                if (!(lord.LordJob is LordJob_DefendBase) || lord.faction == null || !lord.faction.HostileTo(Faction.OfPlayer)) continue;
+                if (lord.faction == null || !lord.faction.HostileTo(Faction.OfPlayer) || !DefenceLords.IsDefence(lord)) continue;
                 try
                 {
-                    if (lord.CurLordToil is LordToil_DefendBase) { baseOf[lord.loadID] = lord.CurLordToil.FlagLoc; Assign(map, lord); }
+                    if (DefenceLords.Holding(lord)) { baseOf[lord.loadID] = lord.CurLordToil.FlagLoc; Assign(map, lord); }
                     else if (lord.CurLordToil is LordToil_AssaultColony) Leash(map, lord);
                 }
                 catch (Exception e) { TaiLog.Caught("DefencePosts", e); }
@@ -53,7 +53,7 @@ namespace HSKTacticalAI
         private static void Leash(Map map, Lord lord)
         {
             if (!baseOf.TryGetValue(lord.loadID, out IntVec3 home) || !home.IsValid)
-                home = HarmonyLib.Traverse.Create(lord.LordJob).Field("baseCenter").GetValue<IntVec3>();
+                home = DefenceLords.Center(lord);
             if (!home.IsValid) return;
             float leash = TacticalAIMod.Settings.defenceLeash;
             foreach (Pawn p in lord.ownedPawns)

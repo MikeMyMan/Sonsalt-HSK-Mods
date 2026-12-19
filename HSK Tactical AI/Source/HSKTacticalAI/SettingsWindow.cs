@@ -139,6 +139,7 @@ namespace HSKTacticalAI
             Check("ambushes");
             Num("ambushScoutBase", 0f, 0.5f, 0, "%", 100f, "ambushes");
             Num("ambushPressTicks", 600f, 10000f, 0, " ticks", 1f, "ambushes");
+            Check("siteAmbushes", "ambushes");
             Check("revengeAmbushes", "ambushes");
             Num("revengeChanceScale", 0f, 2f, 1, "x", 1f, "ambushes", "revengeAmbushes");
             Check("approachSnapShots");
@@ -236,6 +237,11 @@ namespace HSKTacticalAI
             Num("siegePawnsPerGun", 2f, 20f, 0, "", 1f, "siegeGuards");
             Num("siegeMaxGuns", 1f, 8f, 0, "", 1f, "siegeGuards");
             Check("siegeDigIn", "siegeGuards");
+            Check("siegeGasShells", "mortarAmmoChoice");
+            Num("siegeGasChanceTox", 0f, 1f, 0, "%", 100f, "mortarAmmoChoice", "siegeGasShells");
+            Num("siegeGasChance", 0f, 1f, 0, "%", 100f, "mortarAmmoChoice", "siegeGasShells");
+            Check("siteDefence", "baseFortify");
+            Check("fillGroups");
             Check("hiddenTraps");
             Num("trapSpotChance", 0.01f, 1f, 0, "%", 100f, "hiddenTraps");
             Check("baseFortify");

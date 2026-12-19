@@ -75,12 +75,16 @@ namespace HSKTacticalAI
                 {
                     map = Find.CurrentMap;
                     if (map == null || now < 120) return;
+                    if (string.Equals(AILab.Config.ambushType, "Night", StringComparison.OrdinalIgnoreCase))
+                        Find.TickManager.DebugSetTicksGame(now + ((23 - GenLocalDate.HourOfDay(map) + 24) % 24) * GenDate.TicksPerHour);   // 23:00, so it is a night ambush
                     Build();
-                    startTick = now;
+                    startTick = now = Find.TickManager.TicksGame;
                     if (state == State.Waiting) state = State.Running;
                     return;
                 }
                 if (state != State.Running || now % 60 != 0) return;
+                // what each ambusher is doing in the first 20 seconds and then every 1000 ticks: a silent ambush must be traceable
+                if (now - startTick <= 1200 ? (now - startTick) % 180 < 60 : (now - startTick) % 1020 < 60) TaiLog.Lab("ambush t=" + (now - startTick) + " shots theirs " + LabShots.HostileShots + " ours " + LabShots.PlayerShots + " | " + string.Join(" | ", ambushers.Where(p => p.Spawned && !p.Dead).Select(State1)));
                 if (firstCaravanDown < 0 && caravan.Any(p => p.Dead || p.Downed)) firstCaravanDown = now - startTick;
                 bool caravanOut = caravan.All(p => p.Dead || p.Downed);
                 bool ambushOut = ambushers.All(p => p.Dead || p.Downed || !p.Spawned);
@@ -132,6 +136,17 @@ namespace HSKTacticalAI
             notes += Ambush.LastWhy + " ";
         }
 
+        private string State1(Pawn p)
+        {
+            Pawn foe = caravan.Where(c => c.Spawned && !c.Downed && !c.Dead).OrderBy(c => c.Position.DistanceToSquared(p.Position)).FirstOrDefault();
+            Verb v = p.equipment?.PrimaryEq?.PrimaryVerb;
+            float d = foe == null ? -1f : foe.Position.DistanceTo(p.Position);
+            bool los = foe != null && GenSight.LineOfSight(p.Position, foe.Position, map, true);
+            bool hit = foe != null && v != null && v.CanHitTarget(foe);
+            return p.LabelShort + (p.Downed ? " DOWN" : "") + " duty " + (p.mindState?.duty?.def.defName ?? "-") + " target " + (p.mindState?.enemyTarget?.LabelShort ?? "none") + " foe " + d.ToString("0") + " range " + (v?.EffectiveRange ?? 0f).ToString("0")
+                   + " los " + los + " canHit " + hit + " avail " + (v?.Available() ?? false) + " stance " + (p.stances?.curStance?.GetType().Name ?? "-") + " [" + LabShots.Readout(new[] { p }) + "]";
+        }
+
         private void Finish(string why)
         {
             if (state == State.Done || state == State.Quitting) return;
@@ -145,7 +160,7 @@ namespace HSKTacticalAI
                     ["runId"] = cfg.runId, ["scenario"] = cfg.scenario, ["seed"] = cfg.seed, ["outcome"] = outcome,
                     ["ticks"] = Find.TickManager.TicksGame - startTick,
                     ["faction"] = enemy?.def.defName ?? "", ["techLevel"] = enemy?.def.techLevel.ToString() ?? "",
-                    ["ambushType"] = Ambush.LastType.ToString(), ["ambushDetected"] = Ambush.Detected > 0, ["iedsFired"] = Ambush.IedsFired, ["tollsPaid"] = Ambush.TollsPaid,
+                    ["ambushType"] = Ambush.LastType.ToString(), ["ambushDetected"] = Ambush.Detected > 0, ["iedsFired"] = Ambush.IedsFired, ["tollsPaid"] = Ambush.TollsPaid, ["decoysSprung"] = Ambush.DecoysSprung, ["glow"] = Math.Round(map.skyManager.CurSkyGlow, 2), ["lordHidden"] = ambushers.Count(p => !p.Spawned && !p.Dead),
                     ["caravan"] = caravan.Count, ["caravanDown"] = caravan.Count(p => p.Dead || p.Downed), ["caravanDead"] = caravan.Count(p => p.Dead),
                     ["ticksToFirstCaravanDown"] = firstCaravanDown,
                     ["ambushers"] = ambushers.Count, ["ambushersDown"] = ambushers.Count(p => p.Dead || p.Downed), ["ambushersLeft"] = ambushers.Count(p => !p.Dead && !p.Spawned),
@@ -153,6 +168,8 @@ namespace HSKTacticalAI
                     ["lordToil"] = ambushers.Select(p => p.GetLord()?.CurLordToil?.GetType().Name).FirstOrDefault(x => x != null) ?? "",
                     ["notes"] = notes,
                 };
+                r["groupsFilled"] = Patch_GroupFill.Refilled; r["groupFillWhy"] = Patch_GroupFill.LastWhy;
+                Perf.AddTo(r, Find.TickManager.TicksGame - startTick);
                 Directory.CreateDirectory(cfg.outDir);
                 string path = Path.Combine(cfg.outDir, cfg.runId + ".json");
 #if RW16
