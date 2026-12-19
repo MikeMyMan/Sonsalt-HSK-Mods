@@ -9,7 +9,7 @@ using Verse;
 namespace HSKTacticalAI
 {
     /// <summary>
-    /// Hidden mines and IEDs (Martin 2026-12-18: "you can easily spot them, so your units will not run over them. Is there
+    /// Hidden mines and IEDs (playtest 2026-12-18: "you can easily spot them, so your units will not run over them. Is there
     /// a way to make them hidden or harder to detect?").
     ///
     /// In vanilla an enemy trap is drawn like any building, so the player sees it and steers round it. Your colonists don't

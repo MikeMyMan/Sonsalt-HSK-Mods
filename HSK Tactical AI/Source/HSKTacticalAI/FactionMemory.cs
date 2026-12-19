@@ -162,8 +162,8 @@ namespace HSKTacticalAI
             Competence.ResetForNewGame();
             BreachKit.equippedLords.Clear(); BreachKit.meansChecked.Clear(); BreachKit.gearOf.Clear();
             Grenades.equippedLords.Clear(); Grenades.shieldKitted.Clear(); Grenades.lastThrow.Clear(); Grenades.breacherSmokedLords.Clear();
-            AntiTurret.ResetForGame(); Outworks.seenTurrets.Clear(); SiegeDigIn.ResetForGame(); DefenceHold.ResetForGame(); DefencePosts.ResetForGame(); /* DefenceLayers: saved state, reset by GameComponent_DefenceState */ JobGiver_HSKTAI_Approach.ResetSnaps(); ArtillerySpotting.ResetForGame(); ScoutCall.calledUntil.Clear();
-            GasRaid.kitted.Clear();
+            AntiTurret.ResetForGame(); Outworks.seenTurrets.Clear(); SiegeDigIn.ResetForGame(); DefenceHold.ResetForGame(); DefencePosts.ResetForGame(); TownWall.ResetForGame(); /* DefenceLayers: saved state, reset by GameComponent_DefenceState */ JobGiver_HSKTAI_Approach.ResetSnaps(); ArtillerySpotting.ResetForGame(); ScoutCall.calledUntil.Clear();
+            GasRaid.kitted.Clear(); GroupTrickle.ResetForGame();
             RaidIntel.pending.Clear(); RaidIntel.scaled.Clear(); RaidIntel.byLord.Clear(); RaidIntel.noDefendersSince.Clear();
             Operations.chosen.Clear(); Operations.split.Clear();
             FactionMemory.adapted.Clear();
@@ -184,7 +184,7 @@ namespace HSKTacticalAI
             SiegeCaravan.pending.Clear();
             SiegeGuards.posts.Clear(); SiegeGuards.threatOf.Clear(); SiegeGuards.spotterOf.Clear(); SiegeGuards.lastMortarTarget.Clear();
             Patch_SiegeGunStructureTarget.logged.Clear(); Patch_SiegeGunStructureTarget.last.Clear();
-            Patch_RealSuppression.armourCache.Clear();
+            Patch_RealSuppression.armourCache.Clear(); Patch_RealSuppression.ResetQuick(); Targeting.ResetForGame();
             JobGiver_HSKTAI_Advance.routes.Clear();
             Adaptive.Reset();
             TaiLog.ResetForGame();
@@ -265,7 +265,7 @@ namespace HSKTacticalAI
         public static FactionRaidMemory Read(Faction f) => GameComponent_RaidMemory.Instance?.For(f, false);
 
         /// <summary>
-        /// Has this faction learned of the colony's turrets (Martin 2026-12-18: "the Faction AI needs to learn from previous
+        /// Has this faction learned of the colony's turrets (playtest 2026-12-18: "the Faction AI needs to learn from previous
         /// attempts. For this some units need to make it off the map")? Survivors told it (intel from escapees only), the
         /// turrets downed raiders (hitTurret, half for explosions), and the command listens (Doctrine.Memory). Without it a raid
         /// brings no anti-turret kit: no EMP grenades, no smoke/EMP launcher rounds, no HE crew gun, no breacher smoke.

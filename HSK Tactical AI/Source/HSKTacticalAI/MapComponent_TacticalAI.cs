@@ -22,19 +22,20 @@ namespace HSKTacticalAI
         {
             if (!TacticalAIMod.Settings.enabled) return;   // master switch: nothing of ours runs
             Adaptive.Tick();
+            GroupTrickle.Tick(map);
             long t = Perf.Start();
             Threat.Tick();
             Perf.Stop("tick.threatMap", t);
             if (map.IsHashIntervalTick(60)) { t = Perf.Start(); AssaultPlanner.Tick(map); Perf.Stop("tick.planner", t); }
             if (map.IsHashIntervalTick(30 * Adaptive.Load)) { t = Perf.Start(); Posture.Tick(map); Perf.Stop("tick.posture", t); }
-            if (map.IsHashIntervalTick(60)) RunAndGunCompat.Tick(map);
-            if (map.IsHashIntervalTick(60)) SiegeCaravan.Tick(map);
-            if (map.IsHashIntervalTick(250)) CrewKeeper.Tick(map);
-            if (map.IsHashIntervalTick(250)) DefenceLayers.Tick(map);
-            if (map.IsHashIntervalTick(120)) TrapConcealment.Tick(map);   // your colonists may spot hidden enemy traps
-            if (map.IsHashIntervalTick(120)) ArtillerySpotting.TickBases(map);   // base spotters mark for their mortars   // keep, reinforcements, evacuation
-            if (map.IsHashIntervalTick(250)) DefencePosts.Tick(map);   // ... and put their defenders on posts behind cover   // NPC bases keep their crew weapons manned
-            if (map.IsHashIntervalTick(60)) CoverCarry.Tick(map);
+            if (map.IsHashIntervalTick(60)) { t = Perf.Start(); RunAndGunCompat.Tick(map); Perf.Stop("tick.runAndGun", t); }
+            if (map.IsHashIntervalTick(60)) { t = Perf.Start(); SiegeCaravan.Tick(map); Perf.Stop("tick.siegeCaravan", t); }
+            if (map.IsHashIntervalTick(250)) { t = Perf.Start(); CrewKeeper.Tick(map); Perf.Stop("tick.crews", t); }   // NPC bases keep their crew weapons manned
+            if (map.IsHashIntervalTick(250)) { t = Perf.Start(); DefenceLayers.Tick(map); Perf.Stop("tick.layers", t); }   // keep, reinforcements, evacuation
+            if (map.IsHashIntervalTick(120)) { t = Perf.Start(); TrapConcealment.Tick(map); Perf.Stop("tick.traps", t); }   // your colonists may spot hidden enemy traps
+            if (map.IsHashIntervalTick(120)) { t = Perf.Start(); ArtillerySpotting.TickBases(map); Perf.Stop("tick.spotting", t); }   // base spotters mark for their mortars
+            if (map.IsHashIntervalTick(250)) { t = Perf.Start(); DefencePosts.Tick(map); Perf.Stop("tick.posts", t); }   // ... and put their defenders on posts behind cover
+            if (map.IsHashIntervalTick(60)) { t = Perf.Start(); CoverCarry.Tick(map); Perf.Stop("tick.coverCarry", t); }
             if (map.IsHashIntervalTick(60)) { t = Perf.Start(); Contact.Tick(map); Perf.Stop("tick.contact", t); }
             // raid memory: a raid whose members are all dead, downed or gone writes what its faction learned
             if (map.IsHashIntervalTick(250))

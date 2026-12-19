@@ -9,7 +9,7 @@ using Verse;
 namespace HSKTacticalAI
 {
     /// <summary>
-    /// AI Lab only (Martin 2026-12-18: "why specifically with the mortar, the enemy is very, very inaccurate"): every aim
+    /// AI Lab only (playtest 2026-12-18: "why specifically with the mortar, the enemy is very, very inaccurate"): every aim
     /// report CE's mortar verb makes for a hostile gun is broken down into what makes up its scatter - distance, the gun's
     /// own circular error, the indirect-fire penalty (no sight or over 75 cells, no artillery marker), visibility, and the
     /// gunner's aiming accuracy and Shooting skill. Averages go into the Lab result, a few samples into the log.

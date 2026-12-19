@@ -10,7 +10,7 @@ using Verse;
 namespace HSKTacticalAI
 {
     /// <summary>
-    /// Revenge ambushes (Martin 2026-12-18: "after attacking a camp, there should be a higher chance to being ambushed from
+    /// Revenge ambushes (playtest 2026-12-18: "after attacking a camp, there should be a higher chance to being ambushed from
     /// other members of the same faction ... if you're leaving, there's a good chance that they want to revenge the attack
     /// and thereby laying an ambush on your way out").
     ///

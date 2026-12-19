@@ -58,7 +58,7 @@ namespace HSKTacticalAI
     /// "opportunityJobs", "captureJobs", "doorJobs", "pressOnChases", "pressOnHotWays", "siegeAssaults", and
     /// "defendersCollapsed" (how many the Lab downed).
     ///
-    /// Realistic bases (Martin's colony screenshots, 2026-12-17: real bases are large, double-walled, with outworks, and
+    /// Realistic bases (the player's colony screenshots, 2026-12-17: real bases are large, double-walled, with outworks, and
     /// their colonists are at work when the raid comes):
     ///   "scenario": "castle"       a 45x45 compound: outer wall with a door in each side, inner wall 4 cells in with its
     ///                              doors offset by 8 cells (the ring corridor between the walls is a second killing ground),
@@ -96,6 +96,7 @@ namespace HSKTacticalAI
         public float attackRatio = 3f;   // raiders per defender (playtest: "the attack ratio should be about 3 to 1"); 0 = keep `defenders`
         public string defenderSizing = "attackRatio";   // attackRatio: defenders = raid / attackRatio (as before) | colony: colonyDefenders colonists and turrets, whatever the raid
         public int colonyDefenders = 8;   // colony sizing: this many colonists
+        public bool profileHooks;            // performance review: time every patch of the mod (PerfHooks)
         public string ambushType = "";     // caravanambush: LShaped, Linear, IED, Minefield (empty: the faction picks)
         public string ambushDetected = "";
         public string ambushToll = "";     // caravanambush, toll type: pay / refuse (empty: refuse) // caravanambush: yes / no (empty: the scout rolls)
@@ -115,7 +116,7 @@ namespace HSKTacticalAI
         public bool stripBreachMeans = false;  // take away the raid's own wall-breaking means before planning (breach kit tests)
         public int defenderCollapseTick = -1;  // this many ticks into the raid the defence collapses: all but defenderCollapseKeep are downed (Momentum tests)
         public int defenderCollapseKeep = 1;   // ... how many stay standing
-        // realistic bases (0.5.0, Martin's colony screenshots 2026-12-17)
+        // realistic bases (0.5.0, the player's colony screenshots 2026-12-17)
         public string defenderStart = "posts"; // posts: drafted at their firing positions from the start (as before) | work: undrafted at
                                                // work spots inside the base, drafted alertDelayTicks into the raid, then they run to their posts
         public int alertDelayTicks = 600;      // work start: ticks from the raid's arrival to the draft
@@ -143,7 +144,7 @@ namespace HSKTacticalAI
         public static bool Active => Config != null;
         public static string ConfigPath => Path.Combine(GenFilePaths.ConfigFolderPath, "HSKTacticalAI_Lab.json");
 
-        // ---------------- batches: several runs in one game launch (Martin 2026-12-18) ----------------
+        // ---------------- batches: several runs in one game launch (playtest 2026-12-18) ----------------
         // A Lab run took ~2 min, ~1.5 of it RimWorld start-up and map generation. Settings and Lab config need no restart
         // (the mod reads its settings live), only code and defs do. With HSKTacticalAI_LabBatch.json (a JSON array of Lab
         // configs) the runs follow one another in the same launch: after a run's result is written the counters are reset,
@@ -362,7 +363,7 @@ namespace HSKTacticalAI
 
         public override void GameComponentUpdate()
         {
-            if (!AILab.Active || Current.ProgramState != ProgramState.Playing || GameComponent_LabBaseAssault.Active || GameComponent_LabAmbush.Active || GameComponent_LabWorld.Active) return;
+            if (!AILab.Active || Current.ProgramState != ProgramState.Playing || GameComponent_LabBaseAssault.Active || GameComponent_LabAmbush.Active || GameComponent_LabWorld.Active || GameComponent_LabCheckpoint.Active) return;
             bool showcase = AILab.Config.showcase;
             // keep the run moving: no pausing dialogs (a showcase leaves windows alone once the raid runs: settings, inspect)
             var ws = Find.WindowStack;
@@ -404,7 +405,7 @@ namespace HSKTacticalAI
 
         public override void GameComponentTick()
         {
-            if (!AILab.Active || GameComponent_LabBaseAssault.Active || GameComponent_LabAmbush.Active || GameComponent_LabWorld.Active) return;   // assaultbase, caravanambush: their own components
+            if (!AILab.Active || GameComponent_LabBaseAssault.Active || GameComponent_LabAmbush.Active || GameComponent_LabWorld.Active || GameComponent_LabCheckpoint.Active) return;   // assaultbase, caravanambush: their own components
             try
             {
                 int now = Find.TickManager.TicksGame;
@@ -423,12 +424,13 @@ namespace HSKTacticalAI
                         // arrival tests: the threat map must have read the defence before the raid is sent (max 50 s)
                         if (!string.IsNullOrEmpty(TacticalAIMod.Settings.arrivalOverride) && now - stateTick < 3000
                             && (MapComponent_TacticalAI.For(map)?.Threat?.CompletedCycles ?? 0) == 0) return;
+                        Perf.On = true; if (AILab.Config.profileHooks) PerfHooks.Attach();   // before the raid: its planning is the longest single step
                         SpawnRaid();
                         state = raiders.Count > 0 ? State.Running : State.Done;
                         if (raiders.Count == 0) { outcome = "noRaid"; WriteResults(); }
                         raidStartTick = now;
                         LabDefenders.Init(map, center, defenders);
-                        realTime.Restart(); Perf.On = true;
+                        realTime.Restart();
                         break;
                     case State.Running:
                         RunTick(now);
@@ -954,7 +956,7 @@ namespace HSKTacticalAI
         }
 
         /// <summary>AI variant for A/B tests: overrides TacticalAISettings fields by name for this run (not saved).</summary>
-        internal static void ApplyVariantStatic(LabConfig cfg) => new GameComponent_AILab(Current.Game).ApplyVariant(cfg);
+        internal static void ApplyVariantStatic(LabConfig cfg) { new GameComponent_AILab(Current.Game).ApplyVariant(cfg); Perf.On = true; if (cfg.profileHooks) PerfHooks.Attach(); }
         private void ApplyVariant(LabConfig cfg)
         {
             AILab.SnapshotOrRestoreSettings();   // a batch: each run starts from the settings the first one found
@@ -1195,7 +1197,7 @@ namespace HSKTacticalAI
             return powered;
         }
 
-        // ---------------- power room (Martin, 2026-12-17: batteries belong in buildings - rain short-circuits them in the open,
+        // ---------------- power room (playtest, 2026-12-17: batteries belong in buildings - rain short-circuits them in the open,
         // SteadyEnvironmentEffects.RollForRainFire, and flame makes a charged battery explode - and a raid should be able to cut
         // the line) ----------------
 
@@ -1350,7 +1352,7 @@ namespace HSKTacticalAI
         private int outworks;
 
         /// <summary>
-        /// Martin's castle-type colonies: a 45x45 compound, outer wall (doors in the middle of each side), inner wall 4 cells
+        /// the player's castle-type colonies: a 45x45 compound, outer wall (doors in the middle of each side), inner wall 4 cells
         /// in (doors offset 8 cells along the side, so the ring corridor between the walls has to be crossed under the inner
         /// wall's fire), a roofed house, stockpile and workshops inside, four outworks on the diagonals 28 cells out (turret
         /// behind sandbags with its battery). Posts: 2 cells inside each inner door behind sandbags, then the inner corners
@@ -1762,7 +1764,7 @@ namespace HSKTacticalAI
                 try { comp.GetType().GetMethod("ResetAmmoCount")?.Invoke(comp, new object[] { ammo }); }
                 catch (Exception e) { TaiLog.Caught("AILab.GiveCEAmmo (fill magazine)", e); }
                 // CE finds reload ammo in its inventory comp's cached ammo list, refreshed on its own schedule: ammo put
-                // straight into the pack was invisible to it, so the pawn tried to reload over and over (Martin's
+                // straight into the pack was invisible to it, so the pawn tried to reload over and over (the player's
                 // screenshot: "Reloading R3 Menstruum!" with 180 cartridges in the pack, never used)
                 try
                 {
@@ -2453,7 +2455,7 @@ namespace HSKTacticalAI
                 ["siegeArtilleryLeft"] = SiegeDigIn.ArtilleryLeft,
                 ["mortarAmmoKept"] = MortarAmmo.Kept,
                 ["mortarLastPick"] = MortarAmmo.LastPick,
-                ["siegeMixedDrops"] = MortarAmmo.MixedDrops,
+                ["siegeMixedDrops"] = MortarAmmo.MixedDrops, ["gasSieges"] = SiegeGas.GasSieges, ["gasShellsSent"] = SiegeGas.ShellsSent, ["gasSiegeWhy"] = SiegeGas.LastWhy, ["mortarLastPick"] = MortarAmmo.LastPick,
                 ["reinforcePawns"] = Reinforcements.Pawns,
                 ["reinforceLastWhy"] = Reinforcements.LastWhy,
                 ["heCrewGuns"] = CrewWeapons.HeGunsPicked,
@@ -2479,6 +2481,7 @@ namespace HSKTacticalAI
                 ["meanExposurePerRaiderTick"] = raiderTicksAlive > 0 ? Math.Round(exposureSum / raiderTicksAlive, 3) : 0,
                 ["aiMsPerTick"] = ticksRun > 0 ? Math.Round(Perf.TotalMs / ticksRun, 4) : 0,
                 ["perfBreakdown"] = Perf.Report(ticksRun),
+                ["gameMsPerTick"] = Perf.PerCall(Perf.GameTick), ["gameMaxTickMs"] = Perf.Max(Perf.GameTick), ["slowTicks"] = Perf.Slow, ["shotChecks"] = Targeting.ShotChecks, ["shotChecksSkipped"] = Targeting.ShotSkips, ["quickSuppression"] = Patch_RealSuppression.QuickAdds, ["routesReused"] = ThreatPathing.OnceHits, ["groupsTrickled"] = GroupTrickle.Groups, ["groupsDropped"] = GroupTrickle.Dropped, ["drawBench"] = PerfHooks.DrawBench(map), ["pawnsOnMap"] = map?.mapPawns.AllPawnsSpawnedCount ?? 0,
                 ["threatMsPerTickMean"] = ticksRun > 0 ? Math.Round(threatMsSum / ticksRun, 4) : 0,
                 ["threatMsPerTickMax"] = Math.Round(threatMsMax, 3),
                 ["threatCycles"] = tm?.CompletedCycles ?? 0,

@@ -89,7 +89,7 @@ namespace HSKTacticalAI
         /// <summary>The raider's plan wants no gas from this verb: no enclosed, roofed room to gas (gas in the open drifts off).</summary>
         public static bool HoldGas(Pawn p, Verb v)
         {
-            if (p?.Faction == null || !p.Spawned || p.Map == null || !p.Map.IsPlayerHome || !p.Faction.HostileTo(Faction.OfPlayer)) return false;
+            if (p?.Faction == null || p.Faction.IsPlayer || !p.Spawned || p.Map == null || !p.Map.IsPlayerHome || !p.Faction.HostileTo(Faction.OfPlayer)) return false;
             // every hostile raider on the colony map, also sieges and other lords without a plan of ours: gas only for a gas
             // raid against an enclosed room
             AssaultPlan plan = AssaultPlanner.PlanOf(p);
@@ -382,12 +382,13 @@ namespace HSKTacticalAI
             try { if (c != null) pSelectedAmmo.SetValue(c, ammo); } catch (System.Exception caughtEx) { TaiLog.Caught("Launchers.SetSelectedAmmo", caughtEx); }
         }
 
-        // ---------------- smoke / EMP rounds against turrets (Martin 2026-12-18) ----------------
+        // ---------------- smoke / EMP rounds against turrets (playtest 2026-12-18) ----------------
 
         public static bool IsSmokeRound(ThingDef proj)
         {
             var pp = proj?.projectile;
-            return pp != null && (pp.damageDef?.defName == "Smoke" || pp.postExplosionGasType == GasType.BlindSmoke);
+            // HSK Chemical Warfare's shells do Smoke damage and then vent gas: gas, not smoke (2026-12-19: no siege ever picked them)
+            return pp != null && (pp.damageDef?.defName == "Smoke" || pp.postExplosionGasType == GasType.BlindSmoke) && !IsGasProjectile(proj);
         }
 
         public static bool IsEmpRound(ThingDef proj) => proj?.projectile?.damageDef == DamageDefOf.EMP;

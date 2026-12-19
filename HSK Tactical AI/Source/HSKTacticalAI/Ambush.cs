@@ -13,7 +13,7 @@ using Verse.AI.Group;
 namespace HSKTacticalAI
 {
     /// <summary>
-    /// Real ambushes on caravans (Martin 2026-12-18, ailab/plan_ambush.md). Vanilla's caravan ambush makes a small map,
+    /// Real ambushes on caravans (playtest 2026-12-18, ailab/plan_ambush.md). Vanilla's caravan ambush makes a small map,
     /// puts the caravan at one spot and the enemy group at another and sends it in as a raid. Now the enemy is already in
     /// position when the map opens: a kill zone along a route through the caravan, attackers in cover by type, prepared
     /// devices, and the ambush is sprung at once.
@@ -32,25 +32,42 @@ namespace HSKTacticalAI
     /// </summary>
     public static class Ambush
     {
-        public enum Type { LShaped, Linear, IED, Minefield, HitAndRun, Sniper, Toll, Stampede, Area, Ford, Kidnap }
-        public static int Made, Detected, IedsFired;
+        // saved by name in the ambushers' lord; Decoy and Night since 0.6.0 (playtest 2026-12-19: "as their own types")
+        public enum Type { LShaped, Linear, IED, Minefield, HitAndRun, Sniper, Toll, Stampede, Area, Ford, Kidnap, Decoy, Night }
+        public static int Made, Detected, IedsFired, DecoysSprung;
         public static string LastWhy = "";
         public static Type LastType;
+        /// <summary>The last ambush is a decoy nobody saw through: the letter must not give it away.</summary>
+        public static bool LastDecoyHidden;
+        public static string LastTypeLabel => LastDecoyHidden ? "HSKTAI_AmbushType_DecoySeen".Translate().Resolve() : TypeLabel(LastType);
+        /// <summary>No gun or bow in hand: he is no use at a post 18 cells away.</summary>
+        internal static bool Blade(Pawn p) { Verb v = p.equipment?.PrimaryEq?.PrimaryVerb; return v == null || v.IsMeleeAttack; }
+        internal static bool MostlyBlades(List<Pawn> pawns) { var h = pawns.Where(p => p.RaceProps.Humanlike).ToList(); return h.Count > 0 && h.Count(Blade) * 2 >= h.Count; }
+        internal static bool Dark(Map map) => map.skyManager.CurSkyGlow < 0.35f;
 
-        /// <summary>Set up an ambush on this map: the enemies (already generated, not spawned) are placed and given their lord.</summary>
-        public static bool Setup(Map map, List<Pawn> enemies, Faction f, IntVec3 caravanAt, Type? forced = null, bool? forceDetected = null)
+        /// <summary>
+        /// Set up an ambush on this map: the enemies (already generated, not spawned) are placed and given their lord. At a
+        /// site (site: true) your people are not on a road: only the types that need no road and no prepared ground, and
+        /// only places the ambushers can walk from.
+        /// </summary>
+        public static bool Setup(Map map, List<Pawn> enemies, Faction f, IntVec3 caravanAt, Type? forced = null, bool? forceDetected = null, bool site = false)
         {
             var s = TacticalAIMod.Settings;
             if (enemies.NullOrEmpty() || f == null) return false;
             Pawn leader = enemies.Where(p => p.RaceProps.Humanlike).OrderByDescending(p => p.skills?.GetSkill(SkillDefOf.Intellectual)?.Level ?? 0).FirstOrDefault();
             float competence = leader == null ? 0.3f : Competence.Combine(Competence.TechCeiling(f.def.techLevel), Competence.Intelligence(leader, out _));
             TechLevel tech = f.def.techLevel;
-            Type type = forced ?? PickType(f, competence, enemies.Count, FindFord(map, caravanAt).IsValid);
+            bool dark = Dark(map);
+            // Waster and tribal groups are often all blades (Lab: 11 of them lay at their posts 13 cells off and were shot down without
+            // reaching anyone): they lie closer and rush at once
+            bool blades = MostlyBlades(enemies);
+            Type type = forced ?? PickType(f, competence, enemies.Count, !site && FindFord(map, caravanAt).IsValid, dark, site, blades);
+            if (type == Type.Decoy && enemies.Count < 4) type = Type.Linear;   // nobody left for the trap behind the bait
 
             // the scout
             var caravan = map.mapPawns.SpawnedPawnsInFaction(Faction.OfPlayer).Where(p => p.RaceProps.Humanlike && !p.Downed).ToList();
             Pawn scout = caravan.OrderByDescending(ScoutSkill).FirstOrDefault();
-            float concealment = Mathf.Lerp(0.05f, 0.35f, competence) + (map.skyManager.CurSkyGlow < 0.4f ? 0.1f : 0f);
+            float concealment = Mathf.Lerp(0.05f, 0.35f, competence) + (map.skyManager.CurSkyGlow < 0.4f ? 0.1f : 0f) + (type == Type.Night ? 0.1f : 0f);
             float chance = scout == null ? 0.05f : Mathf.Clamp(s.ambushScoutBase + ScoutSkill(scout) * 0.04f - concealment, 0.05f, 0.85f);
             bool detected = forceDetected ?? Rand.Chance(chance);
 
@@ -79,13 +96,24 @@ namespace HSKTacticalAI
             Vector3 side = new Vector3(-dir.z, 0f, dir.x);
             if (Rand.Bool) side = -side;
 
-            var posts = Positions(map, zone, dir, side, type, enemies);
+            // a decoy nobody saw through: only the bait is on the map, the others come out of cover when it is sprung
+            var hidden = new List<Pawn>();
+            if (type == Type.Decoy && !detected)
+            {
+                int bait = Mathf.Clamp(enemies.Count / 4, 1, 3);
+                hidden = enemies.OrderByDescending(p => p.equipment?.Primary?.def.Verbs?.FirstOrDefault()?.range ?? 0f).Skip(bait).ToList();   // the long guns are the bait: they shoot first
+            }
+            siteFrom = zone; siteSky = site;
+            Dictionary<Pawn, IntVec3> posts;
+            try { posts = Positions(map, zone, dir, side, type, enemies); }
+            finally { siteFrom = IntVec3.Invalid; }
             var placed = new List<Pawn>();
             foreach (Pawn p in enemies)
             {
-                if (!posts.TryGetValue(p, out IntVec3 c) || !c.IsValid) c = CellFinder.RandomClosewalkCellNear((zone.ToVector3() + side * 22f).ToIntVec3().ClampInsideMap(map), map, 6);
-                GenSpawn.Spawn(p, c, map, Rot4.Random);
+                if (!posts.TryGetValue(p, out IntVec3 c) || !c.IsValid) c = CellFinder.RandomClosewalkCellNear(site ? zone : (zone.ToVector3() + side * 22f).ToIntVec3().ClampInsideMap(map), map, site ? 14 : 6);
                 posts[p] = c;
+                if (hidden.Contains(p)) continue;
+                GenSpawn.Spawn(p, c, map, Rot4.Random);
                 placed.Add(p);
             }
             Devices(map, f, zone, dir, side, type, tech, out List<IntVec3> commandIeds);
@@ -93,14 +121,18 @@ namespace HSKTacticalAI
 
             int press = detected ? s.ambushPressTicks : Mathf.RoundToInt(s.ambushPressTicks * 0.5f);
             if (type == Type.Kidnap) press = Mathf.RoundToInt(press * 0.4f);
+            if (blades) press = Math.Min(press, 120);
+            if (type == Type.Night) press = Mathf.RoundToInt(press * 0.6f);   // close in before they can see (softened from 0.35 and 13 cells: Lab, 6 of 6 colonists down for one ambusher)
             var job = new LordJob_HSKTAI_Ambush(f, posts, competence, press, type, dir, side);
+            if (hidden.Count > 0) job.Hide(hidden, (zone.ToVector3() + dir * 14f).ToIntVec3().ClampInsideMap(map));
             LordMaker.MakeNewLord(f, job, map, placed);
             if (type == Type.Toll) Toll(map, f, job);
             if (!detected && commandIeds.Count > 0) FireIeds(map, commandIeds, leader);   // the initiation: the charges go first
             Made++;
             LastType = type;
+            LastDecoyHidden = hidden.Count > 0;
             if (detected) Detected++;
-            LastWhy = f.def.defName + " " + type + " ambush (" + tech + ", competence " + competence.ToString("0.00") + ", " + placed.Count + " ambushers), scout "
+            LastWhy = f.def.defName + " " + type + (site ? " site" : "") + " ambush (" + tech + ", competence " + competence.ToString("0.00") + ", " + placed.Count + " ambushers" + (hidden.Count > 0 ? " as bait, " + hidden.Count + " hidden" : "") + "), scout "
                       + (scout?.LabelShort ?? "none") + " " + (chance * 100f).ToString("0") + "% -> " + (detected ? "SPOTTED" : "missed");
             if (TaiLog.Summary) TaiLog.Msg(LastWhy);
             if (detected)
@@ -140,7 +172,7 @@ namespace HSKTacticalAI
         }
 
         /// <summary>
-        /// Roadblock with a toll: the gang demands a fifth of the caravan's silver (at least 50). Paid, they let it pass (their
+        /// Roadblock with a toll: the price of TollRule, but never more than 60% of the silver at hand (at least 50): they take nothing else. Paid, they let it pass (their
         /// lord leaves); refused, or nothing to pay with, they open fire. In the Lab the answer is -Extra ambushToll (pay / refuse).
         /// </summary>
         private static void Toll(Map map, Faction f, LordJob_HSKTAI_Ambush job)
@@ -148,7 +180,7 @@ namespace HSKTacticalAI
             var silverStacks = map.mapPawns.SpawnedPawnsInFaction(Faction.OfPlayer).Where(p => p.inventory != null)
                 .SelectMany(p => p.inventory.innerContainer.Where(t => t.def == ThingDefOf.Silver)).ToList();
             int have = silverStacks.Sum(t => t.stackCount);
-            int demand = Mathf.Max(50, Mathf.RoundToInt(have * 0.2f));
+            int demand = Mathf.Clamp(TollRule.Price(TollRule.Read(map, f)), 50, Mathf.Max(50, Mathf.RoundToInt(have * 0.6f)));
             void Pay()
             {
                 int left = demand;
@@ -175,7 +207,7 @@ namespace HSKTacticalAI
             Find.WindowStack.Add(new Dialog_NodeTree(root, true, false, "HSKTAI_TollTitle".Translate()));
         }
 
-        private static float ScoutSkill(Pawn p)
+        internal static float ScoutSkill(Pawn p)
         {
             float shoot = p.skills?.GetSkill(SkillDefOf.Shooting)?.Level ?? 0;
             float intel = p.skills?.GetSkill(SkillDefOf.Intellectual)?.Level ?? 0;
@@ -189,7 +221,7 @@ namespace HSKTacticalAI
         /// minefields and snipers; sharp commands the L, dull ones the simple lines; big groups an area ambush; a ford when
         /// there is water to catch the caravan in.
         /// </summary>
-        private static Type PickType(Faction f, float competence, int n, bool water)
+        private static Type PickType(Faction f, float competence, int n, bool water, bool dark, bool site, bool blades)
         {
             TechLevel tech = f.def.techLevel;
             bool explosives = tech >= TechLevel.Industrial;
@@ -211,7 +243,12 @@ namespace HSKTacticalAI
                 (Type.Area, n >= 10 ? Mathf.Lerp(0.2f, 0.8f, competence) : 0f),
                 (Type.Ford, water ? 0.7f : 0f),
                 (Type.Kidnap, slaver ? 1.5f : outlaw ? 0.4f : 0.1f),
+                (Type.Decoy, n >= 6 ? Mathf.Lerp(0.1f, 1f, competence) : 0f),
+                (Type.Night, dark ? 2f : 0f),
             };
+            // no road and no prepared ground at a site: no roadblock, toll, ford, herd or second ambush down the route
+            if (site) w.RemoveAll(x => x.t == Type.Minefield || x.t == Type.Toll || x.t == Type.Ford || x.t == Type.Stampede || x.t == Type.Area);
+            if (blades) w.RemoveAll(x => x.t == Type.Minefield || x.t == Type.Sniper || x.t == Type.Area || x.t == Type.HitAndRun);   // all of these live by the gun
             return w.RandomElementByWeight(x => x.w).t;
         }
 
@@ -234,6 +271,26 @@ namespace HSKTacticalAI
             return best.normalized;
         }
 
+        // set while an ambush is laid out: every position must be within walking reach of this cell (at a site also open sky)
+        private static IntVec3 siteFrom = IntVec3.Invalid;
+        private static bool siteSky;
+        private static bool SiteOk(Map map, IntVec3 c) => !siteFrom.IsValid || ((!siteSky || (!c.Roofed(map) && !c.Fogged(map))) && map.reachability.CanReach(c, siteFrom, PathEndMode.Touch, TraverseParms.For(TraverseMode.PassDoors)));
+
+        /// <summary>For the hidden part of a decoy: a covered free cell near its place, at least 10 cells from any of yours.</summary>
+        internal static IntVec3 ComeOut(Map map, IntVec3 post, IntVec3 lookAt, HashSet<IntVec3> taken, List<Pawn> ours)
+        {
+            IntVec3 best = IntVec3.Invalid;
+            float bs = float.MaxValue;
+            foreach (IntVec3 c in GenRadial.RadialCellsAround(post, 12f, true))
+            {
+                if (!c.InBounds(map) || !c.Standable(map) || taken.Contains(c) || c.GetFirstPawn(map) != null || ours.Any(o => o.Position.DistanceTo(c) < 10f)) continue;
+                float sc = c.DistanceTo(post) + (JobGiver_HSKTAI_Support.HasCover(c, lookAt, map) ? 0f : 4f);
+                if (sc < bs) { bs = sc; best = c; }
+            }
+            if (best.IsValid) taken.Add(best);
+            return best;
+        }
+
         private static IntVec3 Covered(Map map, Vector3 want, IntVec3 lookAt, HashSet<IntVec3> taken)
         {
             IntVec3 w = want.ToIntVec3().ClampInsideMap(map);
@@ -241,7 +298,7 @@ namespace HSKTacticalAI
             float bs = float.MaxValue;
             foreach (IntVec3 c in GenRadial.RadialCellsAround(w, 5f, true))
             {
-                if (!c.InBounds(map) || !c.Standable(map) || taken.Contains(c) || c.GetFirstPawn(map) != null) continue;
+                if (!c.InBounds(map) || !c.Standable(map) || taken.Contains(c) || c.GetFirstPawn(map) != null || !SiteOk(map, c)) continue;
                 float sc = c.DistanceTo(w) + (JobGiver_HSKTAI_Support.HasCover(c, lookAt, map) ? 0f : 4f);
                 if (sc < bs) { bs = sc; best = c; }
             }
@@ -258,6 +315,7 @@ namespace HSKTacticalAI
             var longGuns = enemies.OrderByDescending(p => p.equipment?.Primary?.def.Verbs?.FirstOrDefault()?.range ?? 0f).ToList();
             int n = enemies.Count;
             int cut = n >= 8 ? 2 : n >= 5 ? 1 : 0;   // cut-off men at each end of the kill zone
+            float close = MostlyBlades(enemies) && type != Type.Toll ? 0.6f : 1f;   // blades lie at 10-12 cells, not 17-20
             var lines = new List<Vector3>();
             switch (type)
             {
@@ -319,13 +377,39 @@ namespace HSKTacticalAI
                     // close in, both sides, to grab and go
                     for (int i = 0; i < n; i++) lines.Add(z + (i % 2 == 0 ? side : -side) * 12f + dir * Mathf.Lerp(-10f, 10f, (i / 2 + 0.5f) / Mathf.Max(1, (n + 1) / 2)));
                     break;
+                case Type.Decoy:
+                    // the bait (long guns) in the open down the route; the others on one flank of the ground between, and behind
+                    // it across the way back
+                    int bait = Mathf.Clamp(n / 4, 1, 3), rest = Mathf.Max(1, n - bait);
+                    for (int i = 0; i < n; i++)
+                    {
+                        int k = i - bait;
+                        if (k < 0) lines.Add(z + dir * 27f + side * (i * 3f - bait * 1.5f));
+                        else if (k < rest * 2 / 3) lines.Add(z + side * 18f + dir * Mathf.Lerp(0f, 24f, (k + 0.5f) / Mathf.Max(1, rest * 2 / 3)));
+                        else lines.Add(z - dir * 16f + side * Mathf.Lerp(-8f, 10f, (k - rest * 2 / 3 + 0.5f) / Mathf.Max(1, rest - rest * 2 / 3)));
+                    }
+                    break;
+                case Type.Night:
+                    // crept up close on three sides, the short guns and blades nearest; the long guns a little back down the route
+                    for (int i = 0; i < n; i++)
+                    {
+                        if (i < n / 4) lines.Add(z + dir * 24f + side * Mathf.Lerp(-8f, 8f, (i + 0.5f) / Mathf.Max(1, n / 4)));
+                        else
+                        {
+                            float a = Mathf.Lerp(-110f, 110f, (i - n / 4 + 0.5f) / Mathf.Max(1, n - n / 4));
+                            lines.Add(z + Quaternion.AngleAxis(a, Vector3.up) * side * 17f);
+                        }
+                    }
+                    break;
             }
             for (int i = 0; i < n; i++)
             {
-                Pawn p = type == Type.Minefield || type == Type.Sniper ? longGuns[i] : enemies[i];
+                bool byRange = type == Type.Minefield || type == Type.Sniper || type == Type.Decoy || type == Type.Night;
+                Pawn p = byRange ? longGuns[i] : enemies[i];
                 Vector3 want = lines[i];
-                if (cut > 0 && i >= n - 2 * cut && type != Type.Minefield && type != Type.Sniper && type != Type.Toll && type != Type.Area)
+                if (cut > 0 && i >= n - 2 * cut && !byRange && type != Type.Toll && type != Type.Area)
                     want = z + dir * ((i - (n - 2 * cut)) < cut ? -26f : 26f) + side * Rand.Range(-4f, 4f);   // cut-offs on the route at both ends
+                if (close < 1f) want = z + (want - z) * close;
                 posts[p] = Covered(map, want, zone, taken);
             }
             return posts;
@@ -344,7 +428,7 @@ namespace HSKTacticalAI
                 // command charges on the route at the head of the caravan (the lead element), not on all of it - the blast breaks
                 // the caravan, it does not wipe it (Lab: 5 charges along the whole kill zone downed all 6 colonists in 16 s);
                 // a pressure field on the far side, where the cover is
-                // softened (Martin 2026-12-18): 2 charges, smaller blasts, 6 in the pressure field (Lab: 3 charges still broke a
+                // softened (playtest 2026-12-18): 2 charges, smaller blasts, 6 in the pressure field (Lab: 3 charges still broke a
                 // 6-man caravan against Waster pirates)
                 for (int k = 9; k <= 13; k += 4) { IntVec3 c = (z + dir * k + side * Rand.Range(-1f, 1f)).ToIntVec3(); if (Place(map, f, ied, c)) command.Add(c); }
                 for (int i = 0; i < 6; i++) Place(map, f, ied, (z - side * Rand.Range(5f, 12f) + dir * Rand.Range(-15f, 15f)).ToIntVec3());
@@ -427,6 +511,79 @@ namespace HSKTacticalAI
         public int stage;   // hit and run: 0 first position, 1 second
         private List<Pawn> postPawns; private List<IntVec3> postCells;
 
+        // decoy: the men behind the bait, not on the map until it is sprung. The lord owns and saves them, and lives on without
+        // pawns until then (a bait shot down at once must not take the trap with it)
+        private List<Pawn> hidden = new List<Pawn>();
+        private IntVec3 trapAt = IntVec3.Invalid;
+        private int startTick = -1, sprungTick = -1;
+        public bool rushed;
+        private const int DecoyWait = 1800;   // 30 s: by then the caravan has not taken the bait, they come anyway
+        public int HiddenCount => hidden.Count;
+        internal string HiddenState => string.Join(",", hidden.Select(p => p.ThingID + " " + (p.equipment?.Primary?.def.defName ?? "-") + " post " + (posts.TryGetValue(p, out IntVec3 c) ? c.ToString() : "none")));
+        public override bool ShouldExistWithoutPawns => hidden.Count > 0;
+        public override bool AddFleeToil => type != Ambush.Type.Decoy;   // vanilla's panic counts the bait alone; the withdrawal below counts everyone
+
+        public void Hide(List<Pawn> pawns, IntVec3 at) { hidden = pawns.ToList(); trapAt = at; }
+
+        public override void LordJobTick()
+        {
+            int now = Find.TickManager.TicksGame;
+            if (startTick < 0) startTick = now;
+            // the men without a gun go in after the first volleys (a group of mostly blades: at once); snipers' guards stay back
+            if (!rushed && type != Ambush.Type.Sniper && hidden.Count == 0 && now % 30 == 0 && !paid && now - Math.Max(startTick, sprungTick) >= (Ambush.MostlyBlades(lord.ownedPawns) ? 60 : 300))
+            {
+                rushed = true;
+                if (lord.CurLordToil is LordToil_HSKTAI_AmbushHold)
+                {
+                    lord.CurLordToil.UpdateAllDuties();
+                    // at once: a duty alone lets them finish their wandering or their meal first (Lab, night ambush)
+                    foreach (Pawn p in lord.ownedPawns.ToList()) if (p.Spawned && !p.Downed && Ambush.Blade(p)) p.jobs?.EndCurrentJob(JobCondition.InterruptForced);
+                }
+            }
+            if (type != Ambush.Type.Decoy || hidden.Count == 0) return;
+            if (now % 30 != 0) return;
+            var ours = Map.mapPawns.SpawnedPawnsInFaction(Faction.OfPlayer).Where(p => p.RaceProps.Humanlike && !p.Downed && !p.Dead).ToList();
+            bool bitten = ours.Any(p => p.Position.DistanceTo(trapAt) <= 12f);
+            bool baitLost = lord.numPawnsLostViolently > 0 || lord.ownedPawns.Count == 0;
+            if (!bitten && !baitLost && now - startTick < DecoyWait) return;
+            try { Spring(ours, bitten ? "bitten" : baitLost ? "bait lost" : "waited long enough"); }
+            catch (Exception e) { TaiLog.Caught("LordJob_HSKTAI_Ambush.Spring", e); DiscardHidden(); }
+        }
+
+        /// <summary>The trap closes: the hidden men come out of cover at their places, never within 10 cells of one of yours.</summary>
+        private void Spring(List<Pawn> ours, string why)
+        {
+            var taken = new HashSet<IntVec3>();
+            IntVec3 look = ours.Count > 0 ? ours[0].Position : trapAt;
+            var outNow = new List<Pawn>();
+            foreach (Pawn p in hidden.ToList())
+            {
+                IntVec3 post = posts.TryGetValue(p, out IntVec3 w) ? w : trapAt;
+                IntVec3 c = Ambush.ComeOut(Map, post, look, taken, ours);
+                if (!c.IsValid && !CellFinder.TryFindRandomEdgeCellWith(x => x.Standable(Map) && Map.reachability.CanReach(x, trapAt, PathEndMode.Touch, TraverseParms.For(TraverseMode.PassDoors)), Map, 0f, out c)) continue;
+                GenSpawn.Spawn(p, c, Map, Rot4.Random);
+                posts[p] = c;
+                hidden.Remove(p);
+                outNow.Add(p);
+            }
+            DiscardHidden();   // no cell for them at all
+            sprungTick = Find.TickManager.TicksGame;
+            Ambush.DecoysSprung++;
+            if (outNow.Count == 0) return;
+            lord.AddPawns(outNow);
+            if (TaiLog.Summary) TaiLog.Msg("decoy sprung (" + why + "): " + outNow.Count + " come out of cover");
+            Messages.Message("HSKTAI_DecoySprung".Translate(outNow.Count, faction?.Name ?? "?"), new LookTargets(outNow), MessageTypeDefOf.ThreatBig);
+        }
+
+        private void DiscardHidden()
+        {
+            foreach (Pawn p in hidden) if (!p.Spawned && !p.Destroyed) Find.WorldPawns.PassToWorld(p, PawnDiscardDecideMode.Discard);
+            hidden.Clear();
+        }
+
+        public override void Notify_MapRemoved() { base.Notify_MapRemoved(); DiscardHidden(); }
+        public override void Notify_LordDestroyed() { base.Notify_LordDestroyed(); DiscardHidden(); }
+
         public LordJob_HSKTAI_Ambush() { }
         public LordJob_HSKTAI_Ambush(Faction f, Dictionary<Pawn, IntVec3> posts, float competence, int pressTicks, Ambush.Type type, Vector3 dir, Vector3 side)
         { faction = f; this.posts = posts; this.competence = competence; this.pressTicks = pressTicks; this.type = type; dirX = dir.x; dirZ = dir.z; }
@@ -466,8 +623,10 @@ namespace HSKTacticalAI
                 if (type != Ambush.Type.Sniper)
                 {
                     var toPress = new Transition(hold, press);
-                    toPress.AddTrigger(new Trigger_TicksPassed(pressTicks));
-                    toPress.AddTrigger(new Trigger_TickCondition(() => CaravanBroken(), 120));
+                    if (type == Ambush.Type.Decoy) toPress.AddTrigger(new Trigger_TickCondition(() => hidden.Count == 0 && Find.TickManager.TicksGame - sprungTick >= pressTicks, 60));   // the clock runs from the trap closing
+                    else toPress.AddTrigger(new Trigger_TicksPassed(pressTicks));
+                    toPress.AddTrigger(new Trigger_TickCondition(() => hidden.Count == 0 && CaravanBroken(), 120));
+                    toPress.AddPostAction(new TransitionAction_EndAllJobs());
                     g.AddTransition(toPress);
                 }
                 else
@@ -483,6 +642,14 @@ namespace HSKTacticalAI
                     away.AddTrigger(new Trigger_TickCondition(() => lord.ownedPawns.Any(p => p.carryTracker?.CarriedThing is Pawn c && c.Faction == Faction.OfPlayer), 60));
                     g.AddTransition(away);
                 }
+                if (type == Ambush.Type.Night)
+                {
+                    var dawn = new Transition(hold, leave);   // the dark was their cover
+                    dawn.AddSource(press);
+                    dawn.AddTrigger(new Trigger_TickCondition(() => Map != null && Map.skyManager.CurSkyGlow > 0.6f, 250));
+                    dawn.AddPostAction(new TransitionAction_Message("HSKTAI_NightAmbushDawn".Translate(faction?.Name ?? "?")));
+                    g.AddTransition(dawn);
+                }
                 if (type == Ambush.Type.Toll)
                 {
                     var letPass = new Transition(hold, leave);
@@ -493,7 +660,9 @@ namespace HSKTacticalAI
             }
             var toLeave = new Transition(hold, leave);
             if (type != Ambush.Type.HitAndRun) toLeave.AddSource(press);
-            toLeave.AddTrigger(new Trigger_FractionPawnsLost(Mathf.Lerp(0.35f, 0.6f, competence)));
+            float breakAt = Mathf.Lerp(0.35f, 0.6f, competence);
+            if (type == Ambush.Type.Decoy) toLeave.AddTrigger(new Trigger_TickCondition(() => hidden.Count == 0 && lord.numPawnsLostViolently >= lord.numPawnsEverGained * breakAt, 60));   // the bait alone is no defeat
+            else toLeave.AddTrigger(new Trigger_FractionPawnsLost(breakAt));
             toLeave.AddPostAction(new TransitionAction_Message("HSKTAI_AmbushWithdraws".Translate(faction?.Name ?? "?")));
             g.AddTransition(toLeave);
             return g;
@@ -523,7 +692,13 @@ namespace HSKTacticalAI
             Scribe_Values.Look(ref dirZ, "dirZ", 0f);
             Scribe_Values.Look(ref paid, "paid", false);
             Scribe_Values.Look(ref stage, "stage", 0);
-            Scribe_Collections.Look(ref posts, "posts", LookMode.Reference, LookMode.Value, ref postPawns, ref postCells);
+            Scribe_Collections.Look(ref hidden, "hidden", LookMode.Deep);   // before the posts, which refer to them
+            Scribe_Values.Look(ref trapAt, "trapAt", IntVec3.Invalid);
+            Scribe_Values.Look(ref startTick, "startTick", -1);
+            Scribe_Values.Look(ref sprungTick, "sprungTick", -1);
+            Scribe_Values.Look(ref rushed, "rushed", false);
+            if (Scribe.mode == LoadSaveMode.PostLoadInit) { if (hidden == null) hidden = new List<Pawn>(); hidden.RemoveAll(p => p == null); }
+            Scribe_Collections.Look(ref posts,"posts", LookMode.Reference, LookMode.Value, ref postPawns, ref postCells);
             if (Scribe.mode == LoadSaveMode.PostLoadInit && posts == null) posts = new Dictionary<Pawn, IntVec3>();
         }
     }
@@ -536,6 +711,7 @@ namespace HSKTacticalAI
             var job = lord.LordJob as LordJob_HSKTAI_Ambush;
             foreach (Pawn p in lord.ownedPawns)
             {
+                if (job != null && job.rushed && Ambush.Blade(p)) { p.mindState.duty = new PawnDuty(DutyDefOf.AssaultColony); continue; }
                 IntVec3 post = job?.PostOf(p) ?? IntVec3.Invalid;
                 p.mindState.duty = new PawnDuty(DutyDefOf.Defend, post.IsValid ? post : p.Position, 2f);
             }
@@ -556,16 +732,27 @@ namespace HSKTacticalAI
                 var s = TacticalAIMod.Settings;
                 if (s == null || !s.enabled || !s.ambushes || !(__instance is IncidentWorker_Ambush_EnemyFaction) || !(parms.target is Caravan caravan) || parms.faction == null
                     || generatedEnemies.NullOrEmpty() || !generatedEnemies.Any(p => p.RaceProps.Humanlike)) return true;
+                // on a road it may be a toll checkpoint instead (Checkpoint); a revenge never asks for money
+                bool checkpoint = !GameComponent_Revenge.IsRevenge(parms) && Checkpoint.Wanted(caravan, parms.faction, generatedEnemies);
+                PlanetTile dest = caravan.pather != null && caravan.pather.Moving ? caravan.pather.Destination : PlanetTile.Invalid;
                 // the map and the caravan as vanilla makes them; the enemy group is taken off again and laid in ambush
                 map = CaravanIncidentUtility.SetupCaravanAttackMap(caravan, generatedEnemies, sendLetterIfRelatedPawns: false);
                 foreach (Pawn p in generatedEnemies) if (p.Spawned) p.DeSpawn();
+                if (checkpoint)
+                {
+                    Find.TickManager.Notify_GeneratedPotentiallyHostileMap();
+                    Checkpoint.Setup(map, generatedEnemies, parms.faction, dest);   // its window is the message: no letter
+                    __result = true;
+                    return false;
+                }
                 var mine = map.mapPawns.SpawnedPawnsInFaction(Faction.OfPlayer).ToList();
                 IntVec3 at = mine.Count > 0 ? new IntVec3((int)mine.Average(p => p.Position.x), 0, (int)mine.Average(p => p.Position.z)) : map.Center;
                 Ambush.Setup(map, generatedEnemies, parms.faction, at);
                 TaggedString label = __instance.def.letterLabel, text = __instance.def.letterText.Formatted(caravan.Name, parms.faction.def.pawnsPlural, parms.faction.NameColored).Resolve();
-                PawnRelationUtility.Notify_PawnsSeenByPlayer_Letter(generatedEnemies, ref label, ref text, "LetterRelatedPawnsGroupGeneric".Translate(Faction.OfPlayer.def.pawnsPlural), true, true);
+                var seen = generatedEnemies.Where(p => p.Spawned).ToList();   // not the hidden part of a decoy
+                PawnRelationUtility.Notify_PawnsSeenByPlayer_Letter(seen, ref label, ref text, "LetterRelatedPawnsGroupGeneric".Translate(Faction.OfPlayer.def.pawnsPlural), true, true);
                 string revenge = GameComponent_Revenge.IsRevenge(parms) ? "\n\n" + "HSKTAI_RevengeLine".Translate(parms.faction.NameColored, GameComponent_Revenge.ForcedPlace) : "";
-                Find.LetterStack.ReceiveLetter(label, text + "\n\n" + "HSKTAI_AmbushTypeLine".Translate(Ambush.TypeLabel(Ambush.LastType)) + revenge, __instance.def.letterDef, new LookTargets(generatedEnemies), parms.faction);
+                Find.LetterStack.ReceiveLetter(label, text + "\n\n" + (Ambush.LastDecoyHidden ? Ambush.LastTypeLabel : "HSKTAI_AmbushTypeLine".Translate(Ambush.LastTypeLabel).Resolve()) + revenge, __instance.def.letterDef, new LookTargets(seen), parms.faction);
                 Find.TickManager.Notify_GeneratedPotentiallyHostileMap();
                 __result = true;
                 return false;

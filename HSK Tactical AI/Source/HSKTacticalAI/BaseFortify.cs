@@ -12,7 +12,7 @@ using Verse.AI.Group;
 namespace HSKTacticalAI
 {
     /// <summary>
-    /// Fortified faction bases (Martin 2026-12-18: "use CSW weapons and keep them manned ... making the bases even more
+    /// Fortified faction bases (playtest 2026-12-18: "use CSW weapons and keep them manned ... making the bases even more
     /// elaborate and the defensive structures better, including potential uses of mines and defensive mortars, etc.
     /// Depending on the amount of defenders").
     ///
@@ -49,20 +49,31 @@ namespace HSKTacticalAI
             var todo = pending.ToList();
             pending.Clear();
             inside = true;
+            long t0 = Perf.Start();
             try { foreach (var p in todo) Fortify(p.map, p.rect, p.faction); }
             catch (Exception e) { TaiLog.Caught("BaseFortify", e); }
+            finally { inside = false; Perf.Stop("gen.fortify", t0); }
+        }
+
+        /// <summary>A settlement built from another mod's layout: only additions, nothing of the layout is moved or removed.</summary>
+        internal static void FortifyForeign(Map map, CellRect rect, Faction f)
+        {
+            if (inside) return;
+            inside = true;
+            try { Fortify(map, rect, f, foreign: true); }
             finally { inside = false; }
         }
 
-        private static void Fortify(Map map, CellRect rect, Faction f)
+        private static void Fortify(Map map, CellRect rect, Faction f, bool foreign = false)
         {
+            SiteDefence.handled.Add(map.uniqueID);
             var s = TacticalAIMod.Settings;
             TechLevel tech = f.def.techLevel;
             var defenders = map.mapPawns.SpawnedPawnsInFaction(f).Where(p => p.RaceProps.Humanlike && rect.ExpandedBy(6).Contains(p.Position)).ToList();
             int n = defenders.Count;
             if (n == 0) return;
             int guns = 0, mortars = 0, traps = 0;
-            // what kind of place it is decides its defences (Martin 2026-12-18: "camps shouldn't have any emplacements.
+            // what kind of place it is decides its defences (playtest 2026-12-18: "camps shouldn't have any emplacements.
             // Outposts should have some emplacements, and only cities and large areas should have full type of defenses
             // and a lot of defenders"):
             // - camp (lumber, mining, farming, hunting work sites, bandit and other camps): none at all - vanilla's turrets go too;
@@ -78,14 +89,37 @@ namespace HSKTacticalAI
             float worth = n / 8f + wealth / 10000f + rect.Area / 3200f;
             bool bare = kind == Kind.Outpost && worth < 1f && Rand.Chance(1f - worth);
             int stripped = 0;
-            int gunCap = kind == Kind.City ? Mathf.RoundToInt(4 * s.fortifyScale) : kind == Kind.Town ? 2 : (kind == Kind.Outpost && n >= 4 ? 1 : 0);
-            int mortarCap = kind == Kind.City ? Mathf.FloorToInt(3 * s.fortifyScale) : kind == Kind.Town ? 1 : 0;
+            bool walled = !foreign && TownWall.Wanted(f, kind);
+            // (its own random numbers: the guns and traps after it stay what they would have been)
+            if (walled) { Rand.PushState(Gen.HashCombineInt(map.Tile.GetHashCode(), n)); try { TownWall.Rearm(map, f, defenders); } finally { Rand.PopState(); } }   // before the guns take their crews
+            // Lab, 2026-12-19: towns of 6-9 defenders beat ten well-armed colonists every time, nearly all of it by their turrets.
+            // A second crew gun and more turrets only with the people to go with them; Spacer bases (Brotherhood), whose
+            // people and guns are better one for one, get fewer guns
+            // (a walled Medieval town gets one more: arrows do not go through a flak vest, its cannons do)
+            bool spacer = tech >= TechLevel.Spacer;
+            int turretCap = kind == Kind.City ? Mathf.Clamp(Mathf.RoundToInt(n / 3f * s.fortifyScale), 4, 8) : n >= 12 ? 3 : 2;
+            if (spacer) turretCap = kind == Kind.City ? Math.Max(3, turretCap - 2) : Math.Max(1, turretCap - 1);
+            int gunCap = kind == Kind.City ? Mathf.RoundToInt((spacer ? 2 : 3) * s.fortifyScale) : kind == Kind.Town ? (n >= 12 && !spacer ? (walled ? 3 : 2) : walled && n >= 8 ? 2 : 1) : (kind == Kind.Outpost && n >= 4 ? 1 : 0);
+            int mortarCap = kind == Kind.City ? Mathf.FloorToInt((spacer ? 1 : 2) * s.fortifyScale) : kind == Kind.Town ? 1 : 0;
             int trapCap = kind == Kind.City ? Mathf.RoundToInt(30 * s.fortifyScale) : kind == Kind.Town ? 15 : 8;
             int campKit = 0;
-            if (kind == Kind.Camp)
+            if (foreign)
+            {
+                // the layout's own emplacements count towards the kind's limits; none is taken away
+                int haveGuns = map.listerBuildings.allBuildingsNonColonist.Count(b => b.Faction == f && b is Building_Turret && b.TryGetComp<CompMannable>() != null && b.def.building?.IsMortar != true && rect.ExpandedBy(10).Contains(b.Position));
+                int haveM = map.listerBuildings.allBuildingsNonColonist.Count(b => b.Faction == f && b.def.building?.IsMortar == true && rect.ExpandedBy(10).Contains(b.Position));
+                gunCap = Math.Max(0, gunCap - haveGuns); mortarCap = Math.Max(0, mortarCap - haveM);
+                bare = false;
+                if (gunCap > 0 && tech >= TechLevel.Medieval && n >= s.fortifyMinDefendersForGuns)
+                    guns = PlaceGuns(map, rect, f, defenders, Mathf.Clamp(Mathf.CeilToInt(s.fortifyScale * n / Mathf.Max(1f, s.fortifyPawnsPerGun)), 1, gunCap));
+                if (mortarCap > 0 && tech >= TechLevel.Medieval)
+                    mortars = PlaceMortars(map, rect, f, Mathf.Clamp(Mathf.FloorToInt(s.fortifyScale * n / Mathf.Max(1f, s.fortifyPawnsPerMortar)), 0, mortarCap));
+                traps = PlaceTraps(map, rect, f, Mathf.Clamp(Mathf.RoundToInt(s.fortifyScale * n * s.fortifyTrapsPerPawn * (kind == Kind.City ? 1f : 0.75f)), 0, trapCap));
+            }
+            else if (kind == Kind.Camp)
             {
                 // a camp: no emplacements (turrets, mortars go), but what a mobile camp sets up quickly - mines around it,
-                // a few sandbag arcs, guard animals - and its people (Martin 2026-12-18)
+                // a few sandbag arcs, guard animals - and its people (playtest 2026-12-18)
                 stripped = Strip(map, rect, f);
                 campKit = CampKit(map, rect.CenterCell, Mathf.Max(rect.Width, rect.Height) / 2, f, n);
             }
@@ -95,20 +129,22 @@ namespace HSKTacticalAI
                 // vanilla's own edge defence (mini turrets, manned mortars) is cut down to the kind of place first: an
                 // outpost keeps at most 2 turrets and no mortar, a town at most 4 turrets and 1 mortar; a city keeps all
                 if (kind == Kind.Outpost) stripped = LimitVanilla(map, rect, f, 2, 0);
-                else if (kind == Kind.Town) stripped = LimitVanilla(map, rect, f, 4, 1);
+                else if (kind == Kind.Town) stripped = LimitVanilla(map, rect, f, turretCap, 1);
+                else stripped = LimitVanilla(map, rect, f, turretCap, spacer ? 1 : 2);
                 if (gunCap > 0 && tech >= TechLevel.Medieval && n >= Math.Min(s.fortifyMinDefendersForGuns, kind == Kind.Outpost ? 4 : s.fortifyMinDefendersForGuns))
                     guns = PlaceGuns(map, rect, f, defenders, Mathf.Clamp(Mathf.CeilToInt(s.fortifyScale * n / Mathf.Max(1f, s.fortifyPawnsPerGun)), 1, gunCap));
                 // a town's mortar cap counts vanilla's mortar too
                 int haveMortars = kind == Kind.Town ? map.listerBuildings.allBuildingsNonColonist.Count(b => b.Faction == f && b.def.building?.IsMortar == true && rect.ExpandedBy(10).Contains(b.Position)) : 0;
                 if (mortarCap - haveMortars > 0 && tech >= TechLevel.Medieval)
                     mortars = PlaceMortars(map, rect, f, Mathf.Clamp(Mathf.FloorToInt(s.fortifyScale * n / Mathf.Max(1f, s.fortifyPawnsPerMortar)), 0, mortarCap - haveMortars));
+                if (walled) TownWall.Build(map, rect, f, kind);   // after the guns (slits before them), before the traps (outside it)
                 float trapShare = kind == Kind.City ? 1f : kind == Kind.Town ? 0.75f : 0.5f;
-                traps = PlaceTraps(map, rect, f, Mathf.Clamp(Mathf.RoundToInt(s.fortifyScale * n * s.fortifyTrapsPerPawn * trapShare * Mathf.Min(1f, worth)), kind == Kind.City ? 4 : 0, trapCap));
+                traps = PlaceTraps(map, rect, f, Mathf.Clamp(Mathf.RoundToInt(s.fortifyScale * n * s.fortifyTrapsPerPawn * trapShare * Mathf.Min(1f, worth)), kind == Kind.City ? 4 : 0, trapCap), walled ? TownWall.Out + 1 : 3);
             }
             LastKind = kind.ToString();
-            if (!bare) EdgeTurretsInside(map, rect, f);
+            if (!bare && !foreign) EdgeTurretsInside(map, rect, f);
             // CE guns are generated empty: the base's guns start loaded, and every crew gun and mortar has a stack of its own
-            // ammo beside it (vanilla's manned mortar shells are often missing under CE: Martin's screenshot, mortars idle)
+            // ammo beside it (vanilla's manned mortar shells are often missing under CE: the player's screenshot, mortars idle)
             foreach (Building b in map.listerBuildings.allBuildingsNonColonist.ToList())
             {
                 if (b.Faction != f || !(b is Building_Turret tt) || !rect.ExpandedBy(10).Contains(b.Position)) continue;
@@ -128,7 +164,7 @@ namespace HSKTacticalAI
             }
             Fortified++;
             LastWhy = f.def.defName + " " + kind + " (" + tech + ", " + n + " defenders, worth " + worth.ToString("0.00") + ", wealth " + wealth.ToString("0") + "): "
-                      + (kind == Kind.Camp ? "camp kit: " + CampLast + " (" + stripped + " emplacements removed)" : bare ? "no static defences (" + stripped + " removed)" : guns + " crew guns, " + mortars + " mortars, " + traps + " traps" + (stripped > 0 ? ", " + stripped + " of vanilla's guns removed" : ""));
+                      + (kind == Kind.Camp ? "camp kit: " + CampLast + " (" + stripped + " emplacements removed)" : bare ? "no static defences (" + stripped + " removed)" : guns + " crew guns, " + mortars + " mortars, " + traps + " traps" + (stripped > 0 ? ", " + stripped + " of vanilla's guns removed" : "") + (walled ? ", " + TownWall.LastWhy : ""));
             if (TaiLog.Summary) TaiLog.Msg("base fortified: " + LastWhy);
         }
 
@@ -215,7 +251,7 @@ namespace HSKTacticalAI
 
         /// <summary>
         /// Vanilla's edge defence sets its turrets out by the walls; some end up outside the base's sandbag ring, in the open
-        /// (Martin's screenshot: a row of turrets beyond the sandbags). An automatic turret with no sandbag of its own faction
+        /// (the player's screenshot: a row of turrets beyond the sandbags). An automatic turret with no sandbag of its own faction
         /// within 2 cells is moved to the nearest free spot just inside one of the sandbags on its side of the base.
         /// </summary>
         private static void EdgeTurretsInside(Map map, CellRect rect, Faction f)
@@ -288,7 +324,8 @@ namespace HSKTacticalAI
 
         private static int PlaceGuns(Map map, CellRect rect, Faction f, List<Pawn> defenders, int want)
         {
-            var candidates = CrewWeapons.BaseCandidatesFor(f.def.techLevel);
+            // no anti-tank launchers (TOW and the like): their HEAT rounds take a man out of the approach with every shot
+            var candidates = CrewWeapons.BaseCandidatesFor(f.def.techLevel).Where(d => d.defName.IndexOf("TOW", StringComparison.Ordinal) < 0 && d.defName.IndexOf("SPG", StringComparison.Ordinal) < 0 && d.defName.IndexOf("Missile", StringComparison.OrdinalIgnoreCase) < 0).ToList();
             if (candidates.Count == 0) return 0;
             // the middles of the four sides, just outside the walls, facing out
             var sides = new List<(IntVec3 c, Rot4 rot, IntVec3 outward)>
@@ -311,7 +348,7 @@ namespace HSKTacticalAI
             foreach (var side in order)
             {
                 if (placed >= want) break;
-                // behind the base's own sandbag line on this side if it has one (Martin's screenshot: posts stood in the open
+                // behind the base's own sandbag line on this side if it has one (the player's screenshot: posts stood in the open
                 // outside the sandbags), else just outside the walls with an arc of our own
                 ThingDef def = candidates.RandomElement();
                 bool behindLine = TryBehindSandbags(map, rect, f, side.c, side.outward, def, side.rot, out IntVec3 c);
@@ -340,7 +377,8 @@ namespace HSKTacticalAI
                     GenPlace.TryPlaceThing(a, c - side.outward, map, ThingPlaceMode.Near);
                 }
                 // the nearest defender mans it, in his own ManTurrets lord (as vanilla's manned mortars)
-                Pawn crew = free.OrderBy(p => p.Position.DistanceToSquared(c)).FirstOrDefault();
+                // (a walled Medieval town keeps its archers for the slits)
+                Pawn crew = free.OrderBy(p => f.def.techLevel == TechLevel.Medieval && !TownWall.Melee(p) ? 1 : 0).ThenBy(p => p.Position.DistanceToSquared(c)).FirstOrDefault();
                 if (crew == null) continue;
                 free.Remove(crew);
                 crew.GetLord()?.RemovePawn(crew);
@@ -381,7 +419,7 @@ namespace HSKTacticalAI
 
         /// <summary>
         /// The whole footprint of a gun or mortar free (standable, no building, open sky) and a one-cell margin around it
-        /// with no wall or other building but sandbags, and its gunner's cell standable (Martin's screenshot: a 2x2 mortar
+        /// with no wall or other building but sandbags, and its gunner's cell standable (the player's screenshot: a 2x2 mortar
         /// placed by one cell overlapped a wall corner).
         /// </summary>
         internal static bool FootprintFree(Map map, ThingDef def, IntVec3 c, Rot4 rot)
@@ -423,7 +461,7 @@ namespace HSKTacticalAI
             {
                 CellRect inner = rect.ContractedBy(3);
                 if (inner.Width < 6 || inner.Height < 6) break;
-                ThingDef mdef = Patch_BaseMortarTech.MortarFor(f);
+                ThingDef mdef = Patch_BaseMortarTech.MortarFor(f, heavy: i == 0 && f.def.techLevel >= TechLevel.Spacer && map.mapPawns.SpawnedPawnsInFaction(f).Count(p => p.RaceProps.Humanlike) >= 20);
                 if (mdef == null) break;
                 Rot4 rot = Rot4.North;
                 IntVec3 c = inner.Cells.InRandomOrder().FirstOrDefault(x => FootprintFree(map, mdef, x, rot));
@@ -438,13 +476,13 @@ namespace HSKTacticalAI
 
         // ---------------- traps ----------------
 
-        private static int PlaceTraps(Map map, CellRect rect, Faction f, int want)
+        private static int PlaceTraps(Map map, CellRect rect, Faction f, int want, int from = 3)
         {
             ThingDef trap = f.def.techLevel >= TechLevel.Industrial
                 ? DefDatabase<ThingDef>.GetNamedSilentFail("TrapIED_HighExplosive")
                 : DefDatabase<ThingDef>.GetNamedSilentFail("TrapSpike");
             if (trap == null) return 0;
-            var ring = rect.ExpandedBy(14).ClipInsideMap(map).Cells.Where(c => !rect.ExpandedBy(3).Contains(c) && c.Standable(map) && c.GetEdifice(map) == null
+            var ring = rect.ExpandedBy(from + 11).ClipInsideMap(map).Cells.Where(c => !rect.ExpandedBy(from).Contains(c) && c.Standable(map) && c.GetEdifice(map) == null
                                                                             && !c.Roofed(map) && c.GetFirstPawn(map) == null).InRandomOrder().ToList();
             int placed = 0;
             var used = new List<IntVec3>();
@@ -545,7 +583,7 @@ namespace HSKTacticalAI
             if (s == null || !s.baseFortify) return;
             foreach (Lord lord in map.lordManager.lords.ToList())
             {
-                if (!(lord.LordJob is LordJob_DefendBase) || lord.faction == null || !lord.faction.HostileTo(Faction.OfPlayer)) continue;
+                if (lord.faction == null || !lord.faction.HostileTo(Faction.OfPlayer) || !DefenceLords.IsDefence(lord)) continue;
                 try { Keep(map, lord); } catch (Exception e) { TaiLog.Caught("CrewKeeper", e); }
             }
         }
@@ -568,12 +606,12 @@ namespace HSKTacticalAI
                     if (g != null) crewed.Add(g);
                 }
             }
-            // keep them loaded: CE guns start empty and a base's gunners do not reliably reload (Martin's screenshot: several
+            // keep them loaded: CE guns start empty and a base's gunners do not reliably reload (the player's screenshot: several
             // mortars, none firing) - a manned gun with an empty magazine is filled from its gunner's pack or a stack of its
             // ammo within 8 cells, using that ammo up
             foreach (Thing g in guns) if (crewed.Contains(g)) { if (Reload((Building_Turret)g, map)) Reloads++; }
             // which guns get crews first: mortars while the attackers are still far off, direct-fire guns once they are close
-            IntVec3 home = HarmonyLib.Traverse.Create(defend.LordJob).Field("baseCenter").GetValue<IntVec3>();
+            IntVec3 home = DefenceLords.Center(defend);
             float nearest = map.mapPawns.SpawnedPawnsInFaction(Faction.OfPlayer).Where(p => !p.Downed && !p.Dead && (p.RaceProps.Humanlike || p.RaceProps.IsMechanoid))
                                 .Select(p => home.IsValid ? p.Position.DistanceTo(home) : 999f).DefaultIfEmpty(999f).Min();
             bool far = nearest > 30f;
@@ -586,6 +624,7 @@ namespace HSKTacticalAI
                 if ((crewCount + 1) * 2 > crewCount + free) { CapHit++; break; }   // at most half the able defenders on guns
                 // a mortar gets the best shot within reach (Lab: base mortar gunners with Shooting 3-4), a direct-fire gun the nearest man
                 var cand = able.Where(p => p.Position.DistanceTo(g.Position) <= 45f && p.CanReach(g, PathEndMode.Touch, Danger.Deadly));
+                if (TownWall.Walled(map, f) && cand.Any(TownWall.Melee)) cand = cand.Where(TownWall.Melee).ToList();   // the archers stay at their slits
                 Pawn crew = g.def.building?.IsMortar == true
                     ? cand.OrderByDescending(p => p.skills?.GetSkill(SkillDefOf.Shooting)?.Level ?? 0).ThenBy(p => p.Position.DistanceToSquared(g.Position)).FirstOrDefault()
                     : cand.OrderBy(p => p.Position.DistanceToSquared(g.Position)).FirstOrDefault();
@@ -611,10 +650,15 @@ namespace HSKTacticalAI
     public static class Patch_BaseMortarTech
     {
         /// <summary>A base mortar of the faction's top tech level it has any of (at most its own).</summary>
-        public static ThingDef MortarFor(Faction f)
+        /// <remarks>Lab, 2026-12-19: a Brotherhood town of 8 killed ten colonists before one of them had a target, with a 130 mm
+        /// missile system; others had 155 mm howitzers. A base's artillery is the ordinary mortar now; heavy: one howitzer, for a
+        /// city with 20+ defenders. Missile and rocket systems are nobody's base mortar.</remarks>
+        public static ThingDef MortarFor(Faction f, bool heavy = false)
         {
+            TechLevel limit = heavy || f.def.techLevel < TechLevel.Industrial ? f.def.techLevel : TechLevel.Industrial;
             var all = DefDatabase<ThingDef>.AllDefsListForReading.Where(d => d.category == ThingCategory.Building && d.building != null && d.building.IsMortar
-                          && d.building.buildingTags.Contains("Artillery_MannedMortar") && d.techLevel != TechLevel.Undefined && d.techLevel <= f.def.techLevel).ToList();
+                          && d.building.buildingTags.Contains("Artillery_MannedMortar") && d.techLevel != TechLevel.Undefined && d.techLevel <= limit
+                          && (d.techLevel <= TechLevel.Industrial || d.defName.IndexOf("Howitzer", StringComparison.OrdinalIgnoreCase) >= 0)).ToList();
             if (all.Count == 0) return null;
             TechLevel top = all.Max(d => d.techLevel);
             return all.Where(d => d.techLevel == top).RandomElement();

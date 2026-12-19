@@ -267,7 +267,7 @@ namespace HSKTacticalAI
                 if (alive.Count == 0) continue;
                 float ratio = AssaultPlanner.ForceRatio(map, plan, alive, 1, out float required);
                 required *= Competence.OddsFactor(plan);
-                // softened (Martin 2026-12-18: "Once the target has been softened, there should actually be an attempt to breach
+                // softened (playtest 2026-12-18: "Once the target has been softened, there should actually be an attempt to breach
                 // again, especially if you have overwhelming force"): after siegeSoftenTicks of shelling, the odds are weighed
                 // again with what the shells did (turrets gone, colonists hurt) - at siegeAssaultRatio of the required, assault
                 if (why == null && lord.ticksInToil >= s.siegeSoftenTicks && required > 0f && ratio >= required * s.siegeAssaultRatio)

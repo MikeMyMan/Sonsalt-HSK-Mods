@@ -10,7 +10,7 @@ using Verse.AI.Group;
 namespace HSKTacticalAI
 {
     /// <summary>
-    /// NPC base defence, step 1: hold instead of charging out blindly (Martin 2026-12-18, plan_defence.md).
+    /// NPC base defence, step 1: hold instead of charging out blindly (playtest 2026-12-18, plan_defence.md).
     ///
     /// Vanilla's LordJob_DefendBase sends every defender out at the attackers (LordToil_AssaultColony) on the first of:
     /// 20% of them lost, a 40% chance each time one is hurt, 3% every 2500 ticks, a timer, the player harming one of their
@@ -34,8 +34,9 @@ namespace HSKTacticalAI
 
         private static bool Applies(Lord lord)
         {
+            if (lord == null || !DefenceLords.MayCharge(lord)) return false;   // every lord of the map asks, several times a tick
             var s = TacticalAIMod.Settings;
-            return s != null && s.defenceHold && lord?.faction != null && lord.LordJob is LordJob_DefendBase && lord.CurLordToil is LordToil_DefendBase
+            return s != null && s.defenceHold && lord?.faction != null && DefenceLords.MayCharge(lord) && lord.CurLordToil is LordToil_DefendBase
                    && lord.Map != null && lord.faction.HostileTo(Faction.OfPlayer)   // DefendBase is only a base or site defending its own ground (the Lab builds one on its home map)
                    && !Temperament.IsWave(lord.faction) && Competence.KnowsLord(lord, Doctrine.ForceCheck);
         }
@@ -43,6 +44,9 @@ namespace HSKTacticalAI
         /// <summary>Should this defence hold (the charge trigger does nothing)? Re-weighed every 250 ticks per lord.</summary>
         public static bool Hold(Lord lord)
         {
+            // a walled town: nobody runs out into the open while the wall stands
+            if (lord?.faction != null && lord.Map != null && TacticalAIMod.Settings?.defenceHold == true && lord.CurLordToil is LordToil_DefendBase && DefenceLords.MayCharge(lord)
+                && lord.faction.HostileTo(Faction.OfPlayer) && !Temperament.IsWave(lord.faction) && TownWall.Walled(lord.Map, lord.faction)) return true;
             if (!Applies(lord)) return false;
             int now = Find.TickManager.TicksGame;
             if (cache.TryGetValue(lord.loadID, out var c) && now - c.tick < 250) return c.hold;
@@ -69,8 +73,10 @@ namespace HSKTacticalAI
 
         internal static bool Prefix(Lord lord, ref bool __result)
         {
+            long t0 = Perf.Start();
             try { if (Hold(lord)) { Held++; __result = false; return false; } }
             catch (Exception e) { TaiLog.Caught("DefenceHold", e); }
+            finally { Perf.Stop("base.hold", t0); }
             return true;
         }
     }
@@ -92,7 +98,7 @@ namespace HSKTacticalAI
     {
         public static bool Prefix(Lord lord, TriggerSignal signal, ref bool __result)
         {
-            if (signal.type != TriggerSignalType.Tick || !(lord?.LordJob is LordJob_DefendBase)) return true;
+            if (signal.type != TriggerSignalType.Tick || !DefenceLords.MayCharge(lord)) return true;
             return DefenceHold.Prefix(lord, ref __result);
         }
     }

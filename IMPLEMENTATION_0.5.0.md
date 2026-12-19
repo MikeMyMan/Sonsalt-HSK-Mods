@@ -490,8 +490,8 @@ Made-up numbers and names; the wording and field order are the code's.
 
 # Second half (2026-12-17 evening): tested in the AI Lab, fixes and new behaviour
 
-Branch `feature/tai-0.5.0` (worktree `D:\HSK-Build\release\wt-tai-050`). Unlike sections 1-26, everything below was
-run in the AI Lab. Reports: `D:\HSK-Build\ailab\t050_comparison.md`, `base_archetypes.md`,
+Branch `feature/tai-0.5.0`. Unlike sections 1-26, everything below was
+run in the AI Lab. Reports: `t050_comparison.md`, `base_archetypes.md`,
 `verification_and_plan_draft.md` and `plan_tai_0.6.md` (sections 3-7 and the final one).
 
 ## 27. Fixes found in the Lab

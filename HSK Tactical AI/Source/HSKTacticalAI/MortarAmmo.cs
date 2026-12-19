@@ -10,7 +10,7 @@ using Verse.AI.Group;
 namespace HSKTacticalAI
 {
     /// <summary>
-    /// The right shell for the target (Martin 2026-12-18: "it fires toxic shells for mortar - choose right ammunition for
+    /// The right shell for the target (playtest 2026-12-18: "it fires toxic shells for mortar - choose right ammunition for
     /// right target"). CE's siege supply picks shells at random from the mortar's ammo set (TurretGunUtility.TryFindRandomShellDef;
     /// Waster pirates are allowed tox), and the mortar then fires whatever lies in the camp at whatever it aims at - tox gas
     /// at a stone wall or a turret does nothing.
@@ -95,8 +95,11 @@ namespace HSKTacticalAI
                 if (p.inventory?.innerContainer == null || p.Position.DistanceToSquared(gun.Position) > 900) continue;
                 foreach (Thing a in p.inventory.innerContainer) if (links.Any(l => l.ammo == a.def)) have.Add(a.def);
             }
+            // gas drifts: none where the gun's own people stand
+            bool ownNear = map.mapPawns.SpawnedPawnsInFaction(gun.Faction).Any(p => !p.Dead && p.Position.DistanceTo(target.Cell) <= 14f);
             foreach (Kind k in Wanted(target))
             {
+                if (k == Kind.Gas && ownNear) continue;
                 var link = links.FirstOrDefault(l => l.ammo != null && have.Contains(l.ammo) && KindOf(l.proj) == k);
                 if (link.ammo == null) continue;
                 if (Launchers.SelectedAmmo(gun) == link.ammo) { Kept++; return k; }
@@ -140,7 +143,7 @@ namespace HSKTacticalAI
         public static void Prefix(LordToil_Siege __instance, ref ThingDef thingDef, ref int count)
         {
             var s = TacticalAIMod.Settings;
-            if (inside || s == null || !s.mortarAmmoChoice || thingDef == null || count < 2 || __instance?.lord == null) return;
+            if (inside || SiegeGas.sending || s == null || !s.mortarAmmoChoice || thingDef == null || count < 2 || __instance?.lord == null) return;
             ThingDef dropped = thingDef;
             try
             {

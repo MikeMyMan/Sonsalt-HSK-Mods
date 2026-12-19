@@ -5,8 +5,8 @@ using RimWorld;
 namespace HSKTacticalAI
 {
     /// <summary>
-    /// Faction temperament (Martin 2026-12-18: "Some Factions are more aggressive and less tactical. Human wave method").
-    /// Which factions (Martin 2026-12-18: "usually low-tech armies and certain factions that in the lore have low
+    /// Faction temperament (playtest 2026-12-18: "Some Factions are more aggressive and less tactical. Human wave method").
+    /// Which factions (playtest 2026-12-18: "usually low-tech armies and certain factions that in the lore have low
     /// intelligence"): every Neolithic humanlike faction (waveNeolithic), plus by defName (waveFactions): Feral (savages of
     /// the ruins, Dova race with poor learning), NorbalTribe (Norbal race: poor intellectual and learning genes), HoraxCult,
     /// OgreMutants. Organised armies (Medieval kingdom, Imperial Legion), pirates and Spacer factions are not.

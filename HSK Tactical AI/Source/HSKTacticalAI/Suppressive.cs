@@ -72,20 +72,53 @@ namespace HSKTacticalAI
         public static MethodBase TargetMethod() => AccessTools.Method(tProj, "ApplySuppression", new[] { typeof(Pawn), typeof(float) });
 
         public static int Applied;
+        private static int sheltered;
 
-        // the armour stat walks the whole body and gear (the most expensive part of a near miss): cached per pawn for 250 ticks
+        // the armour stat walks the whole body and gear (the most expensive part of a near miss): cached per pawn for 2500 ticks
         internal static readonly System.Collections.Generic.Dictionary<Pawn, (float armour, int tick)> armourCache = new System.Collections.Generic.Dictionary<Pawn, (float, int)>();
 
         private static float Armour(Pawn pawn)
         {
             if (avgSharp == null) return 0f;
             int now = Find.TickManager.TicksGame;
-            if (armourCache.TryGetValue(pawn, out var c) && now - c.tick < 250) return c.armour;
+            if (armourCache.TryGetValue(pawn, out var c) && now - c.tick < 2500) return c.armour;   // several ms per reading on the full list; armour wears down slowly
             float a = pawn.GetStatValue(avgSharp);
             armourCache[pawn] = (a, now);
             if (armourCache.Count > 500) armourCache.Clear();
             return a;
         }
+        // Combat Extended looks for a place to run to at every near miss on a suppressed pawn (about 0.1 ms each; a machine gun
+        // makes ten a second on every man of a group). While he is pinned already, that search runs at most every 8 ticks; the
+        // near misses in between only add to the count, by CE's own formula
+        private static readonly System.Collections.Generic.Dictionary<Pawn, (int tick, float suppressability)> fullAdd = new System.Collections.Generic.Dictionary<Pawn, (int, float)>();
+        private static AccessTools.FieldRef<object, float> currentRef;
+        private static AccessTools.FieldRef<object, bool> suppressedRef;
+        private static StatDef suppressability;
+        public static int QuickAdds;
+        internal static void ResetQuick() => fullAdd.Clear();
+
+        private static bool AddQuick(ThingComp sup, Pawn pawn, float amount)
+        {
+            if (currentRef == null)
+            {
+                if (fCurrent == null || fIsSuppressed == null) return false;
+                currentRef = AccessTools.FieldRefAccess<float>(tSuppressable, "currentSuppression");
+                suppressedRef = AccessTools.FieldRefAccess<bool>(tSuppressable, "isSuppressed");
+                suppressability = DefDatabase<StatDef>.GetNamedSilentFail("Suppressability");
+            }
+            if (suppressability == null) return false;
+            int now = Find.TickManager.TicksGame;
+            if (suppressedRef(sup) && fullAdd.TryGetValue(pawn, out var last) && now - last.tick >= 0 && now - last.tick < 8)
+            {
+                currentRef(sup) = Mathf.Min(1050f, currentRef(sup) + amount * last.suppressability * 2f);
+                QuickAdds++;
+                return true;
+            }
+            if (fullAdd.Count > 500) fullAdd.Clear();
+            fullAdd[pawn] = (now, pawn.GetStatValue(suppressability));
+            return false;
+        }
+
         /// <summary>Suppression added to player pawns, by weapon class (Lab).</summary>
         public static readonly System.Collections.Generic.Dictionary<string, float> ByClass = new System.Collections.Generic.Dictionary<string, float>();
         private static FieldInfo fTicksUntilDecay, fCurrent, fIsSuppressed;
@@ -103,6 +136,7 @@ namespace HSKTacticalAI
             {
                 if (pawn == null) return false;
                 Plunder.NoteFight(pawn, default(DamageInfo));   // a near miss (turret fire too): a raid under fire is not idle (0.4.1)
+                if (pawn.Faction != Faction.OfPlayer && __instance.def.projectile?.explosionRadius <= 0f && TownWall.Sheltered(pawn) && ++sheltered % 4 != 0) return false;   // behind the stone of a town wall: one near miss in four counts
                 if (VanillaFor(pawn, s)) return true;   // raiders: CE's own calculation (0.5.0)
                 var props = __instance.def.projectile;
                 if (props == null || !tPropsCE.IsInstanceOfType(props)) return true;
@@ -172,7 +206,12 @@ namespace HSKTacticalAI
                 amount *= pawn.Faction == Faction.OfPlayer ? s.suppressionScale : s.raiderSuppressionScale;
                 if (amount <= 0f) return false;
                 fAmount?.SetValue(__instance, amount);
-                mAdd.Invoke(sup, new object[] { amount, origin });
+                if (!AddQuick(sup, pawn, amount))
+                {
+                    long t1 = Perf.Start();
+                    mAdd.Invoke(sup, new object[] { amount, origin });
+                    Perf.Stop("in.ce.AddSuppression", t1);   // Combat Extended's own work (its search for cover), inside ce.suppression
+                }
                 // heads stay down a while after a near miss (CE: decay starts after 30 ticks)
                 if (fTicksUntilDecay != null && (int)fTicksUntilDecay.GetValue(sup) < s.suppressionHoldTicks) fTicksUntilDecay.SetValue(sup, s.suppressionHoldTicks);
                 Applied++;

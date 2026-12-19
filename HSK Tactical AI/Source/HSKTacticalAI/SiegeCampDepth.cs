@@ -11,7 +11,7 @@ using Verse.AI.Group;
 namespace HSKTacticalAI
 {
     /// <summary>
-    /// Mortar-only sieges camp further back (Martin 2026-12-18: "Siege emplacements should be further if they have no direct
+    /// Mortar-only sieges camp further back (playtest 2026-12-18: "Siege emplacements should be further if they have no direct
     /// fire weapons"). The camp spot (SiegeGuards.SiegeSpot) is planned for the shortest reach the faction's siege guns
     /// could have, direct-fire guns included, because vanilla only rolls which guns it builds when it places the
     /// blueprints (SiegeBlueprintPlacer.PlaceArtilleryBlueprints: 1-2 random "Artillery_BaseDestroyer" guns).
@@ -49,7 +49,7 @@ namespace HSKTacticalAI
             if (f == null) return all;
             var below = all.Where(d => d.techLevel <= f.def.techLevel).ToList();
             if (below.Count == 0) return all;
-            // per kind of gun the most modern it has (Martin 2026-12-18: "I don't want catapults at the time when they can bring
+            // per kind of gun the most modern it has (playtest 2026-12-18: "I don't want catapults at the time when they can bring
             // mortars"): the overhead guns of the highest tech level that has any, and the direct-fire guns likewise. Industrial:
             // mortars + the best cannons below (200-pounder, ordnance rifle); no catapults or bombards once mortars exist.
             var over = below.Where(Overhead).ToList();
@@ -64,7 +64,7 @@ namespace HSKTacticalAI
         }
 
         /// <summary>
-        /// How many guns: by the size of the siege (Martin 2026-12-18: "amount of siege weapons can differ depending on the
+        /// How many guns: by the size of the siege (playtest 2026-12-18: "amount of siege weapons can differ depending on the
         /// size of siege") - one per siegePawnsPerGun (6) besiegers, at least vanilla's count (points / 60, 1-2), at most
         /// siegeMaxGuns (5).
         /// </summary>

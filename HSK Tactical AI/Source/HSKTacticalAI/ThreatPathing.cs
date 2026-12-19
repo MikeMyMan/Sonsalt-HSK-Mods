@@ -109,6 +109,28 @@ namespace HSKTacticalAI
             }
         }
 
+        private static readonly Dictionary<(int map, int from, int to, int kind), (List<IntVec3> nodes, float cost)> once = new Dictionary<(int, int, int, int), (List<IntVec3>, float)>();
+        private static int onceTick = -1;
+        public static int OnceHits;
+
+        /// <summary>TryFindRoute, remembered for this tick: one planning asks for the routes to the same doors up to three times.
+        /// kind: which prices the customizer was built with (1 ring, 2 doors).</summary>
+        public static bool TryFindRouteOnce(Map map, IntVec3 start, IntVec3 end, ThreatCustomizer customizer, int kind, out List<IntVec3> nodes, out float cost)
+        {
+            int now = Find.TickManager.TicksGame;
+            if (now != onceTick) { once.Clear(); onceTick = now; }
+            var key = (map.uniqueID, map.cellIndices.CellToIndex(start), map.cellIndices.CellToIndex(end), kind);
+            if (once.TryGetValue(key, out var r)) OnceHits++;
+            else
+            {
+                bool found = TryFindRoute(map, start, end, customizer, out var n, out float c);
+                once[key] = r = (found ? n : null, c);
+            }
+            nodes = r.nodes == null ? new List<IntVec3>() : new List<IntVec3>(r.nodes);
+            cost = r.cost;
+            return r.nodes != null;
+        }
+
         /// <summary>Every n-th node plus the last one: the route as waypoints.</summary>
         public static List<IntVec3> Waypoints(List<IntVec3> nodes, int every)
         {

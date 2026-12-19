@@ -113,22 +113,33 @@ namespace HSKTacticalAI
 
         public static bool Available { get { Resolve(); return compType != null; } }
 
-        private static PropertyInfo currentProp, thresholdProp;
+        private static Func<object, float> currentGet, thresholdGet;
+        private static Func<object, bool> hunkerGet, suppressedGet;
+        private static bool getters;
+        private static void Getters()
+        {
+            if (getters) return;
+            getters = true;
+            currentGet = FastGet.Of<float>(compType, "CurrentSuppression"); thresholdGet = FastGet.Of<float>(compType, "SuppressionThreshold");
+            if (isHunkering != null) hunkerGet = FastGet.Of<bool>(compType, "IsHunkering");
+            if (isSuppressed != null) suppressedGet = FastGet.Of<bool>(compType, "isSuppressed");
+        }
+
         /// <summary>CE suppression as a multiple of the pawn's threshold: 1 = suppressed, 10 = hunkering (CE: IsHunkering is
         /// currentSuppression > SuppressionThreshold x 10). 0 without CE.</summary>
         public static float Level(Pawn p)
         {
             Resolve();
             if (compType == null || p == null) return 0f;
-            if (currentProp == null) { currentProp = compType.GetProperty("CurrentSuppression"); thresholdProp = compType.GetProperty("SuppressionThreshold"); }
-            if (currentProp == null || thresholdProp == null) return 0f;
+            Getters();
+            if (currentGet == null || thresholdGet == null) return 0f;
             foreach (var c in p.AllComps)
             {
                 if (!compType.IsInstanceOfType(c)) continue;
                 try
                 {
-                    float th = (float)thresholdProp.GetValue(c);
-                    return th > 0f ? (float)currentProp.GetValue(c) / th : 0f;
+                    float th = thresholdGet(c);
+                    return th > 0f ? currentGet(c) / th : 0f;
                 }
                 catch (System.Exception e) { TaiLog.Caught("Suppression.Level", e); }
                 return 0f;
@@ -141,13 +152,14 @@ namespace HSKTacticalAI
         {
             Resolve();
             if (compType == null || p == null) return 0;
+            Getters();
             foreach (var c in p.AllComps)
             {
                 if (!compType.IsInstanceOfType(c)) continue;
                 try
                 {
-                    if (isHunkering != null && (bool)isHunkering.GetValue(c)) return 2;
-                    if (isSuppressed != null && (bool)isSuppressed.GetValue(c)) return 1;
+                    if (hunkerGet != null && hunkerGet(c)) return 2;
+                    if (suppressedGet != null && suppressedGet(c)) return 1;
                 }
                 catch (System.Exception caughtEx) { TaiLog.Caught("RaidRoles.SuppressionState (CE suppressable comp)", caughtEx); }
                 return 0;
@@ -207,21 +219,16 @@ namespace HSKTacticalAI
             if (defs.Count == 0) return holding ? JobMaker.MakeJob(JobDefOf.Wait_Combat, 60, true) : null;
 
             // a target we can shoot from here: unpinned first, then nearest the objective's entries
-            Pawn target = null;
-            float best = float.MaxValue;
             tp = Perf.Start();
-            foreach (var d in defs)
+            bool marks = plan.roleOf.TryGetValue(pawn, out var rl) && rl == RaidRole.Marksman;
+            Pawn target = Targeting.FirstHit(defs, d => d.Position.DistanceTo(pawn.Position) <= verb.verbProps.range, d =>
             {
-                if (d.Position.DistanceTo(pawn.Position) > verb.verbProps.range) continue;
-                if (!verb.CanHitTargetFrom(pawn.Position, d)) continue;
                 // unpinned first; exposed (flanked) defenders first - marksmen take them before anything else
                 bool exposed = s.flanking && Competence.Knows(plan, Doctrine.Flanking) && !Flanking.Covered(d, pawn.Position);
-                bool marks = plan.roleOf.TryGetValue(pawn, out var rl) && rl == RaidRole.Marksman;
                 // base of fire: unpinned first (that is its job); marksmen: exposed and dangerous first; focus fire
-                float score = Suppression.State(d) * 100f + d.Position.DistanceTo(pawn.Position) - (exposed ? (marks ? 250f : 40f) : 0f)
+                return Suppression.State(d) * 100f + d.Position.DistanceTo(pawn.Position) - (exposed ? (marks ? 250f : 40f) : 0f)
                               + (s.focusFire && Competence.Knows(plan, Doctrine.FocusFire) ? Targeting.Score(pawn, d, plan) - d.Position.DistanceTo(pawn.Position) : 0f);
-                if (score < best) { best = score; target = d; }
-            }
+            }, d => Targeting.CanHit(pawn, d, verb));
             Perf.Stop("support.target", tp);
             if (target == null)
             {

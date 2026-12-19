@@ -9,7 +9,7 @@ using Verse.AI.Group;
 namespace HSKTacticalAI
 {
     /// <summary>
-    /// Reinforcement waves (Martin 2026-12-18: "an initial unit attacks and if they think there is a chance reinforce their
+    /// Reinforcement waves (playtest 2026-12-18: "an initial unit attacks and if they think there is a chance reinforce their
     /// own attack with more and more units. As long as their local commander is alive. This is especially important for
     /// spacer level where they drop in").
     ///
@@ -48,7 +48,7 @@ namespace HSKTacticalAI
             if (plan.phase != PlanPhase.Approach && plan.phase != PlanPhase.Assault) return;
             if (plan.mode == PlanMode.Scout || plan.mode == PlanMode.Sabotage || plan.mode == PlanMode.Standoff) return;
             if (lord.faction.def.techLevel < TechLevel.Industrial || !lord.faction.def.humanlikeFaction) return;
-            if (plan.reinforceWaves >= s.reinforceMaxWaves) return;
+            if (plan.reinforceComing || plan.reinforceWaves >= s.reinforceMaxWaves) return;
             if (now - plan.createdTick < s.reinforceFirstTicks) return;
             if (plan.reinforceTick >= 0 && now - plan.reinforceTick < s.reinforceIntervalTicks) return;
             if (now - plan.reinforceCheckTick < 250) return;
@@ -73,7 +73,8 @@ namespace HSKTacticalAI
             float pts = Mathf.Min(startPts * s.reinforceWaveShare, left);
             if (pts < 80f) { Denied++; return; }
 
-            List<Pawn> pawns;
+            string why = defendersFalling ? "your defenders are falling" : "the odds are close (" + ratio.ToString("0.00") + " of " + required.ToString("0.00") + ")";
+            LastWhy = why;
             try
             {
                 var parms = new PawnGroupMakerParms
@@ -85,10 +86,19 @@ namespace HSKTacticalAI
                     inhabitants = false,
                     generateFightersOnly = true,
                 };
-                pawns = PawnGroupMakerUtility.GeneratePawns(parms, false).ToList();
+                // made one by one over the next seconds (GroupTrickle), then they arrive together
+                plan.reinforceComing = GroupTrickle.Begin(map, parms, 200,
+                    () => map.lordManager.lords.Contains(lord) && AssaultPlanner.Plans.TryGetValue(lord.loadID, out var still) && still == plan && (plan.phase == PlanPhase.Approach || plan.phase == PlanPhase.Assault) || (plan.reinforceComing = false),
+                    pawns => Arrive(map, lord, plan, pawns, pts, why, cmd), "raid reinforcements");
+                if (!plan.reinforceComing) Denied++;
             }
-            catch (Exception e) { TaiLog.Caught("Reinforcements.Generate", e, lord); return; }
-            if (pawns.Count == 0) { Denied++; return; }
+            catch (Exception e) { TaiLog.Caught("Reinforcements.Generate", e, lord); }
+        }
+
+        private static void Arrive(Map map, Lord lord, AssaultPlan plan, List<Pawn> pawns, float pts, string why, Pawn cmd)
+        {
+            int now = Find.TickManager.TicksGame;
+            plan.reinforceComing = false;
 
             bool drop = lord.faction.def.techLevel >= TechLevel.Spacer;
             IntVec3 at = drop ? DropCell(map, plan) : EdgeCell(map, plan);
@@ -109,8 +119,6 @@ namespace HSKTacticalAI
             plan.reinforcePoints += pts;
             Waves++;
             Pawns += pawns.Count;
-            string why = defendersFalling ? "your defenders are falling" : "the odds are close (" + ratio.ToString("0.00") + " of " + required.ToString("0.00") + ")";
-            LastWhy = why;
             plan.capability += "; wave " + plan.reinforceWaves + ": " + pawns.Count + (drop ? " by drop pod" : " from the edge") + " (" + why + ")";
             if (TaiLog.Summary) TaiLog.Raid(plan, "reinforcement wave " + plan.reinforceWaves + ": " + pawns.Count + " raiders, " + Mathf.RoundToInt(pts) + " points, " + (drop ? "drop pods at " : "walk in at ") + at + " - " + why + "; commander " + cmd.LabelShort);
             if (!AILab.Active && Current.ProgramState == ProgramState.Playing)

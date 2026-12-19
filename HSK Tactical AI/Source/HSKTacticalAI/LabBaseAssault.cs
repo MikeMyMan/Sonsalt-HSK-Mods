@@ -12,7 +12,7 @@ using Verse.AI.Group;
 namespace HSKTacticalAI
 {
     /// <summary>
-    /// AI Lab scenario "assaultbase" (NPC base defence, Martin 2026-12-18: "the AI defenses when the player attacks their
+    /// AI Lab scenario "assaultbase" (NPC base defence, playtest 2026-12-18: "the AI defenses when the player attacks their
     /// bases and other outposts ... the way they react, their defense weapons and everything else"). The other way round
     /// from every other Lab scenario: a faction settlement is generated in the middle of the test map by vanilla's own base
     /// generator ("settlement" symbol - walls, rooms, edge defences with turrets and manned mortars, its defenders under
@@ -37,6 +37,10 @@ namespace HSKTacticalAI
         private IntVec3 baseCenter;
         private readonly List<Pawn> squad = new List<Pawn>();
         private readonly List<Pawn> defenders = new List<Pawn>();
+        private readonly List<string> falls = new List<string>(), archerLog = new List<string>();
+        private void Fell(string s) { falls.Add(s); TaiLog.Lab("assaultbase defender " + s); }
+        private readonly HashSet<Pawn> fell = new HashSet<Pawn>();
+        private readonly Dictionary<Pawn, string> fellWith = new Dictionary<Pawn, string>();
         private int startTick, chargeTick = -1, firstDefenderDown = -1, firstSquadDown = -1, doneFrames;
         private string outcome = "", notes = "";
         private int turrets, mortars, stalled, powered, unpowered, shot, shotAt = 120, gunsHugging;
@@ -130,8 +134,10 @@ namespace HSKTacticalAI
             int size = Mathf.Clamp(cfg.baseSize, 24, 60);
             var rect = CellRect.CenteredOn(baseCenter, size / 2).ClipInsideMap(map);
             // the squad first, out at the edge, before the base is built: the quicktest colonists start near the centre, and
-            // one left there ended up inside the enemy camp (Martin 2026-12-18)
-            BuildSquad(cfg);
+            // one left there ended up inside the enemy camp (playtest 2026-12-18)
+            // same seed, same side of the base and same squad: runs with and without a setting can be compared fight by fight
+            Rand.PushState(cfg.seed * 6151 + 7);
+            try { BuildSquad(cfg); } finally { Rand.PopState(); }
             foreach (IntVec3 c in rect.ExpandedBy(4).ClipInsideMap(map))
                 foreach (Thing t in c.GetThingList(map).ToList())
                     if (!(t is Pawn) && t.def.destroyable && !t.Destroyed) t.Destroy(DestroyMode.Vanish);
@@ -145,7 +151,7 @@ namespace HSKTacticalAI
                 BaseGen.symbolStack.Push("settlement", rp);
                 BaseGen.Generate();
                 // a real base map runs GenStep_Power (SettlementPower) after the settlement: generators, batteries and
-                // conduits to every power user. The Lab builds the base itself, so it runs it too (Martin: "the base
+                // conduits to every power user. The Lab builds the base itself, so it runs it too (playtest: "the base
                 // has batteries but many items no electricity").
                 new GenStep_Power().Generate(map, default(GenStepParams));
             }
@@ -183,7 +189,12 @@ namespace HSKTacticalAI
         private void BuildSquad(LabConfig cfg)
         {
             int n = Math.Max(1, cfg.colonyDefenders);
-            IntVec3 edge = CellFinder.TryFindRandomEdgeCellWith(c => c.Standable(map) && !c.Fogged(map) && map.reachability.CanReach(c, baseCenter, PathEndMode.OnCell, TraverseMode.PassDoors, Danger.Deadly), map, 0f, out IntVec3 e) ? e : map.Center;
+            IntVec3 ground = CellFinder.StandableCellNear(baseCenter, map, 25f);
+            if (!ground.IsValid) ground = baseCenter;
+            IntVec3 edge = CellFinder.TryFindRandomEdgeCellWith(c => c.Standable(map) && !c.Fogged(map) && map.reachability.CanReach(c, ground, PathEndMode.OnCell, TraverseMode.PassDoors, Danger.Deadly), map, 0f, out IntVec3 e) ? e
+                         // the middle has no way to the edge (river, mountain): as far out as it goes, never in the middle of the base
+                         : map.AllCells.Where(c => c.DistanceTo(baseCenter) >= 60f && c.DistanceTo(baseCenter) <= 110f && c.Standable(map)).InRandomOrder().Take(400).FirstOrDefault(c => map.reachability.CanReach(c, ground, PathEndMode.OnCell, TraverseMode.PassDoors, Danger.Deadly));
+            if (edge == default) { notes += "NO-WAY-IN "; edge = CellFinder.RandomEdgeCell(map); }
             // only colonists who can fight: one who cannot do violence drops his gun (readout: 3 of 12 with "no gun")
             var existing = map.mapPawns.FreeColonistsSpawned.Where(c => !c.WorkTagIsDisabled(WorkTags.Violent)).ToList();
             foreach (Pawn idle in map.mapPawns.FreeColonistsSpawned.Where(c => c.WorkTagIsDisabled(WorkTags.Violent)).ToList()) idle.DeSpawn();
@@ -212,7 +223,7 @@ namespace HSKTacticalAI
         private static void Arm(Pawn p, string tier, int index)
         {
             if (!Kit.TryGetValue(string.IsNullOrEmpty(tier) ? "industrial" : tier, out var kit)) kit = Kit["industrial"];
-            // a mixed squad of the tier's own guns (Martin: "they all have the exact same weapon ... different units should have
+            // a mixed squad of the tier's own guns (playtest: "they all have the exact same weapon ... different units should have
             // different weapons"): riflemen, a machine gunner, a marksman, a close-quarters man, in turn; the kit list is the fallback
             ThingDef gun = PickGun(tier, index) ?? kit.guns.Select(n => DefDatabase<ThingDef>.GetNamedSilentFail(n)).FirstOrDefault(d => d != null);
             if (gun != null)
@@ -356,6 +367,24 @@ namespace HSKTacticalAI
 
         private void Observe(int now)
         {
+            foreach (Pawn d in defenders)
+                if (Out(d) && fell.Add(d))
+                    Fell("t=" + (now - startTick) + ": " + d.LabelShort + " (" + d.kindDef.defName + ", " + (fellWith.TryGetValue(d, out string w) ? w : "?") + ") " + (d.Dead ? "dead" : d.Downed ? "down" : "gone") + ", nearest attacker " + squad.Where(p => p.Spawned && !p.Downed && !p.Dead).Select(p => p.Position.DistanceTo(d.PositionHeld)).DefaultIfEmpty(-1f).Min().ToString("0"));
+                else if (!Out(d)) fellWith[d] = (d.equipment?.Primary?.def.defName ?? "no weapon") + ", at " + d.Position + ", " + (d.GetLord()?.LordJob is LordJob_ManTurrets ? "gunner" : d.mindState.duty == null ? "no duty" : d.mindState.duty.def.defName + " " + d.mindState.duty.focus.Cell + " r" + d.mindState.duty.radius.ToString("0.0")) + ", " + (d.CurJobDef?.defName ?? "idle");
+            // what the archers do while attackers are near (runId.json: archers)
+            if ((now - startTick) % 600 == 0)
+            {
+                var near = squad.Where(p => p.Spawned && !p.Downed && !p.Dead).ToList();
+                foreach (Pawn d in defenders.Where(x => !Out(x) && !TownWall.Melee(x)))
+                {
+                    float r = d.equipment.PrimaryEq.PrimaryVerb.verbProps.range;
+                    Pawn a = near.OrderBy(x => x.Position.DistanceToSquared(d.Position)).FirstOrDefault();
+                    if (a == null || a.Position.DistanceTo(d.Position) > 60f) continue;
+                    archerLog.Add("t" + (now - startTick) + " " + d.LabelShort + " " + d.equipment.Primary.def.defName + " r" + r.ToString("0") + " at " + d.Position + " duty " + (d.mindState.duty == null ? "none" : d.mindState.duty.focus.Cell + "/" + d.mindState.duty.radius.ToString("0.0")) + " " + (d.CurJobDef?.defName ?? "idle")
+                                  + (d.InMentalState ? " " + d.MentalStateDef.defName : "") + (d.GetLord() == null ? " no lord" : "") + " near " + a.Position.DistanceTo(d.Position).ToString("0") + (GenSight.LineOfSight(d.Position, a.Position, map, true) ? " sees" : " blind") + " inReach " + near.Count(x => x.Position.DistanceTo(d.Position) <= r) + " seen " + near.Count(x => x.Position.DistanceTo(d.Position) <= r && GenSight.LineOfSight(d.Position, x.Position, map, true))
+                                  + " supp " + Suppression.Level(d).ToString("0.0"));
+                }
+            }
             if (firstDefenderDown < 0 && defenders.Any(Out)) firstDefenderDown = now - startTick;
             if (firstSquadDown < 0 && squad.Any(p => p.Dead || p.Downed)) firstSquadDown = now - startTick;
             if (chargeTick < 0)
@@ -427,6 +456,8 @@ namespace HSKTacticalAI
                 ["scorchWrecked"] = DefenceLayers.ScorchWrecked,
                 ["layersWhy"] = DefenceLayers.LastWhy,
                 ["postsWhy"] = DefencePosts.LastWhy,
+                ["falls"] = falls, ["archers"] = archerLog,
+                ["townWall"] = TownWall.LastWhy, ["rearmed"] = TownWall.Rearmed,
                 ["defenceHeld"] = DefenceHold.Held,
                 ["defenceCounterattacks"] = DefenceHold.Counterattacks,
                 ["defenceLastWhy"] = DefenceHold.LastWhy,
@@ -436,6 +467,9 @@ namespace HSKTacticalAI
                 ["notes"] = notes,
             };
             foreach (var kv in LabMortarAim.Result()) r[kv.Key] = kv.Value;
+            r["groupsFilled"] = Patch_GroupFill.Refilled; r["groupFillWhy"] = Patch_GroupFill.LastWhy;
+            Perf.AddTo(r, Find.TickManager.TicksGame - startTick);
+            r["drawBench"] = PerfHooks.DrawBench(map); r["quickSuppression"] = Patch_RealSuppression.QuickAdds; r["groupsTrickled"] = GroupTrickle.Groups; r["groupsDropped"] = GroupTrickle.Dropped; r["pawnsOnMap"] = map.mapPawns.AllPawnsSpawnedCount;
             Directory.CreateDirectory(cfg.outDir);
             string path = Path.Combine(cfg.outDir, cfg.runId + ".json");
 #if RW16

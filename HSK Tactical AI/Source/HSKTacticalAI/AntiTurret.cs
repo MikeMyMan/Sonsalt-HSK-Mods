@@ -10,7 +10,7 @@ using Verse.AI.Group;
 namespace HSKTacticalAI
 {
     /// <summary>
-    /// Anti-turret tactics (0.5.0; Martin 2026-12-17: "the AI needs tactics to beat auto turrets, such as grenades, long
+    /// Anti-turret tactics (0.5.0; playtest 2026-12-17: "the AI needs tactics to beat auto turrets, such as grenades, long
     /// range or missiles, destroying the power cables"; AI Lab castle: four mini-turrets downed 16-20 raiders in every run
     /// while rifle fire silenced none - it hit their sandbags). During the approach, against every player turret that
     /// can fire and covers the plan (Outworks.PlanCells within its range + 4):
@@ -82,7 +82,7 @@ namespace HSKTacticalAI
         private static bool AutoTurret(Building_Turret t) => t.TryGetComp<CompMannable>() == null;
 
         /// <summary>
-        /// Smoke on the turret (Martin 2026-12-17/18: "smoke the turret, not yourself, so it is blind"; 1.7 and CE turrets
+        /// Smoke on the turret (playtest 2026-12-17/18: "smoke the turret, not yourself, so it is blind"; 1.7 and CE turrets
         /// scan with LOSBlockableByGas). A raider carrying a smoke grenade, inside a covering automatic turret's field (its
         /// range + 8), throws the smoke onto the turret itself - a cloud there blinds it in every direction. Out of throwing
         /// reach he first closes in to it (sprint). During the approach and the first antiTurretSmokeTicks after H-hour.
@@ -162,7 +162,7 @@ namespace HSKTacticalAI
             if (n > MaxSmokeCells) MaxSmokeCells = n;
         }
         /// <summary>
-        /// Fire on the power line (Martin 2026-12-17): conduits burn (PowerConduit flammability 1, 80 HP; HSK's hidden and
+        /// Fire on the power line (playtest 2026-12-17): conduits burn (PowerConduit flammability 1, 80 HP; HSK's hidden and
         /// heavy conduits do not) and a burning charged battery can explode. A raider carrying a molotov or incendiary
         /// grenade throws it, from cover, at the nearest burnable piece of a covering turret's line - also a piece in the
         /// defenders' fire, which the cutters must leave alone. One order per 300 ticks per raid.
@@ -236,7 +236,7 @@ namespace HSKTacticalAI
         private static readonly HashSet<Pawn> launcherKitted = new HashSet<Pawn>();
 
         /// <summary>
-        /// Launcher rounds against turrets (Martin 2026-12-18, after hand-thrown smoke blinded a turret ~7 s a raid): a raider
+        /// Launcher rounds against turrets (playtest 2026-12-18, after hand-thrown smoke blinded a turret ~7 s a raid): a raider
         /// with a reusable grenade launcher whose CE ammo set has smoke or EMP rounds (40x46 mm, 30x29 mm ...) fires them at
         /// the nearest covering automatic turret he can hit from where he stands - from 30+ cells, outside throwing range.
         /// EMP first (a stunnable turret not stunned, each turret once per 600 ticks), else smoke (a turret not already
@@ -331,7 +331,7 @@ namespace HSKTacticalAI
         }
 
         /// <summary>
-        /// EMP (Martin 2026-12-18; 1.7 code: EMP stuns a turret for 30 ticks per point of damage - an EMP grenade, 110 at the
+        /// EMP (playtest 2026-12-18; 1.7 code: EMP stuns a turret for 30 ticks per point of damage - an EMP grenade, 110 at the
         /// centre, for up to about 55 s; the turret adapts for 2200 ticks after). A raider carrying an EMP grenade throws it
         /// onto the nearest covering EMP-stunnable turret within reach; if it is further but he is inside its field anyway,
         /// he closes in to throwing distance (Goto, jogging) - smoke orders run first, so a screen usually covers him.

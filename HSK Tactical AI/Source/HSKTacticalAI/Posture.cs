@@ -57,6 +57,7 @@ namespace HSKTacticalAI
                     int state = Suppression.State(p);
                     bool suppressed = state >= 1;
                     if (suppressed) lastSuppressed[p] = now;
+                    if (!isProne && state < 2 && Suppression.Level(p) < s.proneSuppressionLevel) continue;   // neither down nor about to drop: the enemy search below is for nothing
                     Pawn enemy = ShieldWall.NearestEnemy(p, 60f);
                     bool exempt = plan.phase == PlanPhase.Withdraw || ShieldWall.IsBearer(plan, p)
                                   || p.CurJobDef == TAI_DefOf.HSKTAI_PlantBreachCharge
@@ -69,7 +70,7 @@ namespace HSKTacticalAI
                     }
                     // heavy suppression: CE only hunkers at 10x a pawn's threshold, which a raider under fire almost never reaches
                     // (Lab: 7,473 suppressed ticks, 0 hunkering) - so prone from proneSuppressionLevel (3x) or hunkering
-                    // (Martin 2026-12-18: "the prone when suppressed seems to be not working")
+                    // (playtest 2026-12-18: "the prone when suppressed seems to be not working")
                     if ((state < 2 && Suppression.Level(p) < s.proneSuppressionLevel) || exempt || enemy == null) continue;
                     if (JobGiver_HSKTAI_Support.HasCover(p.Position, enemy.Position, map)) continue;   // CE crouch does it
                     p.health.AddHediff(Prone);
@@ -88,6 +89,7 @@ namespace HSKTacticalAI
                     if (p.Downed || !s.posture) { if (isProne) Stand(p); continue; }
                     int state = Suppression.State(p);
                     if (state >= 1) lastSuppressed[p] = now;
+                    if (!isProne && state < 2 && Suppression.Level(p) < s.proneSuppressionLevel) continue;   // neither down nor about to drop: the enemy search below is for nothing
                     Pawn enemy = ShieldWall.NearestEnemy(p, 60f);
                     bool exempt = enemy != null && enemy.Position.DistanceTo(p.Position) <= 6f;
                     if (isProne)

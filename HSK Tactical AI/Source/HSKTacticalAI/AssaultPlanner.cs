@@ -196,6 +196,7 @@ namespace HSKTacticalAI
         public bool scoutCalled; public int scoutCallArrives = -1;   // ScoutCall: the scouts called the main raid
         public int reinforceWaves, reinforceTick = -1, reinforceCheckTick = -100000;   // reinforcement waves (Reinforcements)
         public float reinforcePoints, reinforceBasePoints;
+        public bool reinforceComing;   // a wave is being made (GroupTrickle)
         public readonly List<Pawn> reinforcePending = new List<Pawn>();   // in drop pods, not yet on the map                   // human-wave faction (Temperament): aggressive, not tactical
 
         // support log (0.5.0, TaiLog): the raid's tag, its Summary lines so far (budget and history), the force scores behind
@@ -246,6 +247,7 @@ namespace HSKTacticalAI
             var s = TacticalAIMod.Settings;
             return s != null && s.enabled && s.assaultPlanner && lord?.faction != null && lord.faction != Faction.OfPlayer
                    && lord.faction.HostileTo(Faction.OfPlayer) && lord.Map != null && lord.Map.IsPlayerHome
+                   && !(lord.LordJob is LordJob_HSKTAI_Ambush)   // an ambush that presses in is no raid to be planned and staged (the Lab lays them on its home map: the planner sent the rush back to a start line)
                    && !(lord.LordJob is LordJob_DefendBase);   // a base defending itself is DefenceHold/Posts/Layers' business, not a raid (the Lab builds one on a home map)
         }
 
@@ -292,6 +294,7 @@ namespace HSKTacticalAI
 
         private static AssaultPlan Create(Lord lord)
         {
+            long tSec;
             Map map = lord.Map;
             var pawns = lord.ownedPawns.Where(x => x.Spawned && !x.Downed).ToList();
             if (pawns.Count == 0) return null;
@@ -323,7 +326,9 @@ namespace HSKTacticalAI
                     return plan;
                 }
             }
+            tSec = Perf.Start();
             Competence.Init(plan, lord, pawns);
+            Perf.Stop("plan.init", tSec);
             if (TaiLog.Summary && plan.saved != null) TaiLog.Arrives(plan, lord, pawns);
             var defsNow = Suppression.Defenders(map, map.Center, 999f);
             if (defsNow.Count > 0) plan.defArmour = defsNow.Average(ForceEstimate.SharpArmour);   // worn armour (CE: mm); the pawn stat is natural armour only
@@ -416,11 +421,14 @@ namespace HSKTacticalAI
 
         private static AssaultPlan Build(Lord lord, AssaultPlan plan, List<Pawn> pawns, Map map)
         {
+            long tSec;
             var s0 = TacticalAIMod.Settings;
             // raid memory only if the command makes use of what the survivors told
             string memWhy = null;
             PlanMode? remembered = Competence.Knows(plan, Doctrine.Memory) ? FactionMemory.PreferredMode(lord.faction, true, out memWhy) : null;
+            tSec = Perf.Start();
             LoadoutFix.Apply(pawns);        // shield + a gun it blocks: one-handed sidearm, else the shield into the pack
+            Perf.Stop("plan.loadoutFix", tSec);
             Launchers.SwapGasAmmo(pawns);   // gas-only launchers take explosive rounds (before the breach planning counts launchers)
             plan.objective = SnapObjective(map, Objective(map, plan.gather), plan.gather);
             if (plan.goal != RaidGoal.Assault)
@@ -435,16 +443,24 @@ namespace HSKTacticalAI
                 return plan;
             }
             // raids bring their breaching gear; whether they use it is the plan's decision
+            tSec = Perf.Start();
             BreachKit.EquipOnce(lord, force: true);
+            Perf.Stop("plan.breachKit", tSec);
             Grenades.EquipOnce(lord, plan, pawns);
+            tSec = Perf.Start();
             PlanWayIn(lord, plan, pawns, map, remembered, memWhy);
+            Perf.Stop("plan.wayIn", tSec);
             foreach (var p in pawns) plan.members.Add(p);
             plan.defendersAtStart = Suppression.Defenders(map, plan.objective, 40f).Count;
             RememberDefenders(plan, map);
             RaidRoles.Assign(plan, pawns);
+            tSec = Perf.Start();
             FactionMemory.AdaptLoadouts(lord, plan, pawns);   // after the roles: medics and breachers keep their kit
+            Perf.Stop("plan.loadouts", tSec);
             ShieldWall.Assign(plan, pawns);
+            tSec = Perf.Start();
             CrewWeapons.Plan(lord, plan, pawns);   // after the roles: gunner and bearers from the riflemen and base of fire
+            Perf.Stop("plan.crew", tSec);
             if (plan.saved == null) Operations.Plan(lord, plan, pawns);    // after the gun teams: hammer and anvil, armoured spearhead (not a second time after a load: the hammer group split off then)
             Grenades.EquipOnce(lord, plan, pawns);
             Grenades.SmokeBreachers(lord, plan);   // after the way in: the breach team exists now
@@ -452,7 +468,9 @@ namespace HSKTacticalAI
             AntiTurret.LauncherKit(lord, plan, pawns);
             GasRaid.Plan(lord, plan, pawns);
             JobGiver_HSKTAI_RaidingParty.Assign(plan, pawns);
+            tSec = Perf.Start();
             if (plan.saved == null) CheckForceRatioAtPlanning(lord, plan, pawns);
+            Perf.Stop("plan.ratio", tSec);
             // the faction remembers a breach that failed: siege (factions that can)
             if (remembered == PlanMode.Siege && (plan.mode == PlanMode.Breach || plan.mode == PlanMode.Walk) && MaySiege(lord))
             {
@@ -589,7 +607,7 @@ namespace HSKTacticalAI
         public static int SiegesInstead, PushedOn;
 
         /// <summary>
-        /// Is the attack getting somewhere? (Martin 2026-12-18: "they are making good progress and are actually already almost
+        /// Is the attack getting somewhere? (playtest 2026-12-18: "they are making good progress and are actually already almost
         /// inside when they are pulling back and then creating the siege instead"). Any of: a breach open, a breach
         /// pushOnBreachDone (60%) of the way through its walls, pushOnDefendersDown (25%) of the defenders down, or the odds
         /// at pushOnOddsShare (0.8) of what is required. Then the raid does not fall back to a siege or withdraw because a
@@ -627,7 +645,7 @@ namespace HSKTacticalAI
         }
 
         /// <summary>
-        /// No way in (Martin 2026-12-18: "If the defenses are too strong and the raid has no means to break them or go around
+        /// No way in (playtest 2026-12-18: "If the defenses are too strong and the raid has no means to break them or go around
         /// it, they should retreat and trigger a siege instead"): every breach team lost, or no way in / beaten at the
         /// defences - a faction that can besiege falls back to a siege camp out of reach (vanilla siege: guards, artillery,
         /// then the assault) instead of leaving. Not human-wave factions, not dull commands (Doctrine.BreachFallback), not with
@@ -1274,13 +1292,16 @@ namespace HSKTacticalAI
                     // layer on it (a pathfinder would walk round outside to the wall nearest the defenders, because
                     // crossing the base under fire costs more - that is the side they face)
                     List<IntVec3> nodes = Cardinalize(GenSight.BresenhamCellsBetween(launch, plan.objective));
-                    if (!ThreatPathing.TryFindRoute(map, plan.gather, launch, customizer, out var lead, out float lcost)) continue;
+                    // the route to the launch point is by far the dearest part (4 ms each on the full list, up to 36 of them in one
+                    // tick): first the checks that need no route - the wall on this line does not depend on it
                     // deep water (or other impassable ground) on the way in: no wall or rock to open there, so a breach on this
                     // bearing leads nowhere (island test: a tunnel was planned through rock that ended at the water)
                     if (nodes.Any(c => c.InBounds(map) && c.GetTerrain(map).passability == Traversability.Impassable)) { ImpassableLines++; continue; }
-                    var bp = BuildBreachPoint(map, plan, nodes, ThreatPathing.Waypoints(lead, s.waypointSpacing), tm, out bool rockFirst, allowRock: s.tunnelling);
+                    var bp = BuildBreachPoint(map, plan, nodes, null, tm, out bool rockFirst, allowRock: s.tunnelling);
                     if (bp == null) continue;
                     if (cands.Any(o => o.entry.DistanceTo(bp.entry) < 3f)) continue;   // same wall from a neighbouring bearing
+                    if (!ThreatPathing.TryFindRouteOnce(map, plan.gather, launch, customizer, 1, out var lead, out float lcost)) continue;
+                    bp.route.InsertRange(0, ThreatPathing.Waypoints(lead, s.waypointSpacing));
                     // cost: covered walk there + the walls + the fire inside between the breach and the defenders
                     float inside = 0f;
                     bool past = false;
@@ -1339,7 +1360,7 @@ namespace HSKTacticalAI
                         if (d < bestD) { bestD = d; outside = c; }
                     }
                     if (!outside.IsValid) continue;
-                    if (!ThreatPathing.TryFindRoute(map, plan.gather, outside, customizer, out var lead, out float lcost)) continue;
+                    if (!ThreatPathing.TryFindRouteOnce(map, plan.gather, outside, customizer, 2, out var lead, out float lcost)) continue;
                     var bp = new BreachPoint { door = true, entry = b.Position, plantSide = outside, hp = b.HitPoints,
                                                bearing = Bearing(plan.objective, b.Position) };
                     bp.walls.Add(b);

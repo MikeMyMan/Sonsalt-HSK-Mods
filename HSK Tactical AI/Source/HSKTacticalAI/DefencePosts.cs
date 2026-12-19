@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using HarmonyLib;
 using RimWorld;
 using UnityEngine;
 using Verse;
@@ -10,7 +11,7 @@ using Verse.AI.Group;
 namespace HSKTacticalAI
 {
     /// <summary>
-    /// NPC base defence, step 2: posts and cover (Martin 2026-12-18, his screenshots: defenders standing in the open,
+    /// NPC base defence, step 2: posts and cover (playtest 2026-12-18, his screenshots: defenders standing in the open,
     /// some outside their own sandbag line).
     ///
     /// Every 250 ticks, for a hostile faction holding its base (LordToil_DefendBase) while player fighters are within 70
@@ -31,10 +32,10 @@ namespace HSKTacticalAI
             if (s == null || !s.defencePosts) return;
             foreach (Lord lord in map.lordManager.lords.ToList())
             {
-                if (!(lord.LordJob is LordJob_DefendBase) || lord.faction == null || !lord.faction.HostileTo(Faction.OfPlayer)) continue;
+                if (lord.faction == null || !lord.faction.HostileTo(Faction.OfPlayer) || !DefenceLords.IsDefence(lord)) continue;
                 try
                 {
-                    if (lord.CurLordToil is LordToil_DefendBase) { baseOf[lord.loadID] = lord.CurLordToil.FlagLoc; Assign(map, lord); }
+                    if (DefenceLords.Holding(lord)) { baseOf[lord.loadID] = lord.CurLordToil.FlagLoc; Assign(map, lord); }
                     else if (lord.CurLordToil is LordToil_AssaultColony) Leash(map, lord);
                 }
                 catch (Exception e) { TaiLog.Caught("DefencePosts", e); }
@@ -46,14 +47,14 @@ namespace HSKTacticalAI
         public static void ResetForGame() => baseOf.Clear();
 
         /// <summary>
-        /// A counterattack from a base stays near it (Martin's screenshot: the defenders of a base chased a squad across
+        /// A counterattack from a base stays near it (the player's screenshot: the defenders of a base chased a squad across
         /// the river, half the map away). A defender beyond defenceLeash (40) cells of his base with no enemy within 15
         /// cells is sent back to hold near it (vanilla Defend duty) - a sortie, not a hunt across the map.
         /// </summary>
         private static void Leash(Map map, Lord lord)
         {
             if (!baseOf.TryGetValue(lord.loadID, out IntVec3 home) || !home.IsValid)
-                home = HarmonyLib.Traverse.Create(lord.LordJob).Field("baseCenter").GetValue<IntVec3>();
+                home = DefenceLords.Center(lord);
             if (!home.IsValid) return;
             float leash = TacticalAIMod.Settings.defenceLeash;
             foreach (Pawn p in lord.ownedPawns)
@@ -83,6 +84,7 @@ namespace HSKTacticalAI
 
             var defenders = lord.ownedPawns.Where(p => p.Spawned && !p.Downed && !p.Dead && !p.InMentalState && p.RaceProps.Humanlike).ToList();
             if (defenders.Count == 0) return;
+            if (TownWall.Assign(map, lord, center, toThreat, attackers, defenders)) return;
             var posts = DefenceLayers.InKeep(lord) ? DefenceLayers.KeepPosts(map, lord.faction, center, toThreat, defenders.Count) : Posts(map, lord.faction, center, toThreat, defenders.Count);
             if (posts.Count == 0 && DefenceLayers.InKeep(lord)) posts = Posts(map, lord.faction, center, toThreat, defenders.Count);
             if (posts.Count == 0) return;
@@ -101,6 +103,9 @@ namespace HSKTacticalAI
             }
             LastWhy = lord.faction.def.defName + ": " + n + " defenders on posts (" + posts.Count + " posts) facing " + attackers.Count + " attackers";
         }
+
+        /// <summary>An exact post of ours (Defend with a radius of two cells or less; the game's own Defend duties are wider).</summary>
+        internal static bool OnPost(Pawn p) => p?.mindState?.duty != null && p.mindState.duty.def == DutyDefOf.Defend && p.mindState.duty.radius > 0f && p.mindState.duty.radius <= 2.05f && p.mindState.duty.focus.Cell.IsValid;
 
         private static float Range(Pawn p)
         {
@@ -137,6 +142,43 @@ namespace HSKTacticalAI
                 chosen.Add(x.c);
             }
             return chosen;
+        }
+    }
+
+    /// <summary>
+    /// A defender with an exact post stands at it. The Defend duty ends in a stroll of up to 12 cells around its point, whatever
+    /// its radius: the Lab's archers walked about behind their wall and never stood at a slit (2026-12-19). Now he goes to the
+    /// post and waits there, weapon ready; a target in reach is taken by the duty's own fight step before this. Always behind a Medieval town wall; elsewhere by standAtPosts.
+    /// </summary>
+    [HarmonyPatch(typeof(JobGiver_Wander), "TryGiveJob")]
+    public static class Patch_StandAtPost
+    {
+        public static int Sent;
+        public static bool Prefix(JobGiver_Wander __instance, Pawn pawn, ref Job __result)
+        {
+            if (!(__instance is JobGiver_WanderNearDutyLocation) || !DefencePosts.OnPost(pawn)) return true;
+            // everywhere else a setting: pirate towns with their turrets beat ten riflemen in three of three Lab fights with it, one of three without
+            if (TacticalAIMod.Settings?.standAtPosts != true && !TownWall.Walled(pawn.Map, pawn.Faction)) return true;
+            IntVec3 post = pawn.mindState.duty.focus.Cell;
+            if (pawn.Position != post && post.Standable(pawn.Map) && pawn.CanReserveAndReach(post, PathEndMode.OnCell, Danger.Deadly))
+            {
+                Pawn there = post.GetFirstPawn(pawn.Map);
+                if (there == null || there == pawn || there.Downed)
+                {
+                    Job go = JobMaker.MakeJob(JobDefOf.Goto, post);
+                    go.locomotionUrgency = pawn.Position.DistanceTo(post) > 4f ? LocomotionUrgency.Sprint : LocomotionUrgency.Jog;
+                    go.expiryInterval = 400;
+                    go.checkOverrideOnExpire = true;
+                    __result = go;
+                    Sent++;
+                    return false;
+                }
+            }
+            Job wait = JobMaker.MakeJob(JobDefOf.Wait_Combat);
+            wait.expiryInterval = 120;
+            wait.checkOverrideOnExpire = true;
+            __result = wait;
+            return false;
         }
     }
 }

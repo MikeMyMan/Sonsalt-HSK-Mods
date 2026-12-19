@@ -10,7 +10,7 @@ using Verse.AI.Group;
 namespace HSKTacticalAI
 {
     /// <summary>
-    /// NPC base defence, steps 4-6 (plan_defence.md; Martin 2026-12-18 "go"): the inner keep, alarm and reinforcements,
+    /// NPC base defence, steps 4-6 (plan_defence.md; playtest 2026-12-18 "go"): the inner keep, alarm and reinforcements,
     /// evacuation. Per hostile base lord (LordJob_DefendBase), checked every 250 ticks with DefencePosts:
     ///
     /// - Keep: once the outer line is breached (an attacker within the base's sandbag ring) or defenceKeepLoss (40%) of
@@ -73,7 +73,7 @@ namespace HSKTacticalAI
             if (s == null || !s.defenceLayers) return;
             foreach (Lord lord in map.lordManager.lords.ToList())
             {
-                if (!(lord.LordJob is LordJob_DefendBase) || lord.faction == null || !lord.faction.HostileTo(Faction.OfPlayer)) continue;
+                if (lord.faction == null || !lord.faction.HostileTo(Faction.OfPlayer) || !DefenceLords.IsDefence(lord)) continue;
                 try { Step(map, lord); } catch (Exception e) { TaiLog.Caught("DefenceLayers", e); }
             }
         }
@@ -81,8 +81,7 @@ namespace HSKTacticalAI
         private static BaseState StateFor(Map map, Lord lord)
         {
             if (states.TryGetValue(lord.loadID, out var st)) return st;
-            IntVec3 c = HarmonyLib.Traverse.Create(lord.LordJob).Field("baseCenter").GetValue<IntVec3>();
-            if (!c.IsValid) c = lord.CurLordToil?.FlagLoc ?? IntVec3.Invalid;
+            IntVec3 c = DefenceLords.Center(lord);
             if (!c.IsValid) return null;
             var able = lord.ownedPawns.Where(p => p.Spawned && !p.Downed && !p.Dead).ToList();
             float ring = 0f;
@@ -139,7 +138,8 @@ namespace HSKTacticalAI
                 return;
             }
 
-            // ---- reinforcements ----
+            // ---- reinforcements ---- (a base's; the few guards of a quest or event site have nobody to call)
+            if (!(lord.LordJob is LordJob_DefendBase)) return;
             if (lord.faction.def.techLevel < TechLevel.Industrial || Temperament.IsWave(lord.faction) || !Competence.KnowsLord(lord, Doctrine.ForceCheck)) return;
             if (st.calls >= s.defenceReinforceWaves || now - st.contactTick < s.defenceReinforceDelay || now - st.lastCall < s.defenceReinforceDelay) return;
             if (st.leader == null || st.leader.Dead || st.leader.Downed || !st.leader.Spawned) return;   // no one left to call
@@ -149,16 +149,20 @@ namespace HSKTacticalAI
         private static void Reinforce(Map map, Lord lord, BaseState st, List<Pawn> attackers)
         {
             var s = TacticalAIMod.Settings;
-            st.calls++;
-            st.lastCall = Find.TickManager.TicksGame;
+            st.lastCall = Find.TickManager.TicksGame;   // the call itself is counted when they arrive
             float points = Mathf.Max(250f, st.startScore * s.defenceReinforceShare * 10f);
             var parms = new PawnGroupMakerParms { groupKind = PawnGroupKindDefOf.Combat, faction = lord.faction, points = points, tile = map.Tile, inhabitants = true };
-            List<Pawn> pawns;
-            try { pawns = PawnGroupMakerUtility.GeneratePawns(parms).ToList(); }
-            catch (Exception e) { TaiLog.Caught("DefenceLayers.Reinforce (generate)", e); return; }
             int cap = Mathf.Max(2, Mathf.RoundToInt(st.startCount * s.defenceReinforceShare));
-            foreach (Pawn extra in pawns.Skip(cap).ToList()) { pawns.Remove(extra); Find.WorldPawns.PassToWorld(extra, RimWorld.Planet.PawnDiscardDecideMode.Discard); }
-            if (pawns.Count == 0) return;
+            GroupTrickle.Begin(map, parms, cap, () => !st.evacuated && map.lordManager.lords.Contains(lord), pawns => Arrive(map, lord, st, pawns), "base reinforcements");
+        }
+
+        private static void Arrive(Map map, Lord lord, BaseState st, List<Pawn> pawns)
+        {
+            var s = TacticalAIMod.Settings;
+            st.calls++;
+            var attackers = map.mapPawns.SpawnedPawnsInFaction(Faction.OfPlayer).Where(p => !p.Downed && !p.Dead).ToList();
+            if (attackers.Count == 0) attackers = map.mapPawns.SpawnedPawnsInFaction(Faction.OfPlayer).ToList();
+            if (attackers.Count == 0) { foreach (Pawn p in pawns) Find.WorldPawns.PassToWorld(p, RimWorld.Planet.PawnDiscardDecideMode.Discard); return; }
             Vector3 threat = Vector3.zero;
             foreach (Pawn a in attackers) threat += a.Position.ToVector3();
             threat /= attackers.Count;
@@ -192,7 +196,7 @@ namespace HSKTacticalAI
         public static int Scorched, ScorchFires, ScorchWrecked;
 
         /// <summary>
-        /// Scorched earth (Martin 2026-12-18: "destroy their own base before fleeing, so set everything on fire and then
+        /// Scorched earth (playtest 2026-12-18: "destroy their own base before fleeing, so set everything on fire and then
         /// retreating, so to not leave anything to the enemy"): the base's guns, turrets and mortars are wrecked, and fires
         /// are started in its buildings and stores - one per roofed room and stockpile area, up to 20.
         /// </summary>
