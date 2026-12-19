@@ -17,7 +17,7 @@
     </statBases>
     <costList>
       <Chemfuel>4</Chemfuel>
-      <Chlorine>3</Chlorine>
+      <Chlorine MayRequire="vitech.materialsscience">3</Chlorine>
     </costList>
     <recipeMaker>
     <workSpeedStat>DrugSynthesisSpeed</workSpeedStat>
@@ -133,7 +133,7 @@
     <costList>
       <Chemfuel>3</Chemfuel>
       <Sulfur>3</Sulfur>
-      <Chlorine>1</Chlorine>
+      <Chlorine MayRequire="vitech.materialsscience">1</Chlorine>
       <Neutroamine>2</Neutroamine>
     </costList>
     <recipeMaker>
@@ -250,7 +250,7 @@
     <costList>
       <Chemfuel>3</Chemfuel>
       <Sulfur>4</Sulfur>
-      <Chlorine>4</Chlorine>
+      <Chlorine MayRequire="vitech.materialsscience">4</Chlorine>
       <Neutroamine>3</Neutroamine>
     </costList>
     <recipeMaker>
@@ -367,7 +367,7 @@
     <costList>
       <Chemfuel>2</Chemfuel>
       <PsychoidLeaves>15</PsychoidLeaves>
-      <IsopropylAlcohol>3</IsopropylAlcohol>
+      <IsopropylAlcohol MayRequire="vitech.materialsscience">3</IsopropylAlcohol>
       <Neutroamine>2</Neutroamine>
     </costList>
     <recipeMaker>
@@ -484,8 +484,8 @@
     <costList>
       <Chemfuel>4</Chemfuel>
       <Sulfur>6</Sulfur>
-      <Lye>6</Lye>
-      <IsopropylAlcohol>4</IsopropylAlcohol>
+      <Lye MayRequire="vitech.materialsscience">6</Lye>
+      <IsopropylAlcohol MayRequire="vitech.materialsscience">4</IsopropylAlcohol>
       <Neutroamine>3</Neutroamine>
     </costList>
     <recipeMaker>
@@ -602,7 +602,7 @@
     <costList>
       <Chemfuel>4</Chemfuel>
       <Sulfur>8</Sulfur>
-      <Chlorine>6</Chlorine>
+      <Chlorine MayRequire="vitech.materialsscience">6</Chlorine>
       <Neutroamine>2</Neutroamine>
     </costList>
     <recipeMaker>
@@ -718,7 +718,7 @@
     </statBases>
     <costList>
       <Chemfuel>2</Chemfuel>
-      <IsopropylAlcohol>6</IsopropylAlcohol>
+      <IsopropylAlcohol MayRequire="vitech.materialsscience">6</IsopropylAlcohol>
       <Neutroamine>5</Neutroamine>
       <MedicineIndustrial>3</MedicineIndustrial>
     </costList>
@@ -835,8 +835,8 @@
     </statBases>
     <costList>
       <Chemfuel>3</Chemfuel>
-      <WhitePhosphorus>10</WhitePhosphorus>
-      <IsopropylAlcohol>8</IsopropylAlcohol>
+      <WhitePhosphorus MayRequire="hsk.watcher.content.new130mmrocketmissiles">10</WhitePhosphorus>
+      <IsopropylAlcohol MayRequire="vitech.materialsscience">8</IsopropylAlcohol>
       <Neutroamine>4</Neutroamine>
       <PoisonGland>2</PoisonGland>
     </costList>
@@ -954,7 +954,7 @@
     </statBases>
     <costList>
       <SyntheticAmmonia>10</SyntheticAmmonia>
-      <WhitePhosphorus>8</WhitePhosphorus>
+      <WhitePhosphorus MayRequire="hsk.watcher.content.new130mmrocketmissiles">8</WhitePhosphorus>
       <Neutroamine>6</Neutroamine>
       <PoisonGland>3</PoisonGland>
       <MedicineUltratech>1</MedicineUltratech>
