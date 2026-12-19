@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.11.1 (2026-12-19): HSK Chemical Warfare 0.2.1
+
+- **HSK Chemical Warfare 0.2.1 (fix):** version 0.2.0 could stop the game from loading, after which RimWorld reset the
+  mod list. Its recipes used chemicals from Vile's Materials Science (chlorine, lye, isopropyl alcohol) and New 130mm
+  Rocket Missiles (white phosphorus), and it did not list those mods as required. A recipe now leaves such a chemical
+  out when its mod is not active. With both mods nothing changes.
+
 ## 1.11.0 (2026-12-19): HSK Tactical AI 0.5.0, rebuilds for RimWorld 1.7.5041
 
 **HSK Tactical AI 0.5.0** (tuning release): raids commit and fight. Up to now most raids looked at your base, held
