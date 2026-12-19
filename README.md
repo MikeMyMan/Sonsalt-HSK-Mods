@@ -6,7 +6,7 @@ RimWorld 1.7 (`1.7-super-unstable` branch). Each mod is one folder; copy the fol
 
 | Mod | packageId | Game version | Needs |
 |---|---|---|---|
-| [HSK Tactical AI](#hsk-tactical-ai) (0.5, test release) | `sonsalt.hsk.tacticalai` | 1.6, 1.7 | HSK, Harmony (Combat Extended recommended) |
+| [HSK Tactical AI](#hsk-tactical-ai) (0.6, test release) | `sonsalt.hsk.tacticalai` | 1.6, 1.7 | HSK, Harmony (Combat Extended recommended) |
 | [HSK Weapon Blueprints](#hsk-weapon-blueprints) (0.1, test release) | `sonsalt.hsk.weaponblueprints` | 1.6, 1.7 | Harmony; built for HSK and Combat Extended. New colony only |
 | [HSK Chemical Warfare](#hsk-chemical-warfare) (0.2, test release) | `sonsalt.hsk.chemicalwarfare` | 1.7 | Harmony, PalverZ's Custom Gas Framework; built for HSK and Combat Extended. Replaces PalverZ's Gas Pack (not with it) |
 | [Relation Based Trading](#relation-based-trading) (2.1, by TheLoneTec) | `thelonetec.relationbasedtrading` | 1.6, 1.7 (also contains 1.4-1.5 builds, untested) | Harmony |
@@ -94,7 +94,8 @@ New since 0.5 (see the [changelog](CHANGELOG.md) for details):
   - Defences depend on the kind of place: camps have no emplacements but a quick kit (mines, sandbags, guard animals), outposts a few guns, towns a reduced set, and only
     cities with 15+ defenders the full set.
   - Settlements are fortified by their size and tech level: crew-served guns behind their sandbags (ballistas and
-    culverins for Medieval bases, MGs and AGS from Industrial), extra mortars, traps on the approaches. Small outposts are
+    culverins for Medieval bases, MGs and AGS from Industrial), extra mortars, traps on the approaches. Medieval towns and cities
+    have a stone wall with firing bays, a gate and archers behind it. Small outposts are
     often bare. Guns start loaded, with ammo beside them, and keep their crews.
   - Defenders take posts behind cover facing you, and fall back to hold their doors once you break in.
   - Industrial and later factions call reinforcements while the base's leader stands.
