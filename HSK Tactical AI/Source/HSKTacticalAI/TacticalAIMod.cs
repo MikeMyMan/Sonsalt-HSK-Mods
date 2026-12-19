@@ -6,7 +6,7 @@ namespace HSKTacticalAI
 {
     public class TacticalAIMod : Mod
     {
-        public const string Version = "0.5.0";
+        public const string Version = "0.6.0";
         public static TacticalAISettings Settings;
         public static Harmony Harmony;
         public static new ModContentPack Content;

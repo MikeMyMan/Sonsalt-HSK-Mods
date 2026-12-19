@@ -254,7 +254,6 @@ namespace HSKTacticalAI
 
         private static void Attack()
         {
-            if (decoyMap != null) WaitingDecoy();
             var settlement = (Settlement)WorldObjectMaker.MakeWorldObject(WorldObjectDefOf.Settlement);
             settlement.SetFaction(Enemy);
             settlement.Tile = NearTile();
@@ -296,6 +295,7 @@ namespace HSKTacticalAI
             if (trap != null) TrapConcealment.Reveal(trap, shooter);
             var g = GameComponent_Revenge.Instance.grudges.FirstOrDefault(x => x.faction == Enemy && x.tile == settlementTile);
             Check("grudge noted", g != null && g.kills >= 2, g == null ? "none" : g.kills + " kills at a " + g.kind);
+            if (decoyMap != null) WaitingDecoy();   // right before the save: earlier the bait was shot and the decoy sprung
             Check("decoy still hidden when saving", Hidden().Length > 0, Hidden().Length > 0 ? Hidden() : "sprung already, " + Ambush.DecoysSprung);
             Check("defence state kept for the base", DefenceLayers.states.Count > 0, DefenceLayers.states.Count + " bases");
             before = State();
