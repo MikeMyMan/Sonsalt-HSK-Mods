@@ -37,7 +37,7 @@ namespace HSKTacticalAI
         public GameComponent_LabWorld(Game game) { }
 
         private static Faction Enemy => Find.FactionManager.AllFactions.FirstOrDefault(f => f.loadID == factionId);
-        private static Map BaseMap => Find.Maps.FirstOrDefault(m => m.Parent is Settlement && m.Tile == settlementTile);
+        private static Map BaseMap => Find.Maps.FirstOrDefault(m => m.Tile == settlementTile);   // a beaten settlement has another parent
         private static List<Pawn> Ours(Map m) => m.mapPawns.SpawnedPawnsInFaction(Faction.OfPlayer).Where(p => p.RaceProps.Humanlike).ToList();
         private static void Check(string what, bool ok, string detail) { checks.Add((ok ? "PASS " : "FAIL ") + what + ": " + detail); TaiLog.Lab("worldchain " + checks[checks.Count - 1]); }
         private static void Go(Step s) { step = s; stepTick = Find.TickManager.TicksGame; }
@@ -113,7 +113,7 @@ namespace HSKTacticalAI
             GameComponent_AILab.ApplyVariantStatic(cfg);
             Faction f = Find.FactionManager.AllFactions.FirstOrDefault(x => x.def.defName == cfg.faction && !x.IsPlayer);
             if (f == null) { Stop("noFaction"); return; }
-            f.SetRelationDirect(Faction.OfPlayer, FactionRelationKind.Hostile, false);
+            if (!f.HostileTo(Faction.OfPlayer)) Faction.OfPlayer.TryAffectGoodwillWith(f, -200, false, false);
             factionId = f.loadID;
             result["faction"] = f.def.defName;
             Go(Step.Sites);
@@ -135,14 +135,11 @@ namespace HSKTacticalAI
                 string s = Stands(m, Enemy);
                 string want = name == "Outpost" ? "kind Outpost" : "kind Camp";
                 bool noGuns = name == "Outpost" || s.Contains("turrets 0, mortars 0");
-                Check("site " + name, s.StartsWith(want) && noGuns, s);
+                bool kit = name == "Outpost" || !s.Contains("traps 0 ");
+                Check("site " + name, s.StartsWith(want) && noGuns && kit, s);
             }
             catch (Exception e) { TaiLog.Error("AI Lab (worldchain) site " + name + ": " + e); Check("site " + name, false, e.GetType().Name + " " + e.Message); }
-            finally
-            {
-                if (m != null) Current.Game.DeinitAndRemoveMap(m, false);
-                if (site != null && !site.Destroyed) site.Destroy();
-            }
+            // the site stays: removing a map that was never drawn throws inside vanilla (MapDrawer.Dispose)
         }
 
         private static void Attack()
@@ -167,7 +164,8 @@ namespace HSKTacticalAI
 
         private static string State()
         {
-            var st = DefenceLayers.states.Values.OrderBy(s => s.lordId).Select(s => "lord " + s.lordId + " start " + s.startCount + "/" + s.startScore.ToString("0") + " leader " + (s.leader?.ThingID ?? "-")
+            var st = DefenceLayers.states.Values.OrderBy(s => s.lordId).Select(s => "lord " + s.lordId + " start " + s.startCount + "/" + s.startScore.ToString("0") + " leader " + (s.leader == null || s.leader.Dead ? "-" : s.leader.ThingID)   // a dead one is saved as none: both mean no more calls
+               
                 + " calls " + s.calls + " contact " + s.contactTick + " keep " + s.keep + " evac " + s.evacuated);
             var gr = GameComponent_Revenge.Instance.grudges.Select(g => g.faction?.loadID + " tile " + g.tile + " kills " + g.kills + " " + g.kind);
             return "defence [" + string.Join("; ", st) + "] grudges [" + string.Join("; ", gr) + "] traps found " + TrapConcealment.revealed.Count(t => t != null && !t.Destroyed);
