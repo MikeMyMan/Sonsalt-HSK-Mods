@@ -25,6 +25,10 @@
   - refuse and fight your way through. The takings are in the hut.
   - turn round, if your scout saw them in time.
 
+  The price depends on what the caravan carries, its size, the wealth of your colony, how hostile they are, how many of them
+  you killed at their places, and who they are: their number, their strength against you, outlaws or tribe. The window names
+  the main reasons. Roadblock ambushes use the same rule, up to 60% of the silver you carry.
+
   Once paid, the caravan travels on to where it was going. Checkpoints replace some ambushes on roads and do not make
   ambushes more frequent. (Settings: on or off, chance, size of the toll)
 - **Ambushers with hand weapons rush you.** They used to wait at their posts while they were shot.

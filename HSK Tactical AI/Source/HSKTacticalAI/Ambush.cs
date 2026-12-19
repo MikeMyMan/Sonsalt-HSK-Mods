@@ -172,7 +172,7 @@ namespace HSKTacticalAI
         }
 
         /// <summary>
-        /// Roadblock with a toll: the gang demands a fifth of the caravan's silver (at least 50). Paid, they let it pass (their
+        /// Roadblock with a toll: the price of TollRule, but never more than 60% of the silver at hand (at least 50): they take nothing else. Paid, they let it pass (their
         /// lord leaves); refused, or nothing to pay with, they open fire. In the Lab the answer is -Extra ambushToll (pay / refuse).
         /// </summary>
         private static void Toll(Map map, Faction f, LordJob_HSKTAI_Ambush job)
@@ -180,7 +180,7 @@ namespace HSKTacticalAI
             var silverStacks = map.mapPawns.SpawnedPawnsInFaction(Faction.OfPlayer).Where(p => p.inventory != null)
                 .SelectMany(p => p.inventory.innerContainer.Where(t => t.def == ThingDefOf.Silver)).ToList();
             int have = silverStacks.Sum(t => t.stackCount);
-            int demand = Mathf.Max(50, Mathf.RoundToInt(have * 0.2f));
+            int demand = Mathf.Clamp(TollRule.Price(TollRule.Read(map, f)), 50, Mathf.Max(50, Mathf.RoundToInt(have * 0.6f)));
             void Pay()
             {
                 int left = demand;

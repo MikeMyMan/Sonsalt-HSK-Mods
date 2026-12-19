@@ -352,7 +352,7 @@
   <HSKTAI_S_checkpointChance>Checkpoints: chance on a road</HSKTAI_S_checkpointChance>
   <HSKTAI_S_checkpointChance_Tip>How often an ambush on a road is a checkpoint. It does not make ambushes more frequent.</HSKTAI_S_checkpointChance_Tip>
   <HSKTAI_S_checkpointToll>Checkpoints: size of the toll</HSKTAI_S_checkpointToll>
-  <HSKTAI_S_checkpointToll_Tip>Multiplies what they ask for. At 1.0 it is about 12% of what the caravan carries plus a fee per person and animal, at least 100 and at most 2500 silver. Your best talker brings it down by up to 30%.</HSKTAI_S_checkpointToll_Tip>
+  <HSKTAI_S_checkpointToll_Tip>Multiplies what they ask for. The price depends on what the caravan carries, how many people and animals it has, the wealth of your colony, how hostile they are, how many of them you killed at their places, and who they are: how many, how strong against you, outlaws or tribe. At 1.0 it is between 80 and 4000 silver. Your best talker brings it down by up to 30%.</HSKTAI_S_checkpointToll_Tip>
   <HSKTAI_S_siteAmbushes>Ambushes: at quest and event sites</HSKTAI_S_siteAmbushes>
   <HSKTAI_S_siteAmbushes_Tip>When your people walk into a hidden ambush at a quest or event site, the enemy lies in cover around them, as in a caravan ambush, instead of appearing and charging. Ambushes by animals or mechanoids are not changed.</HSKTAI_S_siteAmbushes_Tip>
   <HSKTAI_S_fillGroups>Fill enemy groups that come out nearly empty</HSKTAI_S_fillGroups>

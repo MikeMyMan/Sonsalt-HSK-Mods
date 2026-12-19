@@ -263,15 +263,6 @@ namespace HSKTacticalAI
         private static List<Thing> Goods(Map map) => Checkpoint.Ours(map).Where(p => p.inventory != null).SelectMany(p => p.inventory.innerContainer).Where(t => !(t is Pawn) && t.def != ThingDefOf.Silver && t.MarketValue * t.stackCount >= 1f).ToList();
         private static List<Thing> Silver(Map map) => Checkpoint.Ours(map).Where(p => p.inventory != null).SelectMany(p => p.inventory.innerContainer).Where(t => t.def == ThingDefOf.Silver).ToList();
 
-        public static int Demand(Map map)
-        {
-            float carried = Goods(map).Sum(t => t.MarketValue * t.stackCount) + Silver(map).Sum(t => t.stackCount);
-            int people = Checkpoint.Ours(map).Count(p => p.RaceProps.Humanlike), animals = Animals(map).Count();
-            int social = Free(map).Select(p => p.skills?.GetSkill(SkillDefOf.Social)?.Level ?? 0).DefaultIfEmpty(0).Max();   // the best talker brings it down, 1.5% a level
-            float d = Mathf.Clamp(carried * 0.12f + people * 25f + animals * 10f, 100f, 2500f) * TacticalAIMod.Settings.checkpointToll * (1f - Mathf.Min(0.3f, social * 0.015f));
-            return Mathf.Max(20, Mathf.RoundToInt(d / 10f) * 10);
-        }
-
         /// <summary>All the silver, and goods for the rest at four fifths of their value; null if that does not cover it.</summary>
         public static List<ThingCount> GoodsFor(Map map, int demand)
         {
@@ -312,8 +303,10 @@ namespace HSKTacticalAI
 
         private static DiaNode Tree(Map map, Faction f, bool seen, PlanetTile dest)
         {
-            int demand = Demand(map), have = Silver(map).Sum(t => t.stackCount);
-            var root = new DiaNode("HSKTAI_CheckpointText".Translate(f.NameColored, demand, have));
+            TollRule.Facts facts = TollRule.Read(map, f);
+            int demand = TollRule.Price(facts), have = Silver(map).Sum(t => t.stackCount);
+            if (TaiLog.Summary) TaiLog.Msg("checkpoint toll: " + TollRule.Line(facts));
+            var root = new DiaNode("HSKTAI_CheckpointText".Translate(f.NameColored, demand, have) + TollRule.Why(facts));
             void Option(DiaNode node, string label, Action act, string disabled = null)
             {
                 var o = new DiaOption(label) { action = act, resolveTree = true };
@@ -431,7 +424,7 @@ namespace HSKTacticalAI
             string key = a == "pay" ? "HSKTAI_TollPay" : a == "goods" ? "HSKTAI_CheckpointGoods" : a == "animal" ? "HSKTAI_CheckpointAnimal" : a == "person" ? "HSKTAI_CheckpointPerson" : a == "turn" ? "HSKTAI_CheckpointTurn" : "HSKTAI_CheckpointFight";
             var text = AccessTools.Field(typeof(DiaOption), "text");
             TaiLog.Lab("checkpoint window: " + root.text.Resolve().Replace("\n", " ") + " | " + string.Join(" / ", root.options.Select(o => (string)text.GetValue(o) + (o.disabled ? " [" + o.disabledReason + "]" : ""))) + " | answer: " + a);
-            DiaOption pick = root.options.FirstOrDefault(o => (string)text.GetValue(o) == key.Translate(Demand(map)).Resolve());
+            DiaOption pick = root.options.FirstOrDefault(o => (string)text.GetValue(o) == key.Translate(TollRule.Price(TollRule.Read(map, f))).Resolve());
             if (pick?.link != null)
             {
                 TaiLog.Lab("checkpoint window, next page: " + pick.link.text.Resolve().Replace("\n", " ") + " | " + string.Join(" / ", pick.link.options.Select(o => (string)text.GetValue(o))));

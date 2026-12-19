@@ -107,6 +107,7 @@ namespace HSKTacticalAI
             enemy = Find.FactionManager.AllFactions.FirstOrDefault(x => x.def.defName == cfg.faction && !x.IsPlayer);
             if (enemy == null) { Stop("noFaction"); return; }
             if (!enemy.HostileTo(Faction.OfPlayer)) Faction.OfPlayer.TryAffectGoodwillWith(enemy, -200, false, false);
+            TollChecks();
             PlanetTile home = Find.AnyPlayerHomeMap.Tile;
             roads = Enumerable.Range(0, Find.WorldGrid.TilesCount).Select(i => new PlanetTile(i))
                 .Where(t => Checkpoint.OnRoad(t) && !Find.World.Impassable(t) && !Find.WorldObjects.AnyWorldObjectAt(t) && CaravanIncidentUtility.CanFireIncidentWhichWantsToGenerateMapAt(t))
@@ -114,6 +115,31 @@ namespace HSKTacticalAI
             Check("road tiles near home", roads.Count >= cases.Length, roads.Count + " found");
             if (roads.Count < cases.Length) { Stop("noRoads"); return; }
             Next();
+        }
+
+        /// <summary>Each factor on its own moves the price the right way, and the colony's wealth is really read.</summary>
+        private void TollChecks()
+        {
+            TollRule.Facts b = new TollRule.Facts { goods = 1500f, wealth = 200000f, strength = 1.5f, people = 4, animals = 2, theirs = 8, goodwill = -80, social = 4, tech = TechLevel.Industrial };
+            int p = TollRule.Price(b);
+            void Moves(string what, TollRule.Facts x, bool up) { int q = TollRule.Price(x); Check("toll: " + what, up ? q > p : q < p, p + " -> " + q); }
+            var t = b; t.goods = 6000f; Moves("richer caravan", t, true);
+            t = b; t.people = 10; Moves("bigger caravan", t, true);
+            t = b; t.wealth = 1500000f; Moves("richer colony", t, true);
+            t = b; t.wealth = 20000f; Moves("poor colony", t, false);
+            t = b; t.goodwill = -10; Moves("less hostile", t, false);
+            t = b; t.kills = 8; Moves("eight of theirs killed", t, true);
+            t = b; t.theirs = 20; t.strength = 3.5f; Moves("many strong attackers", t, true);
+            t = b; t.strength = 0.5f; Moves("weak attackers", t, false);
+            t = b; t.outlaws = true; Moves("outlaws", t, true);
+            t = b; t.tech = TechLevel.Neolithic; Moves("a tribe", t, false);
+            t = b; t.social = 15; Moves("a good talker", t, false);
+            Map home = Find.AnyPlayerHomeMap;
+            home.wealthWatcher.ForceRecount();
+            float before = TollRule.ColonyWealth();
+            for (int i = 0; i < 40; i++) { Thing g = ThingMaker.MakeThing(ThingDefOf.Gold); g.stackCount = g.def.stackLimit; GenPlace.TryPlaceThing(g, home.Center, home, ThingPlaceMode.Near); g.SetForbidden(false, false); }
+            home.wealthWatcher.ForceRecount();
+            Check("toll: the colony's wealth is read", TollRule.ColonyWealth() > before + 1000f, before.ToString("0") + " -> " + TollRule.ColonyWealth().ToString("0"));
         }
 
         private void Next()

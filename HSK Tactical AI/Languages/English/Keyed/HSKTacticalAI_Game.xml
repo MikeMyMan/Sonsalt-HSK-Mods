@@ -48,9 +48,15 @@
 
 They will fire them at your people in the open. Gas masks help, and so does staying indoors with the doors shut.</HSKTAI_GasSiegeText>
   <HSKTAI_CheckpointTitle>Checkpoint of {0}</HSKTAI_CheckpointTitle>
-  <HSKTAI_CheckpointText>A barrier blocks the road ahead. {0} man it, with guns behind sandbags, and they are already aiming at your caravan.
+  <HSKTAI_CheckpointText>A barrier blocks the road ahead. {0} hold it from behind sandbags, and they are already aiming at your caravan.
 
 They want {1} silver to let you through. You carry {2}.</HSKTAI_CheckpointText>
+  <HSKTAI_TollWhyWealth>They have heard how wealthy your colony is.</HSKTAI_TollWhyWealth>
+  <HSKTAI_TollWhyGoods>They can see that your packs are full.</HSKTAI_TollWhyGoods>
+  <HSKTAI_TollWhyKills>They have not forgotten the {0} people you killed at their places.</HSKTAI_TollWhyKills>
+  <HSKTAI_TollWhyStrong>They know they are stronger than you.</HSKTAI_TollWhyStrong>
+  <HSKTAI_TollWhyWeak>They are not sure they would win, so they ask for less.</HSKTAI_TollWhyWeak>
+  <HSKTAI_TollWhyTalk>Your best talker has already brought the price down.</HSKTAI_TollWhyTalk>
   <HSKTAI_CheckpointGoods>Pay with goods</HSKTAI_CheckpointGoods>
   <HSKTAI_CheckpointGoodsNone>what you carry is not worth enough</HSKTAI_CheckpointGoodsNone>
   <HSKTAI_CheckpointGoodsText>They go through your packs and will take this instead:
